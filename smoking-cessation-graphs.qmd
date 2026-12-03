@@ -1,3 +1,14 @@
+---
+format:
+  html:
+    html-math-method:
+      method: mathjax
+      url: https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js
+    include-in-header:
+      - text: |
+          <script>window.MathJax = window.MathJax || {};</script>
+---
+
 # Applied Graph Workflow: Smoking Cessation
 
 ```{r}
@@ -20,7 +31,7 @@ The question is:
 What is the effect of quitting smoking on weight change from 1971 to 1982?
 ```
 
-The treatment is `qsmk`, an indicator for quitting smoking between baseline and follow-up. The outcome is `wt82_71`, weight change over the follow-up period. This is observational data. The effect is not identified by the data alone. It is identified only after we state the adjustment assumptions in the graph.
+The treatment is `qsmk`, an indicator for quitting smoking between baseline and follow-up. The indicator groups together people who quit at different times. Someone who quit just before follow-up had less time to gain weight after quitting than someone who quit soon after baseline. The outcome is `wt82_71`, weight change over the follow-up period. This is observational data. The effect is not identified by the data alone. It is identified only after we state the adjustment assumptions in the graph.
 
 ## Data
 
@@ -48,8 +59,7 @@ nhefs <- causaldata::nhefs_complete |>
 c(n = nrow(nhefs), variables = ncol(nhefs))
 ```
 
-The complete-case sample has 1,566 people and these 11 columns. The first five
-rows:
+Of the 1,629 people in the NHEFS data, 63 had no follow-up weight. These were 25 of 428 quitters and 38 of 1,201 continuing smokers. We analyze the remaining 1,566. Here are the first five rows.
 
 ```{r}
 head(nhefs, 5) |>
@@ -153,13 +163,8 @@ aipw_backdoor <- function(data, treatment, outcome, adjust) {
   mu1 <- predict(mu_fit, newdata = d1)
   mu0 <- predict(mu_fit, newdata = d0)
   pi1 <- predict(pi_fit, newdata = data, type = "response")
-  # Truncate (winsorize) the propensity score away from 0/1. AIPW divides by
-  # pi1 and (1-pi1), so an estimated propensity near the boundary produces
-  # huge inverse-probability weights and blows up the estimator's variance.
-  # Bounding at [0.01, 0.99] trades a small amount of bias (we no longer use
-  # the true estimated propensity for the most extreme units) for much
-  # lower variance -- a standard and usually favorable trade-off, but worth
-  # flagging explicitly since it is a bias-variance choice, not a free lunch.
+  # Limit fitted probabilities to [0.01, 0.99] to avoid extreme weights.
+  # Here they range from 0.047 to 0.749, so the limits have no effect.
   pi1 <- pmin(pmax(pi1, 0.01), 0.99)
 
   w  <- data[[treatment]]; y <- data[[outcome]]
@@ -179,12 +184,17 @@ aipw_backdoor <- function(data, treatment, outcome, adjust) {
 aipw_backdoor(nhefs, "qsmk", "wt82_71", adjust = baseline_vars) |> kable()
 ```
 
-Quitters gain 3.29 kg more than continuing smokers, with a standard error of
-0.50 and a 95% interval of $[2.32, 4.27]$. Under the DAG this is the average
-effect of quitting versus continuing on weight change in the complete-case
-NHEFS population. The causal interpretation depends on the graph, especially
-the assumption that the measured baseline variables block the relevant backdoor
-paths.
+Quitters gained 2.54 kg more on average than continuing smokers. After adjustment,
+the estimated difference was 3.29 kg, with a standard error of 0.50 kg and a
+95% interval of $[2.32, 4.27]$ kg. We can read this as the average effect of
+quitting among the 1,566 people we analyzed if the nine baseline variables
+account for the differences that affect both quitting and weight gain, if
+people with the same baseline characteristics could either quit or continue
+smoking, and if we can treat early and late quitting alike.
+
+Some people had no follow-up weight. We don’t know how much they gained or
+lost. If including them would have changed the weight difference between
+quitters and continuing smokers, our estimate would change too.
 
 The `sd(psi) / sqrt(n)` standard error is the AIPW influence-function
 SE. It is valid if both parametric fits, the logistic propensity and the
@@ -283,7 +293,7 @@ set. A back-door path from `qsmk` to `wt82_71` has to leave `qsmk` through an
 incoming arrow, travel among the baseline variables, and then enter `wt82_71`
 from one of them. That last baseline variable has an arrow pointing into the
 outcome, so on this path it is a non-collider, and we are conditioning on it.
-The path is blocked whatever the arrows upstream of it look like. The minimal
+The path is blocked whatever the arrows upstream of it look like. Why do we need all nine variables? For each baseline variable $X_j$, the graph contains the path $A \leftarrow X_j \rightarrow Y$. Only adjusting for $X_j$ blocks that path. The minimal
 sufficient set is therefore still the full baseline, the identifying functional
 is unchanged, and the estimate is still 3.29 kg.
 
@@ -294,6 +304,6 @@ thing.
 
 ## Summary
 
-We apply the graph-first workflow to the NHEFS question of how quitting smoking affects weight change from 1971 to 1982. The adjustment DAG lets the nine baseline covariates affect both quitting and weight change, and allows no unmeasured common cause beyond them. `dagitty` returns the full baseline as the adjustment set. AIPW on that set gives an effect of 3.29 kg, with a standard error of 0.50.
+We apply the graph-first workflow to the NHEFS question of how quitting smoking affects weight change from 1971 to 1982. The adjustment DAG lets the nine baseline covariates affect both quitting and weight change, and allows no unmeasured common cause beyond them. `dagitty` returns the full baseline as the adjustment set. AIPW on that set gives an adjusted difference of 3.29 kg among people with a recorded follow-up weight, with a standard error of 0.50 kg.
 
 The causal reading rests on the graph. Adding one bidirected edge between quitting and weight change leaves no valid adjustment set. The number can still be computed, but nothing then justifies reading it as an effect. A more detailed ordering among the baseline variables changes nothing here, because every backdoor path ends at a baseline variable we condition on.

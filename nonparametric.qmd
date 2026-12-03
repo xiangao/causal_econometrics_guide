@@ -1,3 +1,14 @@
+---
+format:
+  html:
+    html-math-method:
+      method: mathjax
+      url: https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js
+    include-in-header:
+      - text: |
+          <script>window.MathJax = window.MathJax || {};</script>
+---
+
 # Nonparametric Causal Methods
 
 ```{r}
@@ -111,9 +122,9 @@ calculation assumes.
 
 ### Simulation Setup
 
-The aim is to run one estimand through five estimators on a single data set ---
-a plug-in outcome regression, AIPW computed by hand, AIPW from `npcausal`,
-TMLE, and DoubleML --- and compare them against a truth we can compute exactly.
+We compare the plug-in, AIPW, TMLE and DoubleML estimators on the same
+simulated data. We can compute the population ATE and the variance-weighted
+target of the partially linear regression from the data-generating process.
 
 We simulate $n = 1000$ people with four covariates: $w_1, w_2 \sim
 \text{Bernoulli}(0.5)$, $w_3 \sim U(0,4)$ and $w_4 \sim U(0,5)$, the last two
@@ -123,7 +134,7 @@ Both potential outcomes are Bernoulli with the same logit index,
 $Y(d) \sim \text{Bernoulli}(\Lambda(-1 + d - 0.1w_1 + 0.3w_2 + 0.25w_3 + 0.2w_4 + 0.15w_2w_4))$,
 and we observe $Y = AY(1) + (1-A)Y(0)$.
 
-Treatment shifts the logit index by exactly 1, so the individual effect
+Treatment shifts the logit index by exactly 1, so the conditional average effect
 $\Lambda(\text{lin} + 1) - \Lambda(\text{lin})$ varies across people even though
 the shift is constant. Note also that $w_1$ enters the outcome but not the
 treatment, and that both the propensity and the outcome carry a $w_2 w_4$
@@ -161,7 +172,7 @@ The *population* ATE is a definite number, and since the DGP is fully specified
 we can integrate it out rather than simulate it:
 
 ```{r popate, warning=FALSE, cache=TRUE, message=FALSE}
-# w1, w2 ~ Bernoulli(0.5); w3 ~ U(0,4); w4 ~ U(0,5). Average the true individual
+# w1, w2 ~ Bernoulli(0.5); w3 ~ U(0,4); w4 ~ U(0,5). Average the conditional mean
 # effect plogis(lin0 + 1) - plogis(lin0) over that covariate distribution.
 pop_ate <- mean(sapply(list(c(0,0), c(0,1), c(1,0), c(1,1)), function(w)
   integrate(function(w4) sapply(w4, function(u4)
@@ -174,8 +185,7 @@ cat(sprintf("Realized-sample ATE (this draw): %.4f\n", True_Psi))
 cat(sprintf("Exact population ATE:           %.4f\n", pop_ate))
 ```
 
-The realized draw is 0.2100 and the population value is 0.2028. Compare the
-estimators below against 0.2028.
+The realized draw is 0.2100 and the population value is 0.2028. We use 0.2028 as the benchmark for estimators of the ATE.
 
 All of them need estimates of the outcome regression $\mu$ and the propensity
 score $\pi$. We estimate both with the same super-learner library: MARS
@@ -408,16 +418,19 @@ obj_dml_plr$summary()
 DoubleML returns 0.19257 with a standard error of 0.03136, in line with AIPW's
 0.1894 and TMLE's 0.1885.
 
-One caveat on what this number is. The partially linear model has no
-treatment-covariate interaction, so its $\theta$ is not the ATE when effects are
-heterogeneous, and in this DGP they are: the individual effect
-$\Lambda(\text{lin}+1) - \Lambda(\text{lin})$ depends on the covariates. By the
-Frisch-Waugh-Lovell argument behind the partialling-out score, $\theta$ is the
-average of the conditional effects weighted by the conditional variance of
-treatment, $\text{Var}(A \mid X)$, so people whose treatment is hardest to
-predict count most. It equals the ATE only when the effect is constant. Here
-the two are close, 0.193 against 0.203, but that is a property of this DGP and
-not a general result.
+For binary treatment, let $e(X)=P(A=1\mid X)$, $v(X)=e(X)(1-e(X))$, and
+$\tau(X)=E[Y(1)-Y(0)\mid X]$. The population partialling-out coefficient is
+
+$$
+\theta=\frac{E[v(X)\tau(X)]}{E[v(X)]}
+      = E[\tau(X)] + \frac{\operatorname{Cov}(v(X),\tau(X))}{E[v(X)]}.
+$$
+
+Profiles with more treatment variation receive more weight. The coefficient
+equals the ATE whenever $v(X)$ and $\tau(X)$ have zero covariance, including
+when the propensity is constant. Integrating the simulation's propensity and
+outcome models gives a partially linear target of 0.2102 and an ATE of 0.2028.
+The estimate of 0.1926 comes from this sample.
 
 For the ATE itself, DoubleML has the interactive regression model,
 `DoubleMLIRM`. It allows the effect to vary with $X$ and solves the same AIPW
@@ -435,10 +448,10 @@ obj_dml_irm$fit()
 obj_dml_irm$summary()
 ```
 
-`DoubleMLIRM` gives 0.1811 with a standard error of 0.0338. It sits a little below the other two estimators of the ATE, AIPW's 0.1894 and TMLE's 0.1885, and well within a standard error of each, and below the population ATE of 0.2028 by about two thirds of a standard error. The partially linear 0.1926 happened to be closer here, but it estimates a different quantity.
+`DoubleMLIRM` gives 0.1811 with a standard error of 0.0338. It sits a little below the other two estimators of the ATE, AIPW's 0.1894 and TMLE's 0.1885, and well within a standard error of each, and below the population ATE of 0.2028 by about two thirds of a standard error. The partially linear estimate of 0.1926 is 0.0176 below its own target of 0.2102.
 
 ## Summary
 
 Flexible machine-learning nuisance models avoid having to guess a functional form, but a plug-in estimator built on them carries their regularisation bias into the average. Estimators based on the efficient influence function remove that bias to first order. AIPW, TMLE and DoubleML all do this. What remains is a product of the outcome-model error and the propensity-score error, so each nuisance needs to converge only faster than $n^{-1/4}$. Cross-fitting keeps the remaining empirical-process term small.
 
-In the simulation the population ATE is 0.2028. The plug-in gives 0.1825, with no standard error. Cross-fitted AIPW from `npcausal` gives 0.1943 (0.0316), TMLE 0.1885 and DoubleML's partially linear model 0.1926. That last one targets a variance-weighted average of conditional effects, which equals the ATE only when the effect is constant; DoubleML's interactive model, which targets the ATE itself, gives 0.1811 (0.0338).
+In the simulation the population ATE is 0.2028. The plug-in gives 0.1825, with no standard error. Cross-fitted AIPW from `npcausal` gives 0.1943 (0.0316), TMLE 0.1885 and DoubleML's interactive model gives 0.1811 (0.0338). DoubleML's partially linear model gives 0.1926 (0.0314) for its variance-weighted target of 0.2102.

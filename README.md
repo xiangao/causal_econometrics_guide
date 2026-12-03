@@ -136,3 +136,4 @@ takes the PDF with it.
 > model switch, and a new subsection gives the mechanism, stated as an analogy
 > since Guggenberger's results are for linear models.
 
+> **2026-12-03:** Corrected the population target for partialling-out in Chapter 8, the Proposition 99 estimator comparisons in Chapter 12, probit tail calculations in Chapter 17, and the event-risk contrast in Chapter 19.

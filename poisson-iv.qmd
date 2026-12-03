@@ -1,3 +1,14 @@
+---
+format:
+  html:
+    html-math-method:
+      method: mathjax
+      url: https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js
+    include-in-header:
+      - text: |
+          <script>window.MathJax = window.MathJax || {};</script>
+---
+
 # IV in Poisson with Fixed Effects
 
 ```{r}
@@ -393,8 +404,10 @@ cf_fit <- function(d) {
   fs  <- feglm(y2 ~ z + x + mean_z + mean_x | time, data = d,
                family = binomial(probit), notes = FALSE)
   eta <- predict(fs, type = "link")
-  d$r2 <- ifelse(d$y2 == 1, dnorm(eta) / pnorm(eta),
-                 -dnorm(eta) / (1 - pnorm(eta)))
+  log_density <- dnorm(eta, log = TRUE)
+  d$r2 <- ifelse(d$y2 == 1,
+                 exp(log_density - pnorm(eta, log.p = TRUE)),
+                 -exp(log_density - pnorm(eta, lower.tail = FALSE, log.p = TRUE)))
   # (With a logit first stage, r2 is simply y2 - predict(fs, type = "response").)
   # 4. Step 2: second-stage Poisson with unit and time fixed effects
   fepois(y1 ~ y2 + r2 + x | id + time, data = d, notes = FALSE)
@@ -440,7 +453,8 @@ bysort id: egen mean_x = mean(x)
 * 2. Step 1: Probit First Stage on pooled data with Mundlak means
 probit y2 z x mean_z mean_x i.time
 predict double eta, xb
-gen double r2 = cond(y2 == 1, normalden(eta)/normal(eta), -normalden(eta)/(1 - normal(eta)))
+gen double r2 = cond(y2 == 1, exp(lnnormalden(eta) - lnnormal(eta)), ///
+                     -exp(lnnormalden(eta) - lnnormal(-eta)))
 
 * (Alternatively, for a Logit first stage: raw response residual)
 * logit y2 z x mean_z mean_x i.time
@@ -464,7 +478,8 @@ program define boot_poisson_cf, rclass
     * First stage
     quietly probit y2 z x mz_b mx_b i.time
     quietly predict double eta_b, xb
-    quietly gen double r2_b = cond(y2 == 1, normalden(eta_b)/normal(eta_b), -normalden(eta_b)/(1 - normal(eta_b)))
+    quietly gen double r2_b = cond(y2 == 1, exp(lnnormalden(eta_b) - lnnormal(eta_b)), ///
+                     -exp(lnnormalden(eta_b) - lnnormal(-eta_b)))
 
     * Second stage
     quietly ppmlhdfe y1 y2 r2_b x, absorb(new_id time)

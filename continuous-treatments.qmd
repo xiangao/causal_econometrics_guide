@@ -147,13 +147,7 @@ ggplot() +
   theme_minimal()
 ```
 
-The two linear fits lie almost on top of each other, because the
-omitted-variable term cancels exactly in this DGP, and both run straight
-through the curvature. At $d = 2$ they give 4.13
-against a true 4.40; at $d = 6$ they give 9.82 and 9.77 against a true 7.60.
-Their common slope of about 1.41 is close to the average of the true slope
-$2 - 0.3d$ over the observed doses, which is 1.403 --- a straight line through
-a concave curve recovers the average derivative, not the curve.
+At $d=2$ both linear fits give 4.13 against a true 4.40. At $d=6$ they give 9.82 and 9.77 against 7.60. In this DGP the marginal dose is normal with mean 2. For this quadratic, the population linear projection has slope $2-0.3E[D]=1.4$, which also equals the average derivative. The two fitted slopes are about 1.41.
 
 The quadratic adjusted fit gives 4.34, 6.61 and 7.83 at $d = 2, 4, 6$ against
 the true 4.40, 6.60 and 7.60. It is better here because the true curve is
@@ -416,40 +410,16 @@ keeps the counterfactual treatment closer to the observed support.
 
 ### What LMTP identifies
 
-Write the policy as a function $d$ that takes a unit's history $H_t$ up to time
-$t$ and returns a treatment value: $d(H_t) = A_t - 1$ for a one-unit downward
-shift, or $d(H_t) = 0$ for the static "treat nobody" policy. The estimand is
-$E[Y(\bar d)]$, the mean outcome if every period's treatment were replaced by
-the value the policy assigns.
+Let $H_t$ denote the history just before treatment and $a$ the dose that would arise at that history. A modified policy assigns $d_t(a,H_t)$. A one-unit downward shift assigns $a-1$ wherever that value is supported. A static policy such as $d_t(a,H_t)=0$ ignores the natural dose. We target the mean outcome under the sequence of assigned doses.
 
-Three assumptions identify it. Sequential exchangeability: at each period the
-potential outcome is independent of the current treatment given the observed
-history, $Y(\bar d) \perp A_t \mid H_t$. Consistency, in the usual sense. And
-positivity, which is the assumption that motivates the whole approach: the
-*shifted* value must have positive density given the history. A one-unit shift
-moves each dose only a little, so it asks for much less than a fixed dose of
-$D = 10$, which may sit where no comparable unit exists for most of the sample.
-It still does not guarantee positivity. A unit whose dose is within one unit of
-the bottom of the support, or just above a gap in it, is shifted to a dose that
-no comparable unit received. The usual fix is a shift that applies only when the
-shifted dose stays in the support, and leaves the dose unchanged otherwise
-[@diaz-2023-lmtp].
+For the static policies used below, identification requires consistency, sequential exchangeability and positivity along each regime. A longitudinal policy that uses the natural dose generally needs the stronger sequential randomization condition of Díaz et al., which also covers future natural treatments. For a shift, each assigned dose must lie in the conditional support. Near its lower boundary we can leave a dose unchanged when subtracting one would take it outside.
 
 Given those three, the estimand has a sequential-regression form. Start at the
 last period and work backwards:
 
-$$
-m_T(H_T) = E\bigl[Y \mid H_T,\, A_T = d(H_T)\bigr], \qquad
-m_t(H_t) = E\bigl[m_{t+1} \mid H_t,\, A_t = d(H_t)\bigr],
-$$ {#eq-continuous-treatments-lmtp}
+$$Q_{T+1}^{d}=Y,\qquad Q_t(a,h)=E[Q_{t+1}^{d}\mid A_t=a,H_t=h],\qquad Q_t^{d}=Q_t(d_t(A_t,H_t),H_t).$$ {#eq-continuous-treatments-lmtp}
 
-with $E[Y(\bar d)] = E[m_1]$. In plain terms: predict the outcome as if the last
-treatment had followed the policy, treat that prediction as the outcome for the
-previous period and predict it the same way, and repeat back to the first
-period. This is the g-formula written as a sequence of regressions rather than as
-an integral, which is what makes it estimable at all. `lmtp` fits each
-regression, optionally with machine learning, and adds a targeting or weighting
-step at each stage so that the recursion is doubly robust rather than a plug-in.
+The policy mean is $E[Q_1^d]$. Starting at the last period, we fit each outcome regression, evaluate it at the policy dose and use that prediction as the outcome one period earlier. At the first period we average the predictions. The worked example uses longitudinal TMLE to target this mean.
 
 ### A two-period example
 
@@ -483,12 +453,7 @@ lmtp_data <- data.frame(L_1, A_1, L_2, A_2, Y)
 head(lmtp_data)
 ```
 
-For simplicity the worked example uses *static* policies (set every
-treatment to 0, then to 1) on a binary treatment — `lmtp` handles these in
-the same framework. A genuinely *modified* policy on a continuous dose
-would instead return a shift of the observed value, e.g.
-`function(data, trt) data[[trt]] - 1`, which is what keeps the
-counterfactual on the observed support. Here is the set-to-zero policy:
+We compare two static policies for a binary treatment. One sets both treatments to zero and the other sets both to one. The following function implements the first policy.
 
 ```{r}
 #| label: shift-fn

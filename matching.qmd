@@ -174,12 +174,7 @@ observation is discarded. The cost is in the weights: the control effective
 sample size falls from 429 to 50.8, because full matching concentrates weight
 on the controls that resemble treated units.
 
-The effective sample size is the number of equally weighted observations that
-would carry the same precision. An unweighted mean of $m$ observations has
-variance $\sigma^2/m$; a weighted mean with weights summing to one has variance
-$\sigma^2 \sum_i w_i^2$. Setting the two equal gives $m = 1/\sum_i w_i^2$. So
-50.8 means these 429 controls carry about as much information as 51 equally
-weighted ones. Balance improved and precision did not.
+For independent control outcomes with common variance $\sigma^2$ and fixed weights that sum to one, the weighted mean has variance $\sigma^2\sum_i w_i^2$. Equating this with $\sigma^2/m$ gives an effective sample size of $m=1/\sum_i w_i^2$. Here the 429 control weights have an effective size of 50.8. The standard error of the ATT also depends on the outcomes and the matched design.
 
 ### Mahalanobis matching
 
@@ -374,8 +369,7 @@ has more detail. Here I use the same Lalonde data so the comparison is easy.
 
 ### Inverse probability of treatment weighting (IPW)
 
-The baseline method is IPW. Estimate the propensity score, then weight by
-the inverse probability of receiving the observed treatment.
+We estimate the propensity score $e(X)$. For the ATT, treated observations receive weight 1 and controls receive weight $e(X)/(1-e(X))$. The weighted controls represent the treated group’s covariate distribution.
 
 ```{r}
 #| label: ipw-weighting
@@ -488,13 +482,7 @@ a 95% interval of $[-236, 2783]$, and $p = 0.098$. The interval includes zero.
 | **Entropy balancing** | Exact mean balance; doubly robust for the ATT under the conditions below | Balances means only, not distributions |
 | **Energy balancing** | Balances entire distribution | Computationally heavier; less mature theory |
 
-The double-robustness claim for entropy balancing is conditional, not automatic.
-@zhao-percival-2017 show the ATT estimator is consistent if *either* the outcome
-regression is linear in the balanced moment functions *or* the propensity score
-is loglinear in them. Exact balance on a chosen set of moments is what delivers
-that pair of models; it is not double robustness against arbitrary
-misspecification, and balancing means leaves any dependence on higher moments
-unconstrained.
+The double-robustness claim for entropy balancing is conditional, not automatic. @zhao-percival-2017 show the ATT estimator is consistent if *either* the outcome regression is linear in the balanced moment functions *or* the treatment log odds are linear in them. Exact balance on a chosen set of moments is what delivers that pair of models; it is not double robustness against arbitrary misspecification, and balancing means leaves any dependence on higher moments unconstrained.
 
 For applied work, entropy balancing is often a good default because it is
 simple and the balance diagnostics are easy to explain. Energy balancing is
@@ -525,15 +513,7 @@ cmp[, c("method", "estimate", "std.error", "conf.low", "conf.high", "p.value")] 
                caption = "Two routes to the same ATT on the Lalonde data")
 ```
 
-The gap is instructive. The two point estimates differ by roughly one standard
-error, and one interval excludes zero while the other does not --- a reader who
-sees only one of these tables would draw a different conclusion about whether
-the programme worked. Note also that the ranking on balance does not settle it:
-entropy balancing imposes *exact* mean balance (every standardized difference
-above is at most 0.023), whereas full matching leaves `educ` at $-0.096$, yet it
-is entropy balancing that gives the smaller estimate and the wider interval.
-Better mean balance is not the same thing as a more precise or more credible
-answer.
+The estimates differ by 704 dollars. The full-matching interval excludes zero and the entropy-balancing interval includes it. Entropy balancing matches the covariate means to rounding and gives the wider interval. To assess whether the estimates themselves differ, we would need their joint sampling variation.
 
 This is model dependence, not a bug in either method. In an applied paper I would
 report balance for each method, not just the final coefficient, and I would report

@@ -112,7 +112,7 @@ Just as DAGs have Markov equivalence classes represented by CPDAGs, MAGs have eq
 
 **Reading a PAG for policy purposes:**
 
-- A definite $X \to Y$ edge is the most useful finding: any intervention on $X$ propagates to $Y$ regardless of which specific MAG the data came from.
+- A definite $X \to Y$ in the PAG places $X$ upstream of $Y$ in every represented MAG. The marks establish neither the magnitude of the effect nor a nonzero response to every intervention.
 - A definite $X \leftrightarrow Y$ edge is a warning: before using regression of $Y$ on $X$ to estimate a causal effect, you must address the hidden confounder — through an instrument, a proxy, or a natural experiment. A proxy here means proximal causal inference, which identifies the effect from two proxies of the hidden confounder, a negative-control exposure and a negative-control outcome [@miao-geng-tchetgen-2018; @tchetgen-tchetgen-2024-proximal]; the [proximal chapter](https://xiangao.github.io/blog_book/proximal-intro.html) of *Topics on Econometrics and Causal Inference* introduces it.
 - $\circ$ marks indicate what you *don't* know. Additional data, temporal ordering, or experimental variation can resolve them.
 
@@ -358,7 +358,7 @@ In practice for economic research: focus first on $\leftrightarrow$ edges. Under
 
 1. **Skeleton phase:** the PC-style skeleton search is the same, but RFCI does **not** run the Possible-D-SEP removals — this is where the savings come from, and why its skeleton can retain extra edges (it converges to a supergraph of the PAG skeleton).
 2. **Collider check:** before orienting an unshielded triple as a collider, RFCI runs *additional* CI tests to verify the orientation — a modest extra cost that restores soundness without the Possible-D-SEP stage.
-3. **Orientation output:** RFCI produces a *partial* PAG. Some edges that FCI orients are left as $\circ\!-\!\circ$ in RFCI; conversely, every mark RFCI does output is asymptotically correct under the same conditions.
+3. RFCI reports an RFCI-PAG, including the endpoint marks its search can establish under the maintained assumptions. It can retain adjacencies that the more extensive FCI search would remove.
 
 In practice, the skeleton is often the main output: it tells us which pairs
 need substantive attention. Full PAG orientations are useful, but they are
@@ -376,13 +376,11 @@ ig_rfci    <- pag_to_ig(rfci_fit@amat, obs_labels)
 sprintf("RFCI:   skeleton F1 = %.3f   CI tests = %d", f1_rfci_v, ci_tests_rfci)
 ```
 
-RFCI reaches the same skeleton F1 of 0.824 using 138 CI tests instead of 165, a
-saving of 16%. On this dataset the Possible-D-SEP stage did not improve FCI:
-it ran 27 extra tests and removed no edge that mattered for the skeleton score.
+The two fitted skeletons have the same edges in this draw and both score 0.824. FCI runs 165 conditional-independence tests and RFCI runs 138, a net reduction of 27 tests (16%). Both algorithms perform tests outside the common initial search, so these totals do not count the Possible-D-SEP tests separately.
 
 **FCI vs. RFCI output: same plot type, fewer marks**
 
-Both `fci()` and `rfci()` return `fciAlgo` objects and plot with the same `plot()` method. The visual difference is that RFCI's PAG typically has **more circle marks** — it has been more conservative about orientation. Edges that *do* receive an arrowhead or tail mark in RFCI are reliable.
+Both functions return an object of class fciAlgo. In this example the RFCI graph has seven edges with nine arrowheads, four tails and one circle across their fourteen endpoints. Those marks represent the algorithm’s orientation decisions. Sampling errors in the independence tests can change them.
 
 If you only need the skeleton (the most common use case in large-$p$ screening problems), RFCI is the right default. If you need orientations to plan an IV strategy, run FCI on top.
 
@@ -393,7 +391,7 @@ If you only need the skeleton (the most common use case in large-$p$ screening p
 #| tbl-cap: "Algorithm comparison on the latent-variable scenario (2 hidden nodes, n = 2000)"
 kable(data.frame(
   Algorithm   = c("FCI", "RFCI"),
-  Output      = c("Full PAG", "Skeleton + partial PAG"),
+  Output      = c("FCI-PAG", "RFCI-PAG"),
   Skeleton_F1 = round(c(f1_fci_v, f1_rfci_v), 3),
   CI_Tests    = c(ci_tests_fci, ci_tests_rfci)
 ), row.names = FALSE)
@@ -540,7 +538,7 @@ RFCI when the goal is a faster skeleton screen.
 Causal discovery is a first step, not a final answer. A reasonable workflow
 is:
 
-1. **Discover** — run FCI or RFCI to get candidate adjacencies and, if using FCI, some edge marks
+1. Run FCI or RFCI to estimate adjacencies and endpoint marks. Record which endpoints remain ambiguous.
 2. **Refine** — apply temporal ordering, institutional knowledge, and exclusion restrictions to orient remaining edges
 3. **Identify** — check whether the effect of interest is identified given the refined graph (backdoor, front-door, ID algorithm)
 4. **Estimate** — use TMLE, AIPW, or the estimators in earlier chapters
@@ -559,12 +557,12 @@ is still missing:
 
 | What is recovered | What is still missing |
 |---|---|
-| RFCI skeleton | Edge directions; direct cause vs. hidden common cause; latent nodes |
+| RFCI-PAG | Unresolved endpoint marks, possible extra adjacencies, and the latent variables themselves |
 | FCI PAG | Unique MAG; latent nodes; most edges still carry $\circ$ marks |
 | True MAG | Latent nodes and their connections |
 | Full DAG | Nothing — this is the goal |
 
-The core econometric question is almost always "what is the causal effect of $X$ on $Y$?" Causal discovery with latent variables does not answer this directly. A definite $X \leftrightarrow Y$ in a PAG tells you confounding exists — but not how to remove it. Without oriented edges you cannot even check whether the effect is identified, let alone estimate it.
+To study the effect of $X$ on $Y$, we can first ask whether a single adjustment set is valid across the represented graphs. The generalized adjustment criterion answers this question directly for a PAG. Some effects remain unresolved and require more assumptions. A bidirected edge alone supplies no numerical estimate of confounding.
 
 **Where these methods do add value in economics:**
 

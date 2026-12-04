@@ -109,10 +109,7 @@ in the outcome and logistic in the treatment.
 
 ## Front-door: p-fixable effects
 
-Now suppose $A$ and $Y$ have an unmeasured common cause $U$, but there is a
-measured mediator $M$ on the path $A \rightarrow M \rightarrow Y$. Backdoor
-adjustment fails because $U$ is unobserved. The front-door formula can still
-identify the effect.
+The measured mediator $M$ intercepts every directed path from $A$ to $Y$. There is no open backdoor path from $A$ to $M$, and conditioning on $A$ blocks every backdoor path from $M$ to $Y$. Under these conditions and the required support, the front-door formula identifies the effect despite the hidden common cause of $A$ and $Y$.
 
 In `dagitty`, the bidirected edge $A \leftrightarrow Y$ (representing the
 latent $U$) appears as `A <-> Y`. For `causaleffect`, the same edge is
@@ -244,11 +241,7 @@ is doing.
 
 ## When identification fails
 
-Not every graph identifies the effect. If $A$ and $Y$ have a hidden common
-cause and there is no front-door variable, the effect is not identified. The
-graph below is the **bow**: a directed edge $A \to Y$ plus a bidirected
-$A \leftrightarrow Y$, and nothing else. Remove the mediator $M$ from the
-front-door graph and this is what is left.
+If we observe only $A$ and $Y$ in the preceding example, the causal path through the unobserved mediator still exists. Its latent projection has a directed edge $A\to Y$ as well as the confounding edge $A\leftrightarrow Y$. In this bow graph the observed distribution of $A$ and $Y$ alone does not identify the total effect.
 
 ```{r}
 #| label: not-identified
@@ -340,11 +333,7 @@ sets  <- adjustmentSets(g_dag, exposure = "A", outcome = "Y")
 # Step 5: estimate the returned functional by plug-in or regression
 ```
 
-Step 4 is where this workflow most often goes wrong, so it is worth stating
-plainly: a CPDAG is an equivalence class, not a graph. An empty adjustment-set
-result for a CPDAG is not permission to pass one arbitrary orientation to the ID
-algorithm. The [causal discovery chapter](causal-discovery.qmd) sets out what to
-do instead.
+A CPDAG represents a class of DAGs. An adjustment set valid throughout the class can be used directly. One returned set containing no variables means that no covariates need adjustment. A result containing zero sets means the search found no common valid set. In the latter case, orienting an edge arbitrarily can change the effect or its identification.
 
 In applied work, I would not trust the discovered graph blindly. A more
 reasonable workflow is:
@@ -362,7 +351,7 @@ settling the question.
 
 Backdoor adjustment is not always available because many realistic DAGs have hidden confounders. Front-door, nested, and general ID algorithms may still identify the effect, although their formulas quickly become difficult to derive by hand.
 
-The identification result also determines the estimator. AIPW for a backdoor adjustment uses a different formula from a front-door plug-in estimator. Keeping these steps together helps us avoid applying an estimator that does not match the graph. It also forces us to state which variables support an unconfoundedness claim instead of leaving the claim implicit.
+Identification tells us which observed-data functional equals the causal effect. We can estimate a backdoor functional by standardization, weighting or AIPW. For the front-door example we instead fit the treatment–mediator probabilities and the outcome means required by its functional. We choose an estimator after specifying that target.
 
 ## Summary
 

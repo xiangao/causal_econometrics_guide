@@ -150,8 +150,8 @@ and stacked estimating equations or a bootstrap are needed. With flexible machin
 valid as written: you then need cross-fitting (sample splitting) so the
 nuisance estimates are independent of the fold being evaluated, and the
 variance should still be computed from the efficient influence function
-(or by bootstrap). Treating a full-sample ML AIPW estimate with this
-plug-in SE will generally understate uncertainty.
+(or by bootstrap). For this plug-in standard error with a full-sample ML fit,
+the direction of the error is undetermined.
 
 ## An ADMG: Front-Door Identification
 
@@ -266,6 +266,9 @@ the standard error from 500 bootstrap resamples:
 
 ```{r}
 front_door_ace <- function(data) {
+  cells <- with(data, table(factor(A, levels = 0:1), factor(M, levels = 0:1)))
+  if (any(cells == 0L)) return(NA_real_)
+
   pA <- mean(data$A)
   p_marginal_A <- c("0" = 1 - pA, "1" = pA)
 
@@ -368,7 +371,7 @@ g_bow_ig <- add_edges(g_bow_ig, c("A", "Y"))   # add the direct A -> Y
 
 result <- tryCatch(
   causal.effect(y = "Y", x = "A", G = g_bow_ig, simp = TRUE),
-  error = function(e) paste("Not identifiable:", conditionMessage(e))
+  error = function(e) conditionMessage(e)
 )
 result
 ```
@@ -382,12 +385,12 @@ For applied work, a useful workflow is:
 1. write the graph before looking at estimates;
 2. use bidirected edges for latent common causes;
 3. ask `dagitty::adjustmentSets(graph, exposure, outcome)` — if non-empty, you have a backdoor route;
-4. if no adjustment set exists, call `causaleffect::causal.effect(y, x, G)` — if it returns an expression, the effect is identified by a more general route; if it errors, the effect is not identified in this ADMG;
+4. if no adjustment set exists, call `causaleffect::causal.effect(y, x, G)` — if it returns an expression, the effect is identified by a more general route; an explicit nonidentification result rules out identification in the stated ADMG. For other errors, check the graph and query;
 5. estimate using AIPW for backdoor effects, the front-door formula when the algorithm returns that pattern, or a plug-in evaluation of the symbolic expression for general ID functionals;
 6. report the graph and the identification route along with the estimate.
 
 ## Summary
 
-A graph states the identifying assumptions before any estimation. A DAG says which variables may cause which. An ADMG adds bidirected edges for unobserved common causes. Identification then becomes a question about the graph. Backdoor adjustment works when an observed set blocks every confounding path. The front-door formula works when a mediator carries the whole effect and is free of the hidden confounder. The Pearl-Shpitser ID algorithm decides the general case and says when no route exists, as in the bow graph.
+A graph states the identifying assumptions before any estimation. A DAG says which variables may cause which. An ADMG adds bidirected edges for unobserved common causes. Identification then becomes a question about the graph. Backdoor adjustment works when an observed set blocks every confounding path. For front-door identification through $M$, every directed path from $A$ to $Y$ must pass through $M$. Every backdoor path from $A$ to $M$ must already be blocked, and conditioning on $A$ must block every backdoor path from $M$ to $Y$. The Pearl-Shpitser ID algorithm decides the general case and says when no route exists, as in the bow graph.
 
 The order is graph first, identified functional second, estimator third. In the backdoor example, AIPW on the adjustment set returns 1.4886 (0.0314) against a true effect of 1.5. In the front-door example, the naive contrast is 0.1395. The front-door estimate is 0.0775 (0.0189), and its interval covers the true 0.0547.

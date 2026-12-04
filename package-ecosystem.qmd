@@ -24,7 +24,7 @@ Rscript -e 'install.packages(c(
   "haven", "hdm", "HonestDiD", "igraph", "ipw", "ivreg", "knitr", "lavaan",
   "lgr", "lmtest", "lmtp", "ltmle", "marginaleffects", "MatchIt", "mlr3",
   "mlr3learners", "pcalg", "policytree", "ranger", "rddensity", "rdlocrand",
-  "rdrobust", "riskRegression", "sandwich", "sem", "sensemakr",
+  "quantreg", "rdrobust", "riskRegression", "sandwich", "sem", "sensemakr",
   "SuperLearner", "survey", "survminer", "tidyverse", "tmle", "WeightIt",
   "xgboost"))'
 
@@ -45,7 +45,7 @@ Rscript -e 'remotes::install_github(c("paulgp/bartik-weight", "kolesarm/ShiftSha
 quarto render
 ```
 
-The book uses Quarto's `execute: freeze: auto` setting (configured in `_quarto.yml`), so each chapter's computed output is cached under `_freeze/`. Re-rendering only re-executes chunks whose source has changed. When upgrading a package whose API may have moved, delete the relevant `_freeze/<chapter>/` directory to force a re-run.
+The book uses Quarto with `freeze: auto`. A project render can reuse a chapter’s frozen results when its source has not changed. Rendering one chapter explicitly executes that document, subject to knitr’s chunk cache. After a package or input-data change, use `quarto render chapter.qmd --cache-refresh` for the affected chapter.
 
 ## Package Map
 
@@ -95,6 +95,7 @@ The book uses Quarto's `execute: freeze: auto` setting (configured in `_quarto.y
 | `riskRegression` | Cause-specific and absolute-risk regression | Survival |
 | `BART` | Bayesian additive regression trees for the outcome model | Bayesian |
 | `bcf` | Bayesian causal forests for heterogeneous effects | Bayesian |
+| `quantreg` | Weighted quantile regression for marginal sensitivity bounds | Sensitivity analysis |
 | `sensemakr` | Omitted-variable-bias sensitivity contours | Sensitivity analysis |
 | `EValue` | E-values for unmeasured confounding | Sensitivity analysis |
 | `ivreg` | Two-stage least squares with diagnostic tests | IV/RDD |
@@ -125,7 +126,7 @@ g <- dagitty("dag {
 adjustmentSets(g, exposure = "A", outcome = "Y")
 ```
 
-`adjustmentSets` returns *all* minimal sufficient sets for the backdoor criterion. Bidirected edges encoded as `A <-> Y` represent unobserved common causes (an ADMG), and `dagitty` correctly returns no adjustment set in that case.
+For the displayed graph, the minimal adjustment set is $\{X\}$ because $X$ blocks the common-cause path between $A$ and $Y$. A bidirected edge directly between exposure and outcome would create a confounding path that observed covariates cannot block. Bidirected edges elsewhere must be evaluated in the context of the whole graph.
 
 `ggdag` consumes `dagitty` objects and renders them through `ggplot2`:
 
@@ -226,7 +227,7 @@ For causal mediation under the potential-outcomes framework, the book uses `medo
 
 ## Practical Advice
 
-The packages above cover the examples in this book. A few useful packages outside the main text are:
+The following packages support the matching and causal-forest examples in Chapters 7 and 9, or extend the book’s examples to other discovery and mediation methods.
 
 - `MatchIt` and `WeightIt` for matching and weighting estimators of the ATE/ATT
 - `grf` (Generalized Random Forests) for heterogeneous treatment effects and instrumental-forest IV
@@ -234,4 +235,4 @@ The packages above cover the examples in this book. A few useful packages outsid
 - `lavaan.survey` and `blavaan` for survey-weighted and Bayesian SEM
 - `mediation` for the classical Imai/Keele/Tingley mediation framework
 
-When upgrading any of these packages, re-render affected chapters after deleting the relevant `_freeze/<chapter>/` directory so that Quarto does not reuse stale cached results.
+After upgrading a package, render each affected chapter with the cache refreshed and check the new estimates, tables and figures.

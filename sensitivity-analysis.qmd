@@ -70,18 +70,7 @@ cat(sprintf("Mean weight gain (untreated): %.2f kg\n",
             mean(nhefs$wt82_71[nhefs$qsmk == 0])))
 ```
 
-Of the 1,566 complete cases, 403 quit. Quitters gained 4.53 kg on average and
-continuing smokers 1.98 kg, a naive difference of 2.55 kg. But quitters and
-continuers differ on many baseline characteristics. We adjust for the standard
-set by OLS --- sex, age, race, education, smoking intensity, years smoked,
-exercise, activity and baseline weight --- and print the first three
-coefficients along with the treatment estimate. These are the nine covariates of
-the [smoking cessation](smoking-cessation-graphs.qmd) chapter with two
-differences in coding. Education enters as the five-category factor `education`,
-where that chapter used years of schooling, `school`, and the categorical
-variables enter as factors, not as numbers. So the estimates here are not directly
-comparable with the AIPW estimate of 3.29 kg there; part of any difference comes
-from the specification, not the estimator.
+Of the 1,566 complete cases, 403 quit. Quitters gained 4.53 kg on average and continuing smokers 1.98 kg, a difference of 2.54 kg using the unrounded means. But quitters and continuers differ on many baseline characteristics. We adjust for the standard set by OLS — sex, age, race, education, smoking intensity, years smoked, exercise, activity and baseline weight — and print the first three coefficients along with the treatment estimate. These are the nine covariates of the [smoking cessation](smoking-cessation-graphs.qmd) chapter with two differences in coding. Education enters as the five-category factor `education`, where that chapter used years of schooling, `school`, and the categorical variables enter as factors, not as numbers. So the estimates here are not directly comparable with the AIPW estimate of 3.29 kg there; part of any difference comes from the specification, not the estimator.
 
 ```{r}
 #| label: ols
@@ -96,12 +85,7 @@ cat(sprintf("\nAdjusted ACE estimate: %.3f kg  (SE = %.3f)\n",
             coef(ols)["qsmk"], summary(ols)$coefficients["qsmk", 2]))
 ```
 
-The adjusted estimate is 3.381 kg with a standard error of 0.441, larger than
-the naive 2.55 kg. Adjustment moved the answer away from zero, not toward it.
-But the identification assumption requires that we have controlled for *all*
-relevant confounders. What if we missed one — say, a propensity to gain
-weight that also correlates with quitting decisions? Sensitivity analysis
-addresses this directly.
+The adjusted estimate is 3.381 kg with a standard error of 0.441, larger than the unadjusted 2.54 kg. Adjustment moved the answer away from zero, not toward it. But the identification assumption requires that we have controlled for *all* relevant confounders. What if we missed one — say, a propensity to gain weight that also correlates with quitting decisions? Sensitivity analysis addresses this directly.
 
 ## Cinelli-Hazlett OVB bounds
 
@@ -144,23 +128,9 @@ The summary tells us:
 - **Benchmark comparisons**: how the RV compares to multiples of the
   observed covariates.
 
-For this regression the partial $R^2$ of quitting with weight change is 3.65%.
-The robustness value at $q=1$ is 17.67%. A confounder that explains 17.67% of the
-residual variance of both quitting and weight change, after the measured
-covariates, brings the estimate to zero; one that explains less than that of
-both cannot. It is an equal-strength threshold. A confounder can still explain
-the estimate away with one partial $R^2$ below 17.67% if the other is large
-enough, because the bias depends on their product. To leave it
-merely statistically indistinguishable from zero at the 5% level, 13.47% would
-be enough.
+For this regression the partial $R^2$ of quitting with weight change is 3.65%. The robustness value at $q=1$ is 17.67%. Suppose an omitted variable explains 17.67% of the variation left in quitting after we adjust for the nine baseline variables, and 17.67% of the variation left in weight change after we also adjust for quitting. With the direction of bias that reduces the estimate, that is enough to bring it to zero. A weaker association with one can be offset by a stronger association with the other. If the two partial $R^2$ values are $r_D$ and $r_Y$, the squared bias is proportional to $r_D r_Y/(1-r_D)$. To leave it merely statistically indistinguishable from zero at the 5% level, 13.47% would be enough.
 
-The benchmark rows put those numbers on a scale. Smoking intensity explains
-1.43% of the residual variance of quitting and 0.10% of the residual variance
-of weight change. A confounder three times as strong on both margins would move
-the estimate from 3.381 to 3.182, with a 95% interval of $[2.30, 4.07]$. None
-of the measured covariates comes near 17.67% on either margin, and the bounds
-built from them leave the estimate well above zero, so the estimate is robust to a
-confounder resembling the ones we already control for.
+The benchmark rows put those numbers on a scale. For a hypothetical confounder as strong as smoking intensity, the table gives upper bounds of 1.43% for quitting and 0.10% for weight change. At three times that benchmark, the estimate can fall from 3.381 to 3.182 kg, with a 95% interval of $[2.30, 4.07]$. Across all six comparisons based on smoking intensity and years smoked, the adjusted estimate stays above 3 kg.
 
 The same information is easier to read as a contour plot. The horizontal axis
 is the confounder's partial $R^2$ with the treatment, the vertical axis its
@@ -242,11 +212,7 @@ of 1.73 with both quitting and weight gain, beyond the nine measured covariates,
 could account for the whole association, and one below 1.73 on both could not. The E-value for
 the confidence limit is 1.53, the strength that would push the lower bound to 1.
 
-An E-value much greater than 1 suggests the result is hard to explain by
-unmeasured confounding. An E-value close to 1 means a modest unmeasured
-confounder could overturn the conclusion. At 1.73 this result sits in between:
-a confounder as strong as that is not implausible, but it would have to be
-unrelated to everything already in the model.
+An E-value much greater than 1 suggests the result is hard to explain by unmeasured confounding. An E-value close to 1 means a modest unmeasured confounder could overturn the conclusion. At 1.73 this result sits in between: we can ask whether a factor we missed could still be associated that strongly with both quitting and weight gain after we adjust for the nine baseline variables.
 
 The useful part of the E-value is that it is on the risk-ratio scale. It can
 be explained without specifying a model for the unobserved confounder.
@@ -326,10 +292,9 @@ cat(sprintf("Mean paired difference (matched ATT): %.3f kg\n",
 # Rosenbaum bound calculation: range of p-values for Wilcoxon signed-rank
 # under each Gamma. We compute a large-sample NORMAL APPROXIMATION to the
 # weighted Bernoulli rank sum directly rather than using a package, to keep the
-# dependency footprint small. With 403 pairs it tracks the canonical bound
-# closely, but it is an approximation: there is no exact Poisson-binomial tail
-# and no continuity correction here. It assumes a positive effect and is an
-# upper bound only where the observed rank sum is above its mean under Gamma.
+# dependency footprint small. With 403 pairs we approximate the upper tail by a normal tail without a
+# continuity correction. Its worst-case assignment maximizes the probability
+# of a positive sign in every pair, for any observed positive rank sum.
 rosenbaum_pvalue <- function(diffs, gamma) {
   # The Wilcoxon signed-rank protocol discards exact-zero paired differences
   # before ranking (a zero carries no information about the sign) and
@@ -348,7 +313,7 @@ rosenbaum_pvalue <- function(diffs, gamma) {
   mu_upper  <- p_pos_upper * sum(ranks)
   var_upper <- p_pos_upper * (1 - p_pos_upper) * sum(ranks^2)
   z <- (T_obs - mu_upper) / sqrt(var_upper)
-  1 - pnorm(z)
+  pnorm(z, lower.tail = FALSE)
 }
 
 gammas <- seq(1, 4, by = 0.25)
@@ -387,9 +352,7 @@ finer grid would locate it more precisely. The convention in applied work is
 often to report the largest $\Gamma$ at which significance is retained, which
 here is 1.50.
 
-So hidden bias that made one member of a matched pair up to about 1.5 times
-more likely to quit than the other would leave the result significant, and bias
-beyond that would not.
+At $\Gamma = 1.50$, one person in a pair could have 50% higher odds of quitting and the one-sided test would still reject at 5%. At $\Gamma = 1.75$, it no longer rejects under the worst assignment allowed by the model.
 
 ## The marginal sensitivity model (weighting estimators)
 
@@ -436,20 +399,7 @@ smallest and largest weighted means over all weights in the intervals. The
 largest mean puts the top weight on units with the largest outcomes, so it is
 found by sorting $Y$ and scanning one cutoff.
 
-These bounds are valid but not sharp. Some weights in the intervals cannot be
-the true ones, because the true inverse propensities must average to the
-nominal ones at each value of $X$. @dorn-guo-2023 [Theorem 1, Proposition 2]
-impose this. In the sharp upper bound for an arm, the weight jumps from the
-low to the high end of @eq-sensitivity-msm-weights at the conditional
-$\tau$-quantile of $Y$ given $X$, with $\tau = \Lambda / (1 + \Lambda)$, not at
-one cutoff for the whole sample. Their Lemma 1 computes it with one weighted
-linear quantile regression of $Y$ on $X$ in the arm. The lower bound applies
-the same step to $-Y$. Subtracting the arm bounds gives bounds on the ATE, and
-these are sharp [@dorn-guo-2023, Theorem 2]. For a confidence interval we
-follow @zhao-small-bhattacharya-2019 [eq. 4.11]. In each bootstrap sample we
-refit the propensity score and recompute the bounds. The interval runs from
-the 2.5th percentile of the lower bounds to the 97.5th percentile of the upper
-bounds.
+These bounds are valid but not sharp. Some weights in the intervals cannot be the true ones, because the true inverse propensities must average to the nominal ones at each value of $X$. @dorn-guo-2023 impose this. In the sharp upper bound for an arm, the weight jumps from the low to the high end of @eq-sensitivity-msm-weights at the conditional $\tau$-quantile of $Y$ given $X$, with $\tau = \Lambda / (1 + \Lambda)$, not at one cutoff for the whole sample. We estimate that cutoff with a weighted linear quantile regression of $Y$ on $X$ in the arm (Lemma 1). If the propensity model is correct and the fitted quantiles converge to the true conditional quantiles, the estimates converge to the sharp bounds. If the linear quantile model misses the cutoff, the estimated interval can stay wider even in a large sample (Theorem 3). The lower bound applies the same step to $-Y$. Subtracting the arm bounds gives bounds on the ATE, and these are sharp [@dorn-guo-2023]. For a confidence interval we follow @zhao-small-bhattacharya-2019. In each bootstrap sample we refit the propensity score and recompute the bounds. The interval runs from the 2.5th percentile of the lower bounds to the 97.5th percentile of the upper bounds.
 
 The functions below implement both bounds. We checked them outside the book.
 At $\Lambda = 1$ both return the Hajek estimate. The sorting scan matches a
@@ -559,39 +509,11 @@ cat(sprintf("Largest Lambda on the grid with the 95%% CI above zero: %.1f\n",
             robust_lambda))
 ```
 
-At $\Lambda = 1$ both bounds equal the IPW estimate, 3.339 kg, with a
-bootstrap interval from 2.354 to 4.320 kg. The bounds widen quickly. At
-$\Lambda = 1.5$ the sharp bounds run from 1.035 to 5.725 kg and the lower end
-of the interval is 0.178 kg. At $\Lambda = 1.6$ the lower end is $-0.157$ kg.
-So a confounder that moved each person's odds of quitting by up to a factor of
-1.5, beyond what the nine covariates predict, could not explain away the
-weight gain; one that moved them by a factor of 1.6 could. The sharp point
-bounds stay above zero up to $\Lambda = 1.8$, the ZSB bounds only up to 1.7.
-The sharp bounds are narrower at every $\Lambda$; at $\Lambda = 2$ they are
-7.961 kg wide against 8.672 kg.
+At $\Lambda = 1$ both bounds equal the IPW estimate, 3.339 kg, with a bootstrap interval from 2.354 to 4.320 kg. The bounds widen quickly. At $\Lambda = 1.5$ the sharp bounds run from 1.035 to 5.725 kg and the lower end of the interval is 0.178 kg. At $\Lambda = 1.6$ the lower end is $-0.157$ kg. At $\Lambda = 1.6$, the estimated lower bound is still 0.681 kg. Its sampling uncertainty is large enough that the 95% interval includes zero. The estimated bounds themselves first include zero at $\Lambda = 1.9$ on this grid. The sharp point bounds stay above zero up to $\Lambda = 1.8$, the ZSB bounds only up to 1.7. The quantile-balancing bounds are narrower at every $\Lambda > 1$ on this grid; at $\Lambda = 2$ they are 7.961 kg wide against 8.672 kg.
 
-How does $\Lambda$ relate to Rosenbaum's $\Gamma$? Each model contains the
-other at a different value of its parameter
-[@zhao-small-bhattacharya-2019, Proposition 7.1]. Suppose
-@eq-sensitivity-rosenbaum holds with $\Gamma$. The nominal $e(x)$ is the
-average of $e_0(x, U)$ over $U$, so its odds lie between the smallest and
-largest true odds at $x$. Every true odds is then within a factor $\Gamma$ of
-the odds of $e(x)$, and @eq-sensitivity-msm holds with $\Lambda = \Gamma$. In
-the other direction, two units may sit a factor $\Lambda$ above and below the
-odds of $e(x)$, so @eq-sensitivity-msm with $\Lambda$ gives
-@eq-sensitivity-rosenbaum with $\Gamma = \Lambda^2$. A conclusion that
-survives $\Lambda = 1.5$ therefore survives every confounder Rosenbaum's model
-allows at $\Gamma = 1.5$. The two analyses above are still not directly
-comparable. The matched analysis tests a sharp null for the ATT with
-randomization inference; the weighting analysis bounds the ATE and uses the
-bootstrap.
+How does $\Lambda$ relate to Rosenbaum’s $\Gamma$? Each model contains the other at a different value of its parameter [@zhao-small-bhattacharya-2019]. Suppose @eq-sensitivity-rosenbaum holds with $\Gamma$. The nominal $e(x)$ is the average of $e_0(x, U)$ over $U$, so its odds lie between the smallest and largest true odds at $x$. Every true odds is then within a factor $\Gamma$ of the odds of $e(x)$, and @eq-sensitivity-msm holds with $\Lambda = \Gamma$. In the other direction, two units may sit a factor $\Lambda$ above and below the odds of $e(x)$, so @eq-sensitivity-msm with $\Lambda$ gives @eq-sensitivity-rosenbaum with $\Gamma = \Lambda^2$. A conclusion that survives $\Lambda = 1.5$ therefore survives every confounder Rosenbaum’s model allows at $\Gamma = 1.5$. The two analyses above are still not directly comparable. The paired test asks whether quitting had zero effect for every matched person; the weighting analysis bounds the ATE and uses the bootstrap.
 
-The four analyses do not share a scale. $\Gamma$ and $\Lambda$ bound odds
-ratios of treatment, the E-value bounds a risk ratio, and the robustness value
-is a partial $R^2$. They also ask different questions: $\Gamma$, $\Lambda$ and
-the E-value ask when the result stops being significant, the robustness value
-asks when the point estimate reaches zero. Reporting one of them is normal
-practice; the numbers should not be averaged or compared directly.
+The four analyses do not share a scale. $\Gamma$ and $\Lambda$ bound odds ratios of treatment, the E-value bounds a risk ratio, and the robustness value is a partial $R^2$. The paired test asks when its worst-case $p$-value reaches 0.05. For the other three methods we report both when hidden confounding could explain the point estimate and when the confidence interval first includes the null. Reporting one of them is normal practice; the numbers should not be averaged or compared directly.
 
 ## What about partial identification?
 
@@ -620,11 +542,7 @@ with monotone selection and trimming the over-selected arm. For IV settings,
 @mourifie-wan-2017 provide a test of the LATE identifying assumptions
 (instrument validity plus monotonicity).
 
-These bounds usually complement a point estimate. They are useful when the
-point estimate depends too much on an untestable assumption. The marginal
-sensitivity model sits between the two extremes: at $\Lambda = 1$ it gives the
-point estimate, and as $\Lambda$ grows its sharp bounds widen toward the
-no-assumption interval.
+These bounds usually complement a point estimate. They are useful when the point estimate depends too much on an untestable assumption. The marginal sensitivity model sits between the two extremes: at $\Lambda = 1$ it gives the point estimate, and increasing $\Lambda$ allows a wider range of effects. The Manski interval above uses the outcome limits $0$ and $K$. These need separate justification for the outcome at hand. In NHEFS, for example, weight change can be negative.
 
 ## Summary
 
@@ -633,8 +551,6 @@ no-assumption interval.
 - Cinelli-Hazlett bounds are useful for regression estimates.
 - E-values are useful for risk ratios.
 - Rosenbaum bounds are useful for matched pairs.
-- The marginal sensitivity model is useful for weighting estimators; Dorn and
-  Guo's quantile-balancing bounds are sharp and need one quantile regression
-  per arm.
+- The marginal sensitivity model is useful for weighting estimators; Dorn and Guo’s calculation fits a lower and an upper conditional quantile in each arm to estimate both endpoints of the ATE interval.
 - Observational causal estimates should usually include at least one
   sensitivity analysis.

@@ -449,13 +449,7 @@ ggplot(mc, aes(x = ci_pc)) +
   theme_minimal()
 ```
 
-The distribution is right-skewed: the mean is 230.6 against a median of 212,
-and the counts run from 40 to 770 across the 100 replications. Nothing changes
-between replications except the random graph and the sample drawn from it, so
-a nineteen-fold spread in cost comes entirely from graph density --- a denser
-draw means larger neighbour sets and therefore more conditioning subsets to
-test. This is the practical face of the exponential worst case noted earlier.
-At 8 nodes it is a nuisance; at 50 it is the binding constraint.
+The number of PC tests ranges from 40 to 770 across the 100 replications, with mean 230.6 and median 212. Larger neighbourhoods can require more conditioning sets. Because the graph and the observations both vary across replications, this histogram cannot isolate how much of the spread is due to density.
 
 ## Real Data: Student Performance in PISA
 
@@ -613,9 +607,7 @@ $$
 \prec \text{GRADE} \prec \text{MATH}.
 $$ {#eq-causal-discovery-5}
 
-A cross-tier edge must point earlier→later; a within-tier edge the ordering
-cannot decide. We impose this on the discovered **skeleton**, because the
-ordering is knowledge we hold independently of how the data oriented things.
+We keep the PC adjacencies and orient every cross-tier edge from the earlier tier to the later tier. Edges within a tier remain undirected in this plot. This construction can override an orientation already implied by the fitted CPDAG. When it does, the tiered graph is a different causal hypothesis.
 
 ```{r}
 tier_p <- c(HISEI = 1, HOMEPOS = 1, IMMIG = 0, GRADE = 2, GENDER = 0, MATH = 3)[plabs]
@@ -638,15 +630,7 @@ ig_orient <- igraph::graph_from_data_frame(edges_df, vertices = plabs)
 igraph::E(ig_orient)$undirected <- undir_flag
 ```
 
-**Where data-driven orientation disagreed with us.** Left to itself, PC
-oriented `HISEI → IMMIG` and `HOMEPOS → IMMIG` — parental status and home
-possessions causing immigration background, which our tier ordering puts the
-other way round. GES did something worse with a different edge: it oriented
-`GRADE → IMMIG`, schooling causing immigration status (PC got that one
-right). These mistakes come from v-structure and score decisions made under
-misspecification; the data is not informative about these directions.
-Imposing the tier order overrides them. The lesson: **never ship a
-discovered orientation you have prior reason to disbelieve**.
+PC points HISEI and HOMEPOS toward IMMIG. GES points GRADE toward IMMIG. These directions conflict with our proposed ordering, and the tiering step reverses them wherever the corresponding PC adjacency is present. The disagreement identifies assumptions to investigate before using either graph for adjustment.
 
 ```{r}
 #| label: fig-pisa-oriented
@@ -714,11 +698,7 @@ to hold most loosely. Two edges that the full sample rejected do appear
 occasionally, `HOMEPOS–GENDER` in 14% of resamples and `IMMIG–GENDER` in 0.5%;
 neither is close to the 50% line.
 
-So the family-background-to-math edges are perfectly stable: the SES gradient
-in achievement is not an artefact of this sample. On real data,
-causal discovery is best read as **hypothesis generation** — it proposes a
-skeleton and the orientations the data support, which you then reconcile with
-subject-matter knowledge before estimating effects.
+The family-background–math edges recur in all 200 student resamples. This measures stability under resampling the observed rows with their weights and the chosen math score. A design-based assessment would also account for school sampling and plausible-value uncertainty. Edge frequencies alone do not establish a causal direction.
 
 ## Summary
 
@@ -729,7 +709,7 @@ possible faithfulness problems.
 
 **From CPDAG to causal estimation:** Once a CPDAG is in hand, the workflow continues as follows:
 
-1. **Use background knowledge to orient undirected edges.** Temporal ordering is the most common source: if $X$ is measured before $Y$, the edge must be $X \to Y$. Domain expertise, experimental context, or exclusion restrictions can orient others.
+1. Use background knowledge about when the variables can change. If the value represented by $X$ was fixed before $Y$ could affect it, that rules out $Y\to X$. The dates on which the two measurements were recorded may differ from that causal ordering.
 2. **Check identifiability.** With a fully oriented DAG, apply the backdoor, front-door, or ID algorithm to determine whether the effect of interest is identifiable.
 3. **Estimate.** Use the identified functional with the estimators from earlier chapters (RA, IPW, AIPW, TMLE).
 

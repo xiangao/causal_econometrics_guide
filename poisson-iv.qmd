@@ -317,7 +317,7 @@ The error is at most $\rho_1^2/2$ on the log scale (@eq-poisson-iv-12b), so it v
 |:---|:---|:---|
 | **Routine empirical analysis & testing** | **Generalized-Residual CF** | Fast, standard 1-line command, built-in $t$-test for $\rho_1 = 0$, works with Logit ($y_2 - \hat{p}_2$), handles panel FE via Mundlak. |
 | **$|\hat{\rho}_1|$ small** | **Generalized-Residual CF alone** | The $O(\rho_1^2)$ error is smallest exactly here. |
-| **$|\hat{\rho}_1|$ large, either sign** | **Add the Terza Exact Profiled 2-Step** | The log-scale remainder is at most $\rho_1^2/2$ wherever the index sits, so it matters only when $|\rho_1|$ is large, and it can for either sign. Fit the exact model alongside and report both; if they agree the approximation was safe, and if they do not, the exact one is right provided the probit is. |
+| **$|\hat{\rho}_1|$ large, either sign** | **Add the Terza Exact Profiled 2-Step** | At a given probit index, the bound on the log-mean remainder is $\rho_1^2/2$. Fit the profiled correction alongside the approximation when that bound is large. Interpreting the profiled fit as exact also requires the assumed conditional exponential moment for the outcome disturbance. |
 
 ---
 
@@ -437,7 +437,7 @@ cat(sprintf("               rho1   = %.4f (naive SE %.4f, bootstrap SE %.4f)\n",
             coef(m_cf)["r2"], se(m_cf)["r2"], sd(boot[, "r2"])))
 ```
 
-The naive fixed-effects Poisson gives 1.035, well above the true 0.8: the endogeneity $0.2 v_{it}$ raises the outcomes of the units that select into treatment. The generalized-residual CF gives 0.705, with a cluster-bootstrap standard error of 0.055, and estimates $\rho_1$ at 0.250 (0.039). Both sit within two standard errors of the truth; with one draw we cannot tell how much of the gap in $\alpha_1$ is sampling noise, though the approximation error of @eq-poisson-iv-12b is at most $0.2^2/2 = 0.02$ here. The bootstrap standard errors are 5% and 15% larger than the naive ones. The generated regressor adds uncertainty, but with $\rho_1$ this small it adds little.
+The naive FE Poisson coefficient is 1.035 against the true 0.8. The control-function fit gives 0.705 (cluster-bootstrap SE 0.055) and a residual coefficient of 0.250 (0.039), against a true 0.2. At $\rho_1=0.2$ the bound on the log-mean approximation error is 0.02. It does not directly bound the error in the fitted treatment coefficient. The bootstrap standard errors are 5% and 15% larger than the IID second-stage standard errors. Resampling whole units and refitting the first stage both enter that comparison.
 
 ### Stata (`ppmlhdfe`)
 
@@ -494,6 +494,6 @@ bootstrap r(alpha1) r(rho1), reps(500) cluster(id) idcluster(new_id): boot_poiss
 
 ## Summary
 
-In an exponential model the unobserved confounder enters multiplicatively, so the linear 2SLS logic does not carry over. A control function still works. The first-stage residual goes inside the exponential, and fixed-effects Poisson absorbs unit effects without an incidental-parameters problem. The price is a stronger assumption: the confounder's exponential moment must be constant given the instruments and the first-stage residual, which is more than zero correlation.
+In an exponential model the unobserved confounder enters multiplicatively, so the linear 2SLS logic does not carry over. A control function still works. The first-stage residual goes inside the exponential, and fixed-effects Poisson absorbs unit effects without an incidental-parameters problem. The price is a stronger assumption: after extracting the control function, the remaining error must have a constant conditional exponential moment for the stated specification, which is more than zero correlation.
 
 For a continuous endogenous regressor, the OLS residual is the control function. For a binary one, Terza's correction is exact under joint normality. The generalized residual is its first-order approximation, and for a logit first stage it is just the response residual. In short panels the Mundlak device handles the first stage. Multiplicative-moment GMM is an alternative that needs no first-stage model. Standard errors need a cluster bootstrap. We report the naive and the control-function estimates side by side, because choosing between them by an exogeneity pretest distorts inference.

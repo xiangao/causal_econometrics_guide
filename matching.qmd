@@ -310,7 +310,27 @@ bal.tab(m.repl, thresholds = c(m = 0.1))
 With replacement, eight of nine covariate contrasts pass, against five of nine without. The fitted propensity score also passes with replacement.
 `age` is the exception, at 0.240. Only 82 distinct controls are used, and their
 effective sample size is 46.3. Compared with the 1:1 match without replacement,
-which used 185 distinct controls, the same good controls are being reused.
+which used 185 distinct controls, reuse concentrates the control weights.
+
+We can recover the effective count directly from the match matrix. If a control
+is used $k$ times, then $k(k-1)/2$ pairs of treated participants share that
+control.
+
+```{r donor-reuse}
+uses <- as.numeric(table(m.repl$match.matrix[, 1]))
+matched <- sum(uses)
+shared_pairs <- sum(choose(uses, 2))
+c(matched = matched, distinct_controls = length(uses), max_uses = max(uses),
+  shared_pairs = shared_pairs, effective_controls = matched^2 / sum(uses^2))
+```
+
+Here 277 pairs share a control. Holding the matches fixed, suppose distinct
+control outcomes are independent and have common variance. Each shared pair
+adds two covariance terms to the variance of the matched control mean. Its
+variance is therefore $(185+2\times277)/185=3.995$ times the variance with
+185 independent controls. This gives the same precision for the control mean
+as about 46.3 independent controls. The treated outcomes also contribute to
+the uncertainty of the estimated treatment effect.
 
 If matching without replacement cannot balance the sample, matching with
 replacement is a reasonable next step.

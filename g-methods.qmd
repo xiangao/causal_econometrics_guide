@@ -340,6 +340,23 @@ roughly doubles.
 
 With correctly specified treatment probabilities and uncapped stabilized weights, current treatment is independent of covariate history conditional on past treatment in the weighted population. Here the estimated always-versus-never contrast is 1.560 with uncapped weights and 1.652 after capping the top 1%. The truth is 1.5. The cap limits large weights and can introduce bias. This draw shows a shift of 0.092.
 
+How much of the result depends on fitting separate main effects for early and late treatment? We can also compare the weighted mean for participants treated twice with the weighted mean for participants never treated. This comparison leaves the four treatment-history means unrestricted.
+
+```{r msm-history-contrast}
+history_contrast <- function(w, fit) {
+  always <- df$A0 == 1 & df$A1 == 1
+  never <- df$A0 == 0 & df$A1 == 0
+  direct <- weighted.mean(df$Y[always], w[always]) -
+    weighted.mean(df$Y[never], w[never])
+  additive <- sum(coef(fit)[c("A0", "A1")])
+  c(Additive = additive, Unrestricted = direct, Difference = additive - direct)
+}
+knitr::kable(rbind(Uncapped = history_contrast(sw, msm_untrimmed),
+                   Capped = history_contrast(sw_trimmed, msm_fit)), digits = 4)
+```
+
+Let $m_{ab}$ and $w_{ab}$ be the weighted mean outcome and total weight in history $(a,b)$. The additive fit and the unrestricted comparison agree when the interaction $m_{11}-m_{10}-m_{01}+m_{00}$ is zero. They also agree when the always-treated and never-treated groups have equal total weight. In this sample the additive restriction raises the contrast by about 0.007 with either set of weights. Capping has the larger influence on the reported contrast.
+
 ## Longitudinal TMLE
 
 Longitudinal TMLE is van der Laan and Gruber [-@vanderlaan-gruber-2012-ltmle]; the `ltmle` implementation used here is documented in Petersen et al. [-@petersen-2014-ltmle].

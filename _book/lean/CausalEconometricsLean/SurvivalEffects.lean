@@ -309,4 +309,32 @@ theorem survivalGainSlope (r H : ℝ) (pos : 0 < r) (protective : r < 1) :
     have := order.mpr (by linarith)
     linarith
 
+/-- With no censoring before the horizon, a weighted Kaplan–Meier product
+telescopes to the remaining fraction of baseline weight. Each list element
+is the total event weight at one distinct time, allowing tied events. -/
+theorem weightedKaplanMeierUncensored (events : List ℝ) (initial : ℝ)
+    (nonnegative : ∀ d ∈ events, 0 ≤ d) (positive : events.sum < initial) :
+    (events.foldl (fun state d => (state.1 - d, state.2 * (1 - d/state.1)))
+      (initial, (1 : ℝ))).2 = (initial - events.sum)/initial := by
+  suffices gen : ∀ (ds : List ℝ) (r s : ℝ), (∀ d ∈ ds, 0 ≤ d) → ds.sum < r →
+      (ds.foldl (fun state d => (state.1-d, state.2*(1-d/state.1))) (r,s)).2 =
+        s*((r-ds.sum)/r) by simpa using gen events initial 1 nonnegative positive
+  intro ds
+  induction ds with
+  | nil =>
+    intro r s _ hr
+    simp only [List.sum_nil] at hr
+    simp [hr.ne']
+  | cons d ds ih =>
+    intro r s hn hr
+    simp only [List.sum_cons] at hr ⊢
+    have tailNonneg : ∀ x ∈ ds, 0 ≤ x := fun x hx => hn x (List.mem_cons_of_mem _ hx)
+    have tailSum : 0 ≤ ds.sum := List.sum_nonneg tailNonneg
+    have hd := hn d (List.mem_cons_self ..)
+    have rem : 0 < r-d := by linarith
+    have pos : 0 < r := by linarith
+    rw [List.foldl_cons, ih _ _ tailNonneg (by linarith)]
+    field_simp [rem.ne', pos.ne']
+    <;> ring
+
 end CausalEconometrics.SurvivalEffects

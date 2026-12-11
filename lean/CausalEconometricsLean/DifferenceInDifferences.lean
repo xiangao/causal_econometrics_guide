@@ -414,4 +414,34 @@ theorem dynamicEventResponse (rho : ℝ) (total delta : ℕ → ℝ)
     have le : j ≤ k := Nat.le_of_lt_succ (Finset.mem_range.mp hj)
     rw [show k+1-j = (k-j)+1 by omega, pow_succ]
     ring
+/-- Fix the adoption-year cohort weights. If missing later changes have
+cohort-specific bounds, the aggregate change has this exact range. -/
+theorem missingHorizonRange {G : Type*} [Fintype G] (w lo hi : G → ℝ)
+    (observed target : ℝ) (mass : ∀ g, 0 ≤ w g) (bounds : ∀ g, lo g ≤ hi g) :
+    (∃ change : G → ℝ, (∀ g, change g ∈ Set.Icc (lo g) (hi g)) ∧
+      target = observed + ∑ g, w g * change g) ↔
+      target ∈ Set.Icc (observed + ∑ g, w g * lo g) (observed + ∑ g, w g * hi g) := by
+  constructor
+  · rintro ⟨d,hd,rfl⟩
+    exact ⟨add_le_add_left (Finset.sum_le_sum fun g _ => mul_le_mul_of_nonneg_left (hd g).1 (mass g)) _,
+      add_le_add_left (Finset.sum_le_sum fun g _ => mul_le_mul_of_nonneg_left (hd g).2 (mass g)) _⟩
+  · intro h
+    let L := observed + ∑ g, w g * lo g
+    let H := observed + ∑ g, w g * hi g
+    change L ≤ target ∧ target ≤ H at h
+    obtain ⟨t,ht,eq⟩ : ∃ t ∈ Set.Icc (0 : ℝ) 1, target = (1-t)*L+t*H := by
+      rcases (h.1.trans h.2).eq_or_lt with e | lt
+      · exact ⟨0,⟨le_rfl,zero_le_one⟩,by linarith [h.1,h.2]⟩
+      · refine ⟨(target-L)/(H-L),⟨div_nonneg (sub_nonneg.mpr h.1) (sub_nonneg.mpr lt.le),
+          (div_le_one (sub_pos.mpr lt)).2 (by linarith [h.2])⟩,?_⟩
+        field_simp [(sub_pos.mpr lt).ne']; ring
+    refine ⟨fun g => (1-t)*lo g+t*hi g,fun g => ?_,?_⟩
+    · change lo g ≤ (1-t)*lo g+t*hi g ∧ (1-t)*lo g+t*hi g ≤ hi g
+      constructor <;> nlinarith [mul_nonneg ht.1 (sub_nonneg.mpr (bounds g)),
+        mul_nonneg (sub_nonneg.mpr ht.2) (sub_nonneg.mpr (bounds g))]
+    · rw [eq]
+      simp_rw [mul_add,show ∀ g c x, w g*(c*x) = c*(w g*x) by intro g c x;ring,
+        Finset.sum_add_distrib,← Finset.mul_sum]
+      dsimp [L,H]; ring
+
 end CausalEconometrics.DifferenceInDifferences

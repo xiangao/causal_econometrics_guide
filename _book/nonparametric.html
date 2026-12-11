@@ -846,6 +846,10 @@ Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1</code></pre>
       = E[\tau(X)] + \frac{\operatorname{Cov}(v(X),\tau(X))}{E[v(X)]}.
 \]</span></p>
 <p>Profiles with more treatment variation receive more weight. The coefficient equals the ATE whenever <span class="math inline">\(v(X)\)</span> and <span class="math inline">\(\tau(X)\)</span> have zero covariance, including when the propensity is constant. Integrating the simulation’s propensity and outcome models gives a partially linear target of 0.2102 and an ATE of 0.2028. The estimate of 0.1926 comes from this sample.</p>
+<p>How do errors in the two fitted regressions change this score? Let <span class="math inline">\(d_e=\hat e-e\)</span> and <span class="math inline">\(d_l=\hat l-l\)</span>, with <span class="math inline">\(l(X)=E[Y\mid X]\)</span>. Holding the training fit fixed and averaging over treatment and outcome at a held-out profile gives <span class="math display">\[
+E[(A-\hat e)\{Y-\hat l-\theta(A-\hat e)\}\mid X]
+= v(X)\{\tau(X)-\theta\}+d_e(d_l-\theta d_e).
+\]</span> At the variance-weighted target the first term averages to zero across profiles, although it can be nonzero within a profile. The remaining term has no first-order regression error. A correct propensity makes it vanish. A correct outcome regression alone leaves <span class="math inline">\(-\theta d_e^2\)</span>, which can shift the score even in a large sample.</p>
 <p>For the ATE itself, DoubleML has the interactive regression model, <code>DoubleMLIRM</code>. It allows the effect to vary with <span class="math inline">\(X\)</span> and solves the same AIPW efficient-influence-function score as <code>npcausal</code> and <code>tmle</code>, so all three target the same number. With a binary treatment and a binary outcome, both nuisances are classifiers:</p>
 <div class="cell">
 <details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb29"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="va">ml_g_irm</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://mlr3.mlr-org.com/reference/mlr_sugar.html">lrn</a></span><span class="op">(</span><span class="st">"classif.ranger"</span>, num.trees <span class="op">=</span> <span class="fl">500</span>, max.depth <span class="op">=</span> <span class="fl">5</span>, min.node.size <span class="op">=</span> <span class="fl">2</span><span class="op">)</span></span>
@@ -1836,35 +1840,42 @@ Robins, James M., Andrea Rotnitzky, and Lue Ping Zhao. 1994. <span>“Estimation
 <span id="cb31-483"><a href="#cb31-483" aria-hidden="true" tabindex="-1"></a>outcome models gives a partially linear target of 0.2102 and an ATE of 0.2028.</span>
 <span id="cb31-484"><a href="#cb31-484" aria-hidden="true" tabindex="-1"></a>The estimate of 0.1926 comes from this sample.</span>
 <span id="cb31-485"><a href="#cb31-485" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb31-486"><a href="#cb31-486" aria-hidden="true" tabindex="-1"></a>For the ATE itself, DoubleML has the interactive regression model,</span>
-<span id="cb31-487"><a href="#cb31-487" aria-hidden="true" tabindex="-1"></a><span class="in">`DoubleMLIRM`</span>. It allows the effect to vary with $X$ and solves the same AIPW</span>
-<span id="cb31-488"><a href="#cb31-488" aria-hidden="true" tabindex="-1"></a>efficient-influence-function score as <span class="in">`npcausal`</span> and <span class="in">`tmle`</span>, so all three target</span>
-<span id="cb31-489"><a href="#cb31-489" aria-hidden="true" tabindex="-1"></a>the same number. With a binary treatment and a binary outcome, both nuisances</span>
-<span id="cb31-490"><a href="#cb31-490" aria-hidden="true" tabindex="-1"></a>are classifiers:</span>
-<span id="cb31-491"><a href="#cb31-491" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb31-492"><a href="#cb31-492" aria-hidden="true" tabindex="-1"></a><span class="in">```{r doubleml-irm, warning=FALSE, cache=TRUE, message=FALSE, echo=TRUE}</span></span>
-<span id="cb31-493"><a href="#cb31-493" aria-hidden="true" tabindex="-1"></a>ml_g_irm <span class="ot">&lt;-</span> <span class="fu">lrn</span>(<span class="st">"classif.ranger"</span>, <span class="at">num.trees =</span> <span class="dv">500</span>, <span class="at">max.depth =</span> <span class="dv">5</span>, <span class="at">min.node.size =</span> <span class="dv">2</span>)</span>
-<span id="cb31-494"><a href="#cb31-494" aria-hidden="true" tabindex="-1"></a>ml_m_irm <span class="ot">&lt;-</span> <span class="fu">lrn</span>(<span class="st">"classif.ranger"</span>, <span class="at">num.trees =</span> <span class="dv">500</span>, <span class="at">max.depth =</span> <span class="dv">5</span>, <span class="at">min.node.size =</span> <span class="dv">2</span>)</span>
-<span id="cb31-495"><a href="#cb31-495" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">123</span>)</span>
-<span id="cb31-496"><a href="#cb31-496" aria-hidden="true" tabindex="-1"></a>obj_dml_irm <span class="ot">&lt;-</span> DoubleMLIRM<span class="sc">$</span><span class="fu">new</span>(dml_data, <span class="at">ml_g =</span> ml_g_irm, <span class="at">ml_m =</span> ml_m_irm,</span>
-<span id="cb31-497"><a href="#cb31-497" aria-hidden="true" tabindex="-1"></a>                               <span class="at">score =</span> <span class="st">"ATE"</span>, <span class="at">trimming_threshold =</span> <span class="fl">0.01</span>)</span>
-<span id="cb31-498"><a href="#cb31-498" aria-hidden="true" tabindex="-1"></a>obj_dml_irm<span class="sc">$</span><span class="fu">fit</span>()</span>
-<span id="cb31-499"><a href="#cb31-499" aria-hidden="true" tabindex="-1"></a>obj_dml_irm<span class="sc">$</span><span class="fu">summary</span>()</span>
-<span id="cb31-500"><a href="#cb31-500" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb31-501"><a href="#cb31-501" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb31-502"><a href="#cb31-502" aria-hidden="true" tabindex="-1"></a><span class="in">`DoubleMLIRM`</span> gives 0.1811 with a standard error of 0.0338. It sits a little below the other two estimators of the ATE, AIPW's 0.1894 and TMLE's 0.1885, and well within a standard error of each, and below the population ATE of 0.2028 by about two thirds of a standard error. The partially linear estimate of 0.1926 is 0.0176 below its own target of 0.2102.</span>
-<span id="cb31-503"><a href="#cb31-503" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb31-504"><a href="#cb31-504" aria-hidden="true" tabindex="-1"></a><span class="fu">## Summary</span></span>
-<span id="cb31-505"><a href="#cb31-505" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb31-506"><a href="#cb31-506" aria-hidden="true" tabindex="-1"></a>A plug-in estimator averages the fitted outcome regression, so its error can</span>
-<span id="cb31-507"><a href="#cb31-507" aria-hidden="true" tabindex="-1"></a>contain a first-order contribution from fitting that regression. For the</span>
-<span id="cb31-508"><a href="#cb31-508" aria-hidden="true" tabindex="-1"></a>augmented ATE score, the population remainder is bounded by the product of</span>
-<span id="cb31-509"><a href="#cb31-509" aria-hidden="true" tabindex="-1"></a>the outcome and propensity errors under overlap. Their $L_2$ rates can differ:</span>
-<span id="cb31-510"><a href="#cb31-510" aria-hidden="true" tabindex="-1"></a>for root-$n$ inference we need their product to be $o_P(n^{-1/2})$. With</span>
-<span id="cb31-511"><a href="#cb31-511" aria-hidden="true" tabindex="-1"></a>consistent fitted scores, cross-fitting controls the empirical-process term.</span>
-<span id="cb31-512"><a href="#cb31-512" aria-hidden="true" tabindex="-1"></a>DoubleML's partially linear score has its own expansion and target.</span>
-<span id="cb31-513"><a href="#cb31-513" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb31-514"><a href="#cb31-514" aria-hidden="true" tabindex="-1"></a>In the simulation the population ATE is 0.2028. The plug-in gives 0.1825, with no standard error. Cross-fitted AIPW from <span class="in">`npcausal`</span> gives 0.1943 (0.0316), TMLE 0.1885 and DoubleML's interactive model gives 0.1811 (0.0338). DoubleML's partially linear model gives 0.1926 (0.0314) for its variance-weighted target of 0.2102.</span>
+<span id="cb31-486"><a href="#cb31-486" aria-hidden="true" tabindex="-1"></a>How do errors in the two fitted regressions change this score? Let $d_e=\hat e-e$ and $d_l=\hat l-l$, with $l(X)=E<span class="co">[</span><span class="ot">Y\mid X</span><span class="co">]</span>$. Holding the training fit fixed and averaging over treatment and outcome at a held-out profile gives</span>
+<span id="cb31-487"><a href="#cb31-487" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb31-488"><a href="#cb31-488" aria-hidden="true" tabindex="-1"></a>E<span class="co">[</span><span class="ot">(A-\hat e)\{Y-\hat l-\theta(A-\hat e)\}\mid X</span><span class="co">]</span></span>
+<span id="cb31-489"><a href="#cb31-489" aria-hidden="true" tabindex="-1"></a>= v(X)<span class="sc">\{</span>\tau(X)-\theta<span class="sc">\}</span>+d_e(d_l-\theta d_e).</span>
+<span id="cb31-490"><a href="#cb31-490" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb31-491"><a href="#cb31-491" aria-hidden="true" tabindex="-1"></a>At the variance-weighted target the first term averages to zero across profiles, although it can be nonzero within a profile. The remaining term has no first-order regression error. A correct propensity makes it vanish. A correct outcome regression alone leaves $-\theta d_e^2$, which can shift the score even in a large sample.</span>
+<span id="cb31-492"><a href="#cb31-492" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb31-493"><a href="#cb31-493" aria-hidden="true" tabindex="-1"></a>For the ATE itself, DoubleML has the interactive regression model,</span>
+<span id="cb31-494"><a href="#cb31-494" aria-hidden="true" tabindex="-1"></a><span class="in">`DoubleMLIRM`</span>. It allows the effect to vary with $X$ and solves the same AIPW</span>
+<span id="cb31-495"><a href="#cb31-495" aria-hidden="true" tabindex="-1"></a>efficient-influence-function score as <span class="in">`npcausal`</span> and <span class="in">`tmle`</span>, so all three target</span>
+<span id="cb31-496"><a href="#cb31-496" aria-hidden="true" tabindex="-1"></a>the same number. With a binary treatment and a binary outcome, both nuisances</span>
+<span id="cb31-497"><a href="#cb31-497" aria-hidden="true" tabindex="-1"></a>are classifiers:</span>
+<span id="cb31-498"><a href="#cb31-498" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb31-499"><a href="#cb31-499" aria-hidden="true" tabindex="-1"></a><span class="in">```{r doubleml-irm, warning=FALSE, cache=TRUE, message=FALSE, echo=TRUE}</span></span>
+<span id="cb31-500"><a href="#cb31-500" aria-hidden="true" tabindex="-1"></a>ml_g_irm <span class="ot">&lt;-</span> <span class="fu">lrn</span>(<span class="st">"classif.ranger"</span>, <span class="at">num.trees =</span> <span class="dv">500</span>, <span class="at">max.depth =</span> <span class="dv">5</span>, <span class="at">min.node.size =</span> <span class="dv">2</span>)</span>
+<span id="cb31-501"><a href="#cb31-501" aria-hidden="true" tabindex="-1"></a>ml_m_irm <span class="ot">&lt;-</span> <span class="fu">lrn</span>(<span class="st">"classif.ranger"</span>, <span class="at">num.trees =</span> <span class="dv">500</span>, <span class="at">max.depth =</span> <span class="dv">5</span>, <span class="at">min.node.size =</span> <span class="dv">2</span>)</span>
+<span id="cb31-502"><a href="#cb31-502" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">123</span>)</span>
+<span id="cb31-503"><a href="#cb31-503" aria-hidden="true" tabindex="-1"></a>obj_dml_irm <span class="ot">&lt;-</span> DoubleMLIRM<span class="sc">$</span><span class="fu">new</span>(dml_data, <span class="at">ml_g =</span> ml_g_irm, <span class="at">ml_m =</span> ml_m_irm,</span>
+<span id="cb31-504"><a href="#cb31-504" aria-hidden="true" tabindex="-1"></a>                               <span class="at">score =</span> <span class="st">"ATE"</span>, <span class="at">trimming_threshold =</span> <span class="fl">0.01</span>)</span>
+<span id="cb31-505"><a href="#cb31-505" aria-hidden="true" tabindex="-1"></a>obj_dml_irm<span class="sc">$</span><span class="fu">fit</span>()</span>
+<span id="cb31-506"><a href="#cb31-506" aria-hidden="true" tabindex="-1"></a>obj_dml_irm<span class="sc">$</span><span class="fu">summary</span>()</span>
+<span id="cb31-507"><a href="#cb31-507" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb31-508"><a href="#cb31-508" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb31-509"><a href="#cb31-509" aria-hidden="true" tabindex="-1"></a><span class="in">`DoubleMLIRM`</span> gives 0.1811 with a standard error of 0.0338. It sits a little below the other two estimators of the ATE, AIPW's 0.1894 and TMLE's 0.1885, and well within a standard error of each, and below the population ATE of 0.2028 by about two thirds of a standard error. The partially linear estimate of 0.1926 is 0.0176 below its own target of 0.2102.</span>
+<span id="cb31-510"><a href="#cb31-510" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb31-511"><a href="#cb31-511" aria-hidden="true" tabindex="-1"></a><span class="fu">## Summary</span></span>
+<span id="cb31-512"><a href="#cb31-512" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb31-513"><a href="#cb31-513" aria-hidden="true" tabindex="-1"></a>A plug-in estimator averages the fitted outcome regression, so its error can</span>
+<span id="cb31-514"><a href="#cb31-514" aria-hidden="true" tabindex="-1"></a>contain a first-order contribution from fitting that regression. For the</span>
+<span id="cb31-515"><a href="#cb31-515" aria-hidden="true" tabindex="-1"></a>augmented ATE score, the population remainder is bounded by the product of</span>
+<span id="cb31-516"><a href="#cb31-516" aria-hidden="true" tabindex="-1"></a>the outcome and propensity errors under overlap. Their $L_2$ rates can differ:</span>
+<span id="cb31-517"><a href="#cb31-517" aria-hidden="true" tabindex="-1"></a>for root-$n$ inference we need their product to be $o_P(n^{-1/2})$. With</span>
+<span id="cb31-518"><a href="#cb31-518" aria-hidden="true" tabindex="-1"></a>consistent fitted scores, cross-fitting controls the empirical-process term.</span>
+<span id="cb31-519"><a href="#cb31-519" aria-hidden="true" tabindex="-1"></a>DoubleML's partially linear score has its own expansion and target.</span>
+<span id="cb31-520"><a href="#cb31-520" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb31-521"><a href="#cb31-521" aria-hidden="true" tabindex="-1"></a>In the simulation the population ATE is 0.2028. The plug-in gives 0.1825, with no standard error. Cross-fitted AIPW from <span class="in">`npcausal`</span> gives 0.1943 (0.0316), TMLE 0.1885 and DoubleML's interactive model gives 0.1811 (0.0338). DoubleML's partially linear model gives 0.1926 (0.0314) for its variance-weighted target of 0.2102.</span>
 </code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
 </div></div></div></div></div>
 </div> <!-- /content -->

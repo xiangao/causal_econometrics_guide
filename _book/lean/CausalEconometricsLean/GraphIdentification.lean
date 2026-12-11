@@ -80,6 +80,33 @@ theorem frontDoorTargetSupport {U A M : Type*} [MeasurableSpace U] [Fintype A] [
   rw [← integral_finset_sum _ (fun a _ => mom a m)]
   simp_rw [← Finset.sum_mul, total, one_mul]
 
+/-- One missing mediator cell. U and the mediator coin are independent fair
+bits, A = U, M = A AND coin. Outcome risk at U=false,M=true is unrestricted;
+all three observed configurations have zero risk. -/
+theorem frontDoorMissingCellRange (effect : ℝ) :
+    let risk := fun (t : ℝ) (u m : Bool) => if !u && m then t else 0
+    let observed := fun (t : ℝ) (a m y : Bool) =>
+      ∑ u : Bool, ∑ c : Bool, if u = a ∧ (u && c) = m then
+        (if y then risk t u m else 1-risk t u m)/4 else 0
+    let intervene := fun (t : ℝ) (a : Bool) =>
+      ∑ u : Bool, ∑ c : Bool, risk t u (a && c)/4
+    (∃ t ∈ Set.Icc (0 : ℝ) 1, observed t = observed 0 ∧
+      intervene t true - intervene t false = effect) ↔ effect ∈ Set.Icc 0 (1/4) := by
+  intro risk observed intervene
+  have obs (t : ℝ) : observed t = observed 0 := by
+    funext a m y
+    cases a <;> cases m <;> cases y <;> norm_num [observed,risk,Fintype.sum_bool]
+  have contrast (t : ℝ) : intervene t true - intervene t false = t/4 := by
+    simp [intervene,risk,Fintype.sum_bool]
+  constructor
+  · rintro ⟨t,ht,_,h⟩
+    rw [contrast] at h
+    constructor <;> linarith [ht.1,ht.2]
+  · intro h
+    refine ⟨4*effect,⟨by linarith [h.1],by linarith [h.2]⟩,obs _,?_⟩
+    rw [contrast]
+    ring
+
 /-- Binary bow model. U is fair, A = U observationally. Conditional on
 the assigned A and U, Y is Bernoulli with the given success probability. -/
 def bowRisk (t : ℚ) (a u : Bool) : ℚ :=

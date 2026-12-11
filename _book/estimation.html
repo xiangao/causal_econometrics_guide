@@ -547,11 +547,28 @@ Residual standard error: 57210 on 9909 degrees of freedom
 Multiple R-squared:  0.1894,    Adjusted R-squared:  0.1889 
 F-statistic: 462.9 on 5 and 9909 DF,  p-value: &lt; 2.2e-16</code></pre>
 </div>
-<details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="co">#coeftest(lm_ra, vcov=vcovHC(lm_ra, type='HC2'))[2,]</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="va">hc2_se</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html">sqrt</a></span><span class="op">(</span><span class="fu">sandwich</span><span class="fu">::</span><span class="fu"><a href="https://zeileis.codeberg.page/sandwich/reference/vcovHC.html">vcovHC</a></span><span class="op">(</span><span class="va">lm_ra</span>, type <span class="op">=</span> <span class="st">'HC2'</span><span class="op">)</span><span class="op">[</span><span class="st">'p401'</span>, <span class="st">'p401'</span><span class="op">]</span><span class="op">)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
-<p>The coefficient on <code>p401</code> is 14,160 with a standard error of 1,397. Because we de-meaned at the treated-group means, that coefficient is the ATT: participants hold about $14,000 more in net financial assets than they would have without a 401(k), under the assumption that income and age are the only confounders. De-meaning at the whole-sample means instead would give the ATE.</p>
-<p>Both interaction terms are large and significant, so the effect varies with the covariates. A household $10,000 above the treated-group mean income has an effect larger by $3,300, and each extra year of age adds $815. This is why the interactions are needed at all.</p>
+<p>The coefficient on <code>p401</code> is the fitted contrast averaged over the participating households, about $14,160. Interpreting it as the ATT requires overlap, a correct model for the untreated mean, and no remaining confounding after conditioning on income and age. Centering at the whole-sample means instead gives the fitted contrast averaged over all households.</p>
+<p>The standard error of $1,397 in the regression summary treats the observed covariates as fixed and assumes constant residual variance. Keeping those covariates fixed but allowing residual variance to differ across households gives an HC2 standard error of $2,714. To include sampling variation in the participant means, we resample households and recompute the contrast. In each draw the treated regression has an intercept, so its average fitted value among participants equals their observed mean. We only need to refit the control regression and predict for the resampled participants.</p>
+<div class="cell">
+<details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="va">att_fit</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">rows</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">sample_data</span> <span class="op">&lt;-</span> <span class="va">pension</span><span class="op">[</span><span class="va">rows</span>, , drop <span class="op">=</span> <span class="cn">FALSE</span><span class="op">]</span></span>
+<span>  <span class="va">treated</span> <span class="op">&lt;-</span> <span class="va">sample_data</span><span class="op">$</span><span class="va">p401</span> <span class="op">==</span> <span class="fl">1</span></span>
+<span>  <span class="va">control_fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/lm.html">lm</a></span><span class="op">(</span><span class="va">net_tfa</span> <span class="op">~</span> <span class="va">inc</span> <span class="op">+</span> <span class="va">age</span>, data <span class="op">=</span> <span class="va">sample_data</span><span class="op">[</span><span class="op">!</span><span class="va">treated</span>, <span class="op">]</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/mean.html">mean</a></span><span class="op">(</span><span class="va">sample_data</span><span class="op">$</span><span class="va">net_tfa</span><span class="op">[</span><span class="va">treated</span><span class="op">]</span> <span class="op">-</span></span>
+<span>       <span class="fu"><a href="https://rdrr.io/r/stats/predict.html">predict</a></span><span class="op">(</span><span class="va">control_fit</span>, newdata <span class="op">=</span> <span class="va">sample_data</span><span class="op">[</span><span class="va">treated</span>, <span class="op">]</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="op">}</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/stopifnot.html">stopifnot</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/MathFun.html">abs</a></span><span class="op">(</span><span class="fu">att_fit</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/seq.html">seq_len</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html">nrow</a></span><span class="op">(</span><span class="va">pension</span><span class="op">)</span><span class="op">)</span><span class="op">)</span> <span class="op">-</span> <span class="fu"><a href="https://rdrr.io/r/stats/coef.html">coef</a></span><span class="op">(</span><span class="va">lm_ra</span><span class="op">)</span><span class="op">[[</span><span class="st">"p401"</span><span class="op">]</span><span class="op">]</span><span class="op">)</span> <span class="op">&lt;</span> <span class="fl">1e-7</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/Random.html">set.seed</a></span><span class="op">(</span><span class="fl">6401</span><span class="op">)</span></span>
+<span><span class="va">att_rows</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html">replicate</a></span><span class="op">(</span><span class="fl">999</span>, <span class="fu"><a href="https://rdrr.io/r/base/sample.html">sample.int</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html">nrow</a></span><span class="op">(</span><span class="va">pension</span><span class="op">)</span>, replace <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span>, simplify <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
+<span><span class="va">att_draws</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/unlist.html">unlist</a></span><span class="op">(</span><span class="fu">parallel</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/parallel/mclapply.html">mclapply</a></span><span class="op">(</span><span class="va">att_rows</span>, <span class="va">att_fit</span>,</span>
+<span>  mc.cores <span class="op">=</span> <span class="kw">if</span> <span class="op">(</span><span class="va">.Platform</span><span class="op">$</span><span class="va">OS.type</span> <span class="op">==</span> <span class="st">"windows"</span><span class="op">)</span> <span class="fl">1L</span> <span class="kw">else</span> <span class="fl">4L</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/stopifnot.html">stopifnot</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/length.html">length</a></span><span class="op">(</span><span class="va">att_draws</span><span class="op">)</span> <span class="op">==</span> <span class="fl">999</span>, <span class="fu"><a href="https://rdrr.io/r/base/all.html">all</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/is.finite.html">is.finite</a></span><span class="op">(</span><span class="va">att_draws</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+</div>
+<p>Across 999 resamples the standard error was $2,671. This calculation treats households as independent draws. The two interactions describe variation in the fitted contrast. At an income $10,000 above the participant mean, the fitted contrast is about $3,300 larger, holding age fixed. Each additional year of age adds about $815, holding income fixed.</p>
 <section id="questions-on-ra" class="level3" data-number="6.4.1"><h3 data-number="6.4.1" class="anchored" data-anchor-id="questions-on-ra">
 <span class="header-section-number">6.4.1</span> Questions on RA</h3>
 <ol type="1">
@@ -609,7 +626,7 @@ E[Y(w)] &amp;= E[E[Y|W=w,X]] \\
 <p>We switch to the Cattaneo (2010) birth-weight data used in the Stata manuals: 4,642 births, outcome <code>bweight</code> in grams, treatment <code>mbsmoke</code> for maternal smoking during pregnancy (864 mothers), and covariates <code>prenatal1</code> (a prenatal visit in the first trimester), <code>mmarried</code>, <code>mage</code> (mother’s age), <code>fbaby</code> (first baby) and <code>medu</code> (mother’s education). Smokers’ babies weigh 3,137.7 g on average and non-smokers’ 3,412.9 g, a raw gap of <span class="math inline">\(-275.3\)</span> g.</p>
 <p>The outcome model is a linear regression of birth weight on smoking interacted with prenatal care, marital status, mother’s age and first-baby status. The propensity model is a logit of smoking on marital status, mother’s age, first-baby status and education. These follow the Stata manual’s <code>teffects aipw</code> example, and they use different covariates: prenatal care enters only the outcome model, education only the propensity model. Double robustness needs a common adjustment set. Here we take the union of the five covariates as sufficient. Then each model is correct only if the covariate it leaves out is irrelevant to it: education to birth weight given the others, or prenatal care to smoking. We form the AIPW summand for each arm and average the difference.</p>
 <div class="cell">
-<details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="co"># Cattaneo (2010) birth-weight data, as distributed with Stata 18. Fetched once</span></span>
+<details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="co"># Cattaneo (2010) birth-weight data, as distributed with Stata 18. Fetched once</span></span>
 <span><span class="co"># and cached beside the source, so a build touches the network at most once</span></span>
 <span><span class="co"># rather than on every chunk that needs it.</span></span>
 <span><span class="va">cattaneo_file</span> <span class="op">&lt;-</span> <span class="st">"cattaneo2.dta"</span></span>
@@ -655,7 +672,7 @@ E[Y(w)] &amp;= E[E[Y|W=w,X]] \\
 </ul>
 <p>We run this on the same birth-weight data and the same propensity model as AIPW, so the two estimates differ only in how the outcome and treatment models are combined.</p>
 <div class="cell">
-<details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="co"># Cattaneo (2010) birth-weight data, as distributed with Stata 18. Fetched once</span></span>
+<details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="co"># Cattaneo (2010) birth-weight data, as distributed with Stata 18. Fetched once</span></span>
 <span><span class="co"># and cached beside the source, so a build touches the network at most once</span></span>
 <span><span class="co"># rather than on every chunk that needs it.</span></span>
 <span><span class="va">cattaneo_file</span> <span class="op">&lt;-</span> <span class="st">"cattaneo2.dta"</span></span>
@@ -1165,321 +1182,332 @@ Słoczyński, Tymon. 2022. <span>“Interpreting <span>OLS</span> Estimands When
       </a>
   </div>
 </nav><div class="modal fade" id="quarto-embedded-source-code-modal" tabindex="-1" aria-labelledby="quarto-embedded-source-code-modal-label" aria-hidden="true"><div class="modal-dialog modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><h5 class="modal-title" id="quarto-embedded-source-code-modal-label">Source Code</h5><button class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><div class="">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8" data-shortcodes="false"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="fu"># Estimation: RA, IPW, AIPW and IPWRA</span></span>
-<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="co">#| include: false</span></span>
-<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a><span class="fu">suppressPackageStartupMessages</span>({</span>
-<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">library</span>(tidyverse)</span>
-<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">library</span>(haven)</span>
-<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">library</span>(hdm)</span>
-<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">library</span>(lmtest)</span>
-<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">library</span>(sandwich)</span>
-<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a>  <span class="fu">library</span>(broom)</span>
-<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a>  <span class="fu">library</span>(knitr)</span>
-<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a>})</span>
-<span id="cb8-16"><a href="#cb8-16" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb8-17"><a href="#cb8-17" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-18"><a href="#cb8-18" aria-hidden="true" tabindex="-1"></a>Once the causal effect is identified, we need an estimator. This chapter covers four: regression adjustment (RA), inverse probability weighting (IPW), augmented IPW (AIPW), and inverse-probability-weighted regression adjustment (IPWRA).</span>
-<span id="cb8-19"><a href="#cb8-19" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-20"><a href="#cb8-20" aria-hidden="true" tabindex="-1"></a><span class="fu">## Experimental Data</span></span>
-<span id="cb8-21"><a href="#cb8-21" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-22"><a href="#cb8-22" aria-hidden="true" tabindex="-1"></a>Under complete random assignment with a common treatment probability, treatment is independent of the potential outcomes. With consistency and no interference, the treated and untreated groups represent the same population in expectation. The difference in means estimates the ATE: $$\hat\tau=\bar Y_1-\bar Y_0.$$ {#eq-estimation-1}</span>
-<span id="cb8-23"><a href="#cb8-23" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-24"><a href="#cb8-24" aria-hidden="true" tabindex="-1"></a>If assignment probabilities differ by stratum, we can estimate a difference within each stratum and average using its population share.</span>
-<span id="cb8-25"><a href="#cb8-25" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-26"><a href="#cb8-26" aria-hidden="true" tabindex="-1"></a>When effects vary, the realized average effect among assigned participants can differ from the realized average among controls. Covariate adjustment can also change the estimate in a given sample. We use standard errors appropriate to the assignment scheme, including its strata or clusters when applicable.</span>
-<span id="cb8-27"><a href="#cb8-27" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-28"><a href="#cb8-28" aria-hidden="true" tabindex="-1"></a><span class="fu">## Adjustment Formula</span></span>
-<span id="cb8-29"><a href="#cb8-29" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-30"><a href="#cb8-30" aria-hidden="true" tabindex="-1"></a>The adjustment formula connects causal and statistical quantities: $$</span>
-<span id="cb8-31"><a href="#cb8-31" aria-hidden="true" tabindex="-1"></a>\begin{aligned}</span>
-<span id="cb8-32"><a href="#cb8-32" aria-hidden="true" tabindex="-1"></a>E<span class="co">[</span><span class="ot">Y(1)-Y(0)</span><span class="co">]</span> &amp;= E<span class="co">[</span><span class="ot">Y(1)</span><span class="co">]</span> - E<span class="co">[</span><span class="ot">Y(0)</span><span class="co">]</span> <span class="sc">\\</span></span>
-<span id="cb8-33"><a href="#cb8-33" aria-hidden="true" tabindex="-1"></a>&amp;=E_X<span class="co">[</span><span class="ot">E[Y(1)|X]</span><span class="co">]</span> - E_X<span class="co">[</span><span class="ot">E[Y(0)|X]</span><span class="co">]</span> <span class="sc">\\</span></span>
-<span id="cb8-34"><a href="#cb8-34" aria-hidden="true" tabindex="-1"></a>&amp;=E_X<span class="co">[</span><span class="ot">E[Y(1)|W=1, X]</span><span class="co">]</span> - E_X<span class="co">[</span><span class="ot">E[Y(0)|W=0, X]</span><span class="co">]</span> <span class="sc">\\</span></span>
-<span id="cb8-35"><a href="#cb8-35" aria-hidden="true" tabindex="-1"></a>&amp;=E_X<span class="co">[</span><span class="ot">E[Y|W=1, X]</span><span class="co">]</span> - E_X<span class="co">[</span><span class="ot">E[Y|W=0, X]</span><span class="co">]</span></span>
-<span id="cb8-36"><a href="#cb8-36" aria-hidden="true" tabindex="-1"></a>\end{aligned}</span>
-<span id="cb8-37"><a href="#cb8-37" aria-hidden="true" tabindex="-1"></a>$$ {#eq-estimation-2}  The steps are: linearity of expectation, iterated expectations, unconfoundedness plus overlap, and consistency.</span>
-<span id="cb8-38"><a href="#cb8-38" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-39"><a href="#cb8-39" aria-hidden="true" tabindex="-1"></a><span class="fu">## Regression Adjustment</span></span>
-<span id="cb8-40"><a href="#cb8-40" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-41"><a href="#cb8-41" aria-hidden="true" tabindex="-1"></a>We estimate $E<span class="co">[</span><span class="ot">Y \mid W=w, X=x</span><span class="co">]</span>$ by regression.</span>
-<span id="cb8-42"><a href="#cb8-42" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-43"><a href="#cb8-43" aria-hidden="true" tabindex="-1"></a>We define a conditional mean function:</span>
-<span id="cb8-44"><a href="#cb8-44" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-45"><a href="#cb8-45" aria-hidden="true" tabindex="-1"></a>  $$</span>
-<span id="cb8-46"><a href="#cb8-46" aria-hidden="true" tabindex="-1"></a>\begin{aligned}</span>
-<span id="cb8-47"><a href="#cb8-47" aria-hidden="true" tabindex="-1"></a>\mu_0(X) &amp;\equiv E<span class="co">[</span><span class="ot">Y|W=0, X</span><span class="co">]</span> <span class="sc">\\</span></span>
-<span id="cb8-48"><a href="#cb8-48" aria-hidden="true" tabindex="-1"></a>&amp;= E<span class="co">[</span><span class="ot">Y(0)|W=0, X</span><span class="co">]</span>  <span class="sc">\\</span></span>
-<span id="cb8-49"><a href="#cb8-49" aria-hidden="true" tabindex="-1"></a>&amp;= E<span class="co">[</span><span class="ot">Y(0)|W=1, X</span><span class="co">]</span></span>
-<span id="cb8-50"><a href="#cb8-50" aria-hidden="true" tabindex="-1"></a>\end{aligned}</span>
-<span id="cb8-51"><a href="#cb8-51" aria-hidden="true" tabindex="-1"></a>$$ {#eq-estimation-3}  </span>
-<span id="cb8-52"><a href="#cb8-52" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-53"><a href="#cb8-53" aria-hidden="true" tabindex="-1"></a>The RA estimators are:</span>
-<span id="cb8-54"><a href="#cb8-54" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-55"><a href="#cb8-55" aria-hidden="true" tabindex="-1"></a>$$</span>
-<span id="cb8-56"><a href="#cb8-56" aria-hidden="true" tabindex="-1"></a>\hat \tau_{ATT}</span>
-<span id="cb8-57"><a href="#cb8-57" aria-hidden="true" tabindex="-1"></a>= \frac{1}{n_1}\sum_{i:W_i=1}<span class="sc">\{</span>Y_i-\hat\mu_0(X_i)<span class="sc">\}</span></span>
-<span id="cb8-58"><a href="#cb8-58" aria-hidden="true" tabindex="-1"></a>$$ {#eq-estimation-4}</span>
-<span id="cb8-59"><a href="#cb8-59" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-60"><a href="#cb8-60" aria-hidden="true" tabindex="-1"></a>$$</span>
-<span id="cb8-61"><a href="#cb8-61" aria-hidden="true" tabindex="-1"></a>\hat \tau_{ATE}</span>
-<span id="cb8-62"><a href="#cb8-62" aria-hidden="true" tabindex="-1"></a>= \frac{1}{n}\sum_{i=1}^n<span class="sc">\{</span>\hat\mu_1(X_i)-\hat\mu_0(X_i)<span class="sc">\}</span></span>
-<span id="cb8-63"><a href="#cb8-63" aria-hidden="true" tabindex="-1"></a>$$ {#eq-estimation-5}</span>
-<span id="cb8-64"><a href="#cb8-64" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-65"><a href="#cb8-65" aria-hidden="true" tabindex="-1"></a>where $\hat \mu_0(X_i)$ is the predicted value of $Y_i$ from a regression of $Y$ on $X$ for the control group.</span>
-<span id="cb8-66"><a href="#cb8-66" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-67"><a href="#cb8-67" aria-hidden="true" tabindex="-1"></a>Target:   $$</span>
-<span id="cb8-68"><a href="#cb8-68" aria-hidden="true" tabindex="-1"></a>\begin{aligned}</span>
-<span id="cb8-69"><a href="#cb8-69" aria-hidden="true" tabindex="-1"></a>\tau_{ATT} &amp;= E<span class="co">[</span><span class="ot">Y|W=1</span><span class="co">]</span> - E<span class="co">[</span><span class="ot">Y(0)|W=1</span><span class="co">]</span> <span class="sc">\\</span></span>
-<span id="cb8-70"><a href="#cb8-70" aria-hidden="true" tabindex="-1"></a>&amp;= E<span class="co">[</span><span class="ot">Y|W=1</span><span class="co">]</span> - E<span class="co">[</span><span class="ot">\mu_0(X) | W=1</span><span class="co">]</span>  <span class="sc">\\</span></span>
-<span id="cb8-71"><a href="#cb8-71" aria-hidden="true" tabindex="-1"></a>&amp; = E<span class="co">[</span><span class="ot">Y|W=1</span><span class="co">]</span> - (\alpha_0 + E<span class="co">[</span><span class="ot">X|W=1</span><span class="co">]</span> \beta_0)</span>
-<span id="cb8-72"><a href="#cb8-72" aria-hidden="true" tabindex="-1"></a>\end{aligned}</span>
-<span id="cb8-73"><a href="#cb8-73" aria-hidden="true" tabindex="-1"></a>$$ {#eq-estimation-6}</span>
-<span id="cb8-74"><a href="#cb8-74" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-75"><a href="#cb8-75" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-76"><a href="#cb8-76" aria-hidden="true" tabindex="-1"></a>The last term is a linear form of $\mu_0(X)$. We can specify other forms, but the idea is to model it with some functional form. For parametric forms, we need to make sure extrapolation does not go out of control.</span>
-<span id="cb8-77"><a href="#cb8-77" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-78"><a href="#cb8-78" aria-hidden="true" tabindex="-1"></a><span class="fu">## Linear RA</span></span>
-<span id="cb8-79"><a href="#cb8-79" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-80"><a href="#cb8-80" aria-hidden="true" tabindex="-1"></a>Regression Adjustment is basically an imputation estimator. While we observe $E<span class="co">[</span><span class="ot">Y|W=1,X</span><span class="co">]</span>$, we model $E<span class="co">[</span><span class="ot">Y(0)|W=1</span><span class="co">]</span>$, based on unconfoundedness and a functional form (say linear form). We estimate $\beta_0$ on the control sample, then get the expected values for the treated sample, for each value of $X$.</span>
-<span id="cb8-81"><a href="#cb8-81" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-82"><a href="#cb8-82" aria-hidden="true" tabindex="-1"></a>We regress $Y$ on $W$, $X$, and their interactions. The coefficient on $W$ gives the fitted treatment contrast at the covariate origin. Centering $X$ at the treated mean makes that coefficient the average fitted contrast for the treated. We obtain the same answer from an uncentered fit by averaging its predictions over the treated.</span>
-<span id="cb8-83"><a href="#cb8-83" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-84"><a href="#cb8-84" aria-hidden="true" tabindex="-1"></a>The data are the 401(k) file distributed with <span class="in">`hdm`</span>, from the 1991 Survey of</span>
-<span id="cb8-85"><a href="#cb8-85" aria-hidden="true" tabindex="-1"></a>Income and Program Participation. There are 9,915 households. The outcome</span>
-<span id="cb8-86"><a href="#cb8-86" aria-hidden="true" tabindex="-1"></a><span class="in">`net_tfa`</span> is net total financial assets in dollars, the treatment <span class="in">`p401`</span> is</span>
-<span id="cb8-87"><a href="#cb8-87" aria-hidden="true" tabindex="-1"></a>participation in a 401(k) plan, taken by 2,594 households, and we condition on</span>
-<span id="cb8-88"><a href="#cb8-88" aria-hidden="true" tabindex="-1"></a>household income <span class="in">`inc`</span> and the reference person's <span class="in">`age`</span>. Whether those two</span>
-<span id="cb8-89"><a href="#cb8-89" aria-hidden="true" tabindex="-1"></a>covariates suffice for unconfoundedness is doubtful, and the point here is the</span>
-<span id="cb8-90"><a href="#cb8-90" aria-hidden="true" tabindex="-1"></a>mechanics of the estimator rather than the substantive effect.</span>
-<span id="cb8-91"><a href="#cb8-91" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-92"><a href="#cb8-92" aria-hidden="true" tabindex="-1"></a>We de-mean income and age at their treated-group means, then regress net</span>
-<span id="cb8-93"><a href="#cb8-93" aria-hidden="true" tabindex="-1"></a>financial assets on participation, the two de-meaned covariates, and their</span>
-<span id="cb8-94"><a href="#cb8-94" aria-hidden="true" tabindex="-1"></a>interactions with participation.</span>
-<span id="cb8-95"><a href="#cb8-95" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-96"><a href="#cb8-96" aria-hidden="true" tabindex="-1"></a><span class="in">```{r ra1, warning=FALSE, cache=TRUE, message=FALSE, echo=TRUE}</span></span>
-<span id="cb8-97"><a href="#cb8-97" aria-hidden="true" tabindex="-1"></a><span class="fu">data</span>(pension)</span>
-<span id="cb8-98"><a href="#cb8-98" aria-hidden="true" tabindex="-1"></a><span class="co">#  for ATE, de-mean X by deducting the mean of X in the whole sample:</span></span>
-<span id="cb8-99"><a href="#cb8-99" aria-hidden="true" tabindex="-1"></a><span class="co">#  data &lt;- pension %&gt;% mutate(inc_dm=inc-mean(inc), age_dm=age-mean(age))</span></span>
-<span id="cb8-100"><a href="#cb8-100" aria-hidden="true" tabindex="-1"></a><span class="co">#  for ATT (used here), de-mean X by deducting the mean of X in the treated group:</span></span>
-<span id="cb8-101"><a href="#cb8-101" aria-hidden="true" tabindex="-1"></a>data <span class="ot">&lt;-</span> pension <span class="sc">%&gt;%</span></span>
-<span id="cb8-102"><a href="#cb8-102" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Reference the local (in-mutate) inc/age rather than pension$inc/pension$age</span></span>
-<span id="cb8-103"><a href="#cb8-103" aria-hidden="true" tabindex="-1"></a>  <span class="co"># directly: hardcoding the parent object name here would silently keep using</span></span>
-<span id="cb8-104"><a href="#cb8-104" aria-hidden="true" tabindex="-1"></a>  <span class="co"># the ORIGINAL full-sample means even if this code were reused on a</span></span>
-<span id="cb8-105"><a href="#cb8-105" aria-hidden="true" tabindex="-1"></a>  <span class="co"># resampled/bootstrapped copy of the data assigned to `data`, producing</span></span>
-<span id="cb8-106"><a href="#cb8-106" aria-hidden="true" tabindex="-1"></a>  <span class="co"># wrong point estimates and standard errors for that use case.</span></span>
-<span id="cb8-107"><a href="#cb8-107" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">inc_dm=</span>inc<span class="sc">-</span><span class="fu">mean</span>(inc[p401<span class="sc">==</span><span class="dv">1</span>]), <span class="at">age_dm=</span>age<span class="sc">-</span><span class="fu">mean</span>(age[p401<span class="sc">==</span><span class="dv">1</span>]))</span>
-<span id="cb8-108"><a href="#cb8-108" aria-hidden="true" tabindex="-1"></a>lm_ra <span class="ot">&lt;-</span> <span class="fu">lm</span>(net_tfa <span class="sc">~</span> p401<span class="sc">*</span>(inc_dm <span class="sc">+</span> age_dm),<span class="at">data=</span>data)</span>
-<span id="cb8-109"><a href="#cb8-109" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(lm_ra)</span>
-<span id="cb8-110"><a href="#cb8-110" aria-hidden="true" tabindex="-1"></a><span class="co">#coeftest(lm_ra, vcov=vcovHC(lm_ra, type='HC2'))[2,]</span></span>
-<span id="cb8-111"><a href="#cb8-111" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb8-112"><a href="#cb8-112" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-113"><a href="#cb8-113" aria-hidden="true" tabindex="-1"></a>The coefficient on <span class="in">`p401`</span> is 14,160 with a standard error of 1,397. Because we</span>
-<span id="cb8-114"><a href="#cb8-114" aria-hidden="true" tabindex="-1"></a>de-meaned at the treated-group means, that coefficient is the ATT: participants</span>
-<span id="cb8-115"><a href="#cb8-115" aria-hidden="true" tabindex="-1"></a>hold about \$14,000 more in net financial assets than they would have without a</span>
-<span id="cb8-116"><a href="#cb8-116" aria-hidden="true" tabindex="-1"></a>401(k), under the assumption that income and age are the only confounders.</span>
-<span id="cb8-117"><a href="#cb8-117" aria-hidden="true" tabindex="-1"></a>De-meaning at the whole-sample means instead would give the ATE.</span>
-<span id="cb8-118"><a href="#cb8-118" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-119"><a href="#cb8-119" aria-hidden="true" tabindex="-1"></a>Both interaction terms are large and significant, so the effect varies with the</span>
-<span id="cb8-120"><a href="#cb8-120" aria-hidden="true" tabindex="-1"></a>covariates. A household \$10,000 above the treated-group mean income has an</span>
-<span id="cb8-121"><a href="#cb8-121" aria-hidden="true" tabindex="-1"></a>effect larger by \$3,300, and each extra year of age adds \$815. This is why</span>
-<span id="cb8-122"><a href="#cb8-122" aria-hidden="true" tabindex="-1"></a>the interactions are needed at all.</span>
-<span id="cb8-123"><a href="#cb8-123" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-124"><a href="#cb8-124" aria-hidden="true" tabindex="-1"></a><span class="fu">### Questions on RA</span></span>
-<span id="cb8-125"><a href="#cb8-125" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-126"><a href="#cb8-126" aria-hidden="true" tabindex="-1"></a><span class="ss">1.  </span>Why do we have to do interaction of $W$ and $X$? What if we don't do it?</span>
-<span id="cb8-127"><a href="#cb8-127" aria-hidden="true" tabindex="-1"></a><span class="ss">2.  </span>What if we don't de-mean $X$?</span>
-<span id="cb8-128"><a href="#cb8-128" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-129"><a href="#cb8-129" aria-hidden="true" tabindex="-1"></a>Answers:</span>
-<span id="cb8-130"><a href="#cb8-130" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-131"><a href="#cb8-131" aria-hidden="true" tabindex="-1"></a><span class="ss">1.  </span>It has been shown <span class="co">[</span><span class="ot">@sloczynski-2022</span><span class="co">]</span> that with heterogeneous treatment effect, and unequal divide between treated and control, we need to do the interaction term. Otherwise, we'll get biased estimates, for $\tau_{ATT}$ or $\tau_{ATE}$. The intuition is that we need to model the difference between treated and control, and the difference is not constant across $X$.</span>
-<span id="cb8-132"><a href="#cb8-132" aria-hidden="true" tabindex="-1"></a><span class="ss">2.  </span>If we don't de-mean $X$, then the coefficient on $W$ is not the average treatment effect. We can still retrieve the ATT or ATE by calculating the marginal effect of $W$ though.</span>
-<span id="cb8-133"><a href="#cb8-133" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-134"><a href="#cb8-134" aria-hidden="true" tabindex="-1"></a><span class="fu">## IPW</span></span>
-<span id="cb8-135"><a href="#cb8-135" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-136"><a href="#cb8-136" aria-hidden="true" tabindex="-1"></a>Under unconfoundedness and overlap,</span>
-<span id="cb8-137"><a href="#cb8-137" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-138"><a href="#cb8-138" aria-hidden="true" tabindex="-1"></a> $$</span>
-<span id="cb8-139"><a href="#cb8-139" aria-hidden="true" tabindex="-1"></a>\begin{aligned}</span>
-<span id="cb8-140"><a href="#cb8-140" aria-hidden="true" tabindex="-1"></a>E<span class="co">[</span><span class="ot">Y(w)</span><span class="co">]</span> &amp;= E<span class="co">[</span><span class="ot">E[Y|W=w,X]</span><span class="co">]</span> <span class="sc">\\</span></span>
-<span id="cb8-141"><a href="#cb8-141" aria-hidden="true" tabindex="-1"></a>&amp;= \sum_x (\sum_y y P(y|w,x)) P(x) <span class="sc">\\</span></span>
-<span id="cb8-142"><a href="#cb8-142" aria-hidden="true" tabindex="-1"></a>&amp;= \sum_x \sum_y y P(y|w,x) P(x) {\frac{P(w|x)}{P(w|x)}} <span class="sc">\\</span></span>
-<span id="cb8-143"><a href="#cb8-143" aria-hidden="true" tabindex="-1"></a>&amp;= \sum_x \sum_y y P(y,w,x) {\frac{1}{P(w|x)}} <span class="sc">\\</span></span>
-<span id="cb8-144"><a href="#cb8-144" aria-hidden="true" tabindex="-1"></a>&amp;= \sum_x E<span class="co">[</span><span class="ot">\mathbb{1}(W=w,X=x)Y</span><span class="co">]</span> {\frac{1}{P(w|x)}} <span class="sc">\\</span></span>
-<span id="cb8-145"><a href="#cb8-145" aria-hidden="true" tabindex="-1"></a>&amp;= E<span class="co">[</span><span class="ot">\frac{\mathbb{1}(W=w)Y} {P(w|X)}</span><span class="co">]</span></span>
-<span id="cb8-146"><a href="#cb8-146" aria-hidden="true" tabindex="-1"></a>\end{aligned}</span>
-<span id="cb8-147"><a href="#cb8-147" aria-hidden="true" tabindex="-1"></a>$$ {#eq-estimation-7}</span>
-<span id="cb8-148"><a href="#cb8-148" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-149"><a href="#cb8-149" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-150"><a href="#cb8-150" aria-hidden="true" tabindex="-1"></a>The IPW equation means that the expected value of the potential outcome is the weighted average of the observed outcome, where the weight is the inverse of the propensity score $P(w|x)$. $\mathbb{1}(W=w)$ is an indicator function, which is 1 if $W=w$ and 0 otherwise.</span>
-<span id="cb8-151"><a href="#cb8-151" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-152"><a href="#cb8-152" aria-hidden="true" tabindex="-1"></a> $$</span>
-<span id="cb8-153"><a href="#cb8-153" aria-hidden="true" tabindex="-1"></a>\begin{aligned}</span>
-<span id="cb8-154"><a href="#cb8-154" aria-hidden="true" tabindex="-1"></a>\tau_{ATE} &amp;= E<span class="co">[</span><span class="ot">Y(1)</span><span class="co">]</span> - E<span class="co">[</span><span class="ot">Y(0)</span><span class="co">]</span> <span class="sc">\\</span></span>
-<span id="cb8-155"><a href="#cb8-155" aria-hidden="true" tabindex="-1"></a>&amp;= E<span class="co">[</span><span class="ot">\frac{W Y} {\pi(X)}</span><span class="co">]</span> - E<span class="co">[</span><span class="ot">\frac{(1-W) Y} {1-\pi(X)}</span><span class="co">]</span> <span class="sc">\\</span></span>
-<span id="cb8-156"><a href="#cb8-156" aria-hidden="true" tabindex="-1"></a>\end{aligned}</span>
-<span id="cb8-157"><a href="#cb8-157" aria-hidden="true" tabindex="-1"></a>$$ {#eq-estimation-8}</span>
-<span id="cb8-158"><a href="#cb8-158" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-159"><a href="#cb8-159" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-160"><a href="#cb8-160" aria-hidden="true" tabindex="-1"></a>The sample estimators are:</span>
-<span id="cb8-161"><a href="#cb8-161" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-162"><a href="#cb8-162" aria-hidden="true" tabindex="-1"></a> $$</span>
-<span id="cb8-163"><a href="#cb8-163" aria-hidden="true" tabindex="-1"></a>\begin{aligned}</span>
-<span id="cb8-164"><a href="#cb8-164" aria-hidden="true" tabindex="-1"></a>\hat \tau_{ATE, IPW} &amp;= \frac{1}{N} \sum_i \frac{W_i Y_i} {\hat\pi(X_i)} - \frac{1}{N} \sum_i \frac{(1-W_i) Y_i} {1-\hat \pi(X_i)}</span>
-<span id="cb8-165"><a href="#cb8-165" aria-hidden="true" tabindex="-1"></a>\end{aligned}</span>
-<span id="cb8-166"><a href="#cb8-166" aria-hidden="true" tabindex="-1"></a>$$ {#eq-estimation-9}</span>
-<span id="cb8-167"><a href="#cb8-167" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-168"><a href="#cb8-168" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-169"><a href="#cb8-169" aria-hidden="true" tabindex="-1"></a> $$</span>
-<span id="cb8-170"><a href="#cb8-170" aria-hidden="true" tabindex="-1"></a>\begin{aligned}</span>
-<span id="cb8-171"><a href="#cb8-171" aria-hidden="true" tabindex="-1"></a>\hat \tau_{ATT, IPW} &amp;= \bar Y_1 - \frac{1}{N_1} \sum_i \frac{\hat\pi(X_i)}{1-\hat \pi(X_i)} (1-W_i) Y_i</span>
-<span id="cb8-172"><a href="#cb8-172" aria-hidden="true" tabindex="-1"></a>\end{aligned}</span>
-<span id="cb8-173"><a href="#cb8-173" aria-hidden="true" tabindex="-1"></a>$$ {#eq-estimation-10}</span>
-<span id="cb8-174"><a href="#cb8-174" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-175"><a href="#cb8-175" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-176"><a href="#cb8-176" aria-hidden="true" tabindex="-1"></a>For the ATT, control units are weighted by the odds $\hat\pi(X_i)/(1-\hat\pi(X_i))$</span>
-<span id="cb8-177"><a href="#cb8-177" aria-hidden="true" tabindex="-1"></a>rather than $1/(1-\hat\pi(X_i))$: this reweights the controls to the covariate</span>
-<span id="cb8-178"><a href="#cb8-178" aria-hidden="true" tabindex="-1"></a>distribution of the treated (one can check</span>
-<span id="cb8-179"><a href="#cb8-179" aria-hidden="true" tabindex="-1"></a>${\rm E}<span class="co">[</span><span class="ot">\frac{\pi(X)}{1-\pi(X)}(1-W)Y</span><span class="co">]</span> = P(W=1)\, {\rm E}<span class="co">[</span><span class="ot">Y(0)|W=1</span><span class="co">]</span>$).</span>
-<span id="cb8-180"><a href="#cb8-180" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-181"><a href="#cb8-181" aria-hidden="true" tabindex="-1"></a><span class="fu">### IPW Intuition</span></span>
-<span id="cb8-182"><a href="#cb8-182" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-183"><a href="#cb8-183" aria-hidden="true" tabindex="-1"></a>IPW removes confounding $X$ by creating a pseudo-population in which $X$ is independent of $W$. The intuition is that we can create a pseudo-population in which $X$ is independent of $W$, by weighting the observations by the inverse of the propensity score. Once $X$ is independent of $W$, $X$ is not a confounder anymore. We can then estimate the effect of $W$ on $Y$ by comparing the weighted average of $Y$ for $W=1$ and $W=0$.</span>
-<span id="cb8-184"><a href="#cb8-184" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-185"><a href="#cb8-185" aria-hidden="true" tabindex="-1"></a>Suppose there are two types of people, one type has high probability to be treated, the other one has low probability to be treated. Without adjusting for the propensity score, the treated group will be dominated by the first type, and the control group will be dominated by the second type. The difference between the treated and control group will be due to the difference in the composition of the two groups, not due to the treatment effect. By weighting the observations by the inverse of the propensity score, we can create a pseudo-population in which the two groups have the same composition. The difference between the treated and control group will be due to the treatment effect.</span>
-<span id="cb8-186"><a href="#cb8-186" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-187"><a href="#cb8-187" aria-hidden="true" tabindex="-1"></a><span class="fu">## Doubly Robust Estimators</span></span>
-<span id="cb8-188"><a href="#cb8-188" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-189"><a href="#cb8-189" aria-hidden="true" tabindex="-1"></a>We can model both outcome and treatment assignment, and use both models to estimate the treatment effect. The estimator is called doubly robust because it is consistent if *either* the outcome regression *or* the propensity/treatment model is correctly specified -- we only need one of the two to be right, not both.</span>
-<span id="cb8-190"><a href="#cb8-190" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-191"><a href="#cb8-191" aria-hidden="true" tabindex="-1"></a><span class="fu">### AIPW</span></span>
-<span id="cb8-192"><a href="#cb8-192" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-193"><a href="#cb8-193" aria-hidden="true" tabindex="-1"></a>$$ \psi_1^{AIPW} = E<span class="co">[</span><span class="ot">\frac{W(Y-\mu_1(X))}{\pi(X)} + \mu_1(X)</span><span class="co">]</span> $$ {#eq-estimation-11}</span>
-<span id="cb8-194"><a href="#cb8-194" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-195"><a href="#cb8-195" aria-hidden="true" tabindex="-1"></a>$$ \psi_0^{AIPW} = E<span class="co">[</span><span class="ot">\frac{(1-W)(Y-\mu_0(X))}{1-\pi(X)} + \mu_0(X)</span><span class="co">]</span> $$ {#eq-estimation-12}</span>
-<span id="cb8-196"><a href="#cb8-196" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-197"><a href="#cb8-197" aria-hidden="true" tabindex="-1"></a>Here $\mu_w(X)=E<span class="co">[</span><span class="ot">Y|W=w,X</span><span class="co">]</span>$ is the outcome-model nuisance function, while the</span>
-<span id="cb8-198"><a href="#cb8-198" aria-hidden="true" tabindex="-1"></a>scalar $\psi_w^{AIPW}$ equals $E<span class="co">[</span><span class="ot">Y(w)</span><span class="co">]</span>$ as long as either the outcome model</span>
-<span id="cb8-199"><a href="#cb8-199" aria-hidden="true" tabindex="-1"></a>or the propensity score is correctly specified; the ATE is</span>
-<span id="cb8-200"><a href="#cb8-200" aria-hidden="true" tabindex="-1"></a>$\psi_1^{AIPW}-\psi_0^{AIPW}$.</span>
-<span id="cb8-201"><a href="#cb8-201" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-202"><a href="#cb8-202" aria-hidden="true" tabindex="-1"></a>We switch to the Cattaneo (2010) birth-weight data used in the Stata manuals:</span>
-<span id="cb8-203"><a href="#cb8-203" aria-hidden="true" tabindex="-1"></a>4,642 births, outcome <span class="in">`bweight`</span> in grams, treatment <span class="in">`mbsmoke`</span> for maternal</span>
-<span id="cb8-204"><a href="#cb8-204" aria-hidden="true" tabindex="-1"></a>smoking during pregnancy (864 mothers), and covariates <span class="in">`prenatal1`</span> (a prenatal</span>
-<span id="cb8-205"><a href="#cb8-205" aria-hidden="true" tabindex="-1"></a>visit in the first trimester), <span class="in">`mmarried`</span>, <span class="in">`mage`</span> (mother's age), <span class="in">`fbaby`</span></span>
-<span id="cb8-206"><a href="#cb8-206" aria-hidden="true" tabindex="-1"></a>(first baby) and <span class="in">`medu`</span> (mother's education). Smokers' babies weigh 3,137.7 g</span>
-<span id="cb8-207"><a href="#cb8-207" aria-hidden="true" tabindex="-1"></a>on average and non-smokers' 3,412.9 g, a raw gap of $-275.3$ g.</span>
-<span id="cb8-208"><a href="#cb8-208" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-209"><a href="#cb8-209" aria-hidden="true" tabindex="-1"></a>The outcome model is a linear regression of birth weight on smoking interacted</span>
-<span id="cb8-210"><a href="#cb8-210" aria-hidden="true" tabindex="-1"></a>with prenatal care, marital status, mother's age and first-baby status. The</span>
-<span id="cb8-211"><a href="#cb8-211" aria-hidden="true" tabindex="-1"></a>propensity model is a logit of smoking on marital status, mother's age,</span>
-<span id="cb8-212"><a href="#cb8-212" aria-hidden="true" tabindex="-1"></a>first-baby status and education. These follow the Stata</span>
-<span id="cb8-213"><a href="#cb8-213" aria-hidden="true" tabindex="-1"></a>manual's <span class="in">`teffects aipw`</span> example, and they use different covariates: prenatal</span>
-<span id="cb8-214"><a href="#cb8-214" aria-hidden="true" tabindex="-1"></a>care enters only the outcome model, education only the propensity model. Double</span>
-<span id="cb8-215"><a href="#cb8-215" aria-hidden="true" tabindex="-1"></a>robustness needs a common adjustment set. Here we take the union of the five</span>
-<span id="cb8-216"><a href="#cb8-216" aria-hidden="true" tabindex="-1"></a>covariates as sufficient. Then each model is correct only if the covariate it</span>
-<span id="cb8-217"><a href="#cb8-217" aria-hidden="true" tabindex="-1"></a>leaves out is irrelevant to it: education to birth weight given the others, or</span>
-<span id="cb8-218"><a href="#cb8-218" aria-hidden="true" tabindex="-1"></a>prenatal care to smoking. We form the AIPW summand for each arm and average the</span>
-<span id="cb8-219"><a href="#cb8-219" aria-hidden="true" tabindex="-1"></a>difference.</span>
-<span id="cb8-220"><a href="#cb8-220" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-221"><a href="#cb8-221" aria-hidden="true" tabindex="-1"></a><span class="in">```{r aipw1, warning=FALSE, cache=TRUE, message=FALSE, echo=TRUE}</span></span>
-<span id="cb8-222"><a href="#cb8-222" aria-hidden="true" tabindex="-1"></a><span class="co"># Cattaneo (2010) birth-weight data, as distributed with Stata 18. Fetched once</span></span>
-<span id="cb8-223"><a href="#cb8-223" aria-hidden="true" tabindex="-1"></a><span class="co"># and cached beside the source, so a build touches the network at most once</span></span>
-<span id="cb8-224"><a href="#cb8-224" aria-hidden="true" tabindex="-1"></a><span class="co"># rather than on every chunk that needs it.</span></span>
-<span id="cb8-225"><a href="#cb8-225" aria-hidden="true" tabindex="-1"></a>cattaneo_file <span class="ot">&lt;-</span> <span class="st">"cattaneo2.dta"</span></span>
-<span id="cb8-226"><a href="#cb8-226" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">file.exists</span>(cattaneo_file)) {</span>
-<span id="cb8-227"><a href="#cb8-227" aria-hidden="true" tabindex="-1"></a>  <span class="fu">download.file</span>(<span class="st">"https://www.stata-press.com/data/r18/cattaneo2.dta"</span>,</span>
-<span id="cb8-228"><a href="#cb8-228" aria-hidden="true" tabindex="-1"></a>                cattaneo_file, <span class="at">mode =</span> <span class="st">"wb"</span>, <span class="at">quiet =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb8-229"><a href="#cb8-229" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb8-230"><a href="#cb8-230" aria-hidden="true" tabindex="-1"></a>data <span class="ot">&lt;-</span> <span class="fu">read_dta</span>(cattaneo_file)</span>
-<span id="cb8-231"><a href="#cb8-231" aria-hidden="true" tabindex="-1"></a>mu <span class="ot">&lt;-</span> <span class="fu">lm</span>(bweight <span class="sc">~</span> mbsmoke<span class="sc">*</span>(prenatal1 <span class="sc">+</span> mmarried <span class="sc">+</span> mage <span class="sc">+</span> fbaby), <span class="at">data=</span>data)</span>
-<span id="cb8-232"><a href="#cb8-232" aria-hidden="true" tabindex="-1"></a>pi <span class="ot">&lt;-</span> <span class="fu">glm</span>( mbsmoke <span class="sc">~</span> mmarried <span class="sc">+</span> mage <span class="sc">+</span> fbaby <span class="sc">+</span> medu, <span class="at">data=</span>data, <span class="at">family=</span><span class="fu">binomial</span>(<span class="at">link=</span><span class="st">"logit"</span>))</span>
-<span id="cb8-233"><a href="#cb8-233" aria-hidden="true" tabindex="-1"></a>mm1 <span class="ot">&lt;-</span> <span class="fu">predict</span>(mu, <span class="at">newdata=</span>data <span class="sc">%&gt;%</span> <span class="fu">mutate</span>(<span class="at">mbsmoke=</span><span class="dv">1</span>))</span>
-<span id="cb8-234"><a href="#cb8-234" aria-hidden="true" tabindex="-1"></a>mm0 <span class="ot">&lt;-</span> <span class="fu">predict</span>(mu, <span class="at">newdata=</span>data <span class="sc">%&gt;%</span> <span class="fu">mutate</span>(<span class="at">mbsmoke=</span><span class="dv">0</span>))</span>
-<span id="cb8-235"><a href="#cb8-235" aria-hidden="true" tabindex="-1"></a>pi1 <span class="ot">&lt;-</span> <span class="fu">predict</span>(pi, <span class="at">newdata=</span>data, <span class="at">type=</span><span class="st">"response"</span>)</span>
-<span id="cb8-236"><a href="#cb8-236" aria-hidden="true" tabindex="-1"></a>data <span class="ot">&lt;-</span> data <span class="sc">%&gt;%</span></span>
-<span id="cb8-237"><a href="#cb8-237" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">w=</span>mbsmoke, <span class="at">y=</span>bweight, <span class="at">m1=</span>mm1, <span class="at">m0=</span>mm0, <span class="at">pi1=</span>pi1)</span>
-<span id="cb8-238"><a href="#cb8-238" aria-hidden="true" tabindex="-1"></a>data2 <span class="ot">&lt;-</span> data <span class="sc">%&gt;%</span></span>
-<span id="cb8-239"><a href="#cb8-239" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">mu1=</span>(w<span class="sc">*</span>(y<span class="sc">-</span>m1)<span class="sc">/</span>pi1 <span class="sc">+</span> m1), <span class="at">mu0=</span>((<span class="dv">1</span><span class="sc">-</span>w)<span class="sc">*</span>(y<span class="sc">-</span>m0)<span class="sc">/</span>(<span class="dv">1</span><span class="sc">-</span>pi1) <span class="sc">+</span> m0)) <span class="sc">%&gt;%</span></span>
-<span id="cb8-240"><a href="#cb8-240" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">tau=</span>mu1<span class="sc">-</span>mu0)</span>
-<span id="cb8-241"><a href="#cb8-241" aria-hidden="true" tabindex="-1"></a><span class="co"># The per-unit AIPW summand is the score; subtracting the ATE gives the influence</span></span>
-<span id="cb8-242"><a href="#cb8-242" aria-hidden="true" tabindex="-1"></a><span class="co"># function. When both working models are correct, its sample SD / sqrt(n) is the</span></span>
-<span id="cb8-243"><a href="#cb8-243" aria-hidden="true" tabindex="-1"></a><span class="co"># asymptotic standard error.</span></span>
-<span id="cb8-244"><a href="#cb8-244" aria-hidden="true" tabindex="-1"></a>data2 <span class="sc">%&gt;%</span> <span class="fu">summarise</span>(<span class="at">ATE =</span> <span class="fu">mean</span>(tau),</span>
-<span id="cb8-245"><a href="#cb8-245" aria-hidden="true" tabindex="-1"></a>                    <span class="at">se  =</span> <span class="fu">sd</span>(tau) <span class="sc">/</span> <span class="fu">sqrt</span>(<span class="fu">n</span>()),</span>
-<span id="cb8-246"><a href="#cb8-246" aria-hidden="true" tabindex="-1"></a>                    <span class="at">lo  =</span> <span class="fu">mean</span>(tau) <span class="sc">-</span> <span class="fl">1.96</span> <span class="sc">*</span> <span class="fu">sd</span>(tau) <span class="sc">/</span> <span class="fu">sqrt</span>(<span class="fu">n</span>()),</span>
-<span id="cb8-247"><a href="#cb8-247" aria-hidden="true" tabindex="-1"></a>                    <span class="at">hi  =</span> <span class="fu">mean</span>(tau) <span class="sc">+</span> <span class="fl">1.96</span> <span class="sc">*</span> <span class="fu">sd</span>(tau) <span class="sc">/</span> <span class="fu">sqrt</span>(<span class="fu">n</span>()))</span>
-<span id="cb8-248"><a href="#cb8-248" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb8-249"><a href="#cb8-249" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-250"><a href="#cb8-250" aria-hidden="true" tabindex="-1"></a>AIPW gives $-234$ g, with a standard error of 23 g and a 95% interval of</span>
-<span id="cb8-251"><a href="#cb8-251" aria-hidden="true" tabindex="-1"></a>$<span class="co">[</span><span class="ot">-279, -188</span><span class="co">]</span>$. That interval comes almost free. The per-unit AIPW summand is the score; at the</span>
-<span id="cb8-252"><a href="#cb8-252" aria-hidden="true" tabindex="-1"></a>true nuisances, subtracting the ATE gives the influence function. When both</span>
-<span id="cb8-253"><a href="#cb8-253" aria-hidden="true" tabindex="-1"></a>working models are correctly specified, estimating them adds nothing at first</span>
-<span id="cb8-254"><a href="#cb8-254" aria-hidden="true" tabindex="-1"></a>order, and the sample standard deviation of the summand over $\sqrt n$ is the</span>
-<span id="cb8-255"><a href="#cb8-255" aria-hidden="true" tabindex="-1"></a>asymptotic standard error. If we lean on double robustness because one model may</span>
-<span id="cb8-256"><a href="#cb8-256" aria-hidden="true" tabindex="-1"></a>be wrong, the nuisance estimation does contribute, and we need stacked estimating</span>
-<span id="cb8-257"><a href="#cb8-257" aria-hidden="true" tabindex="-1"></a>equations or a bootstrap of the whole procedure. Adjustment moves</span>
-<span id="cb8-258"><a href="#cb8-258" aria-hidden="true" tabindex="-1"></a>the estimate about 41 g toward zero from the raw $-275$ g, so part of the raw gap</span>
-<span id="cb8-259"><a href="#cb8-259" aria-hidden="true" tabindex="-1"></a>is composition: smokers differ from non-smokers in age, education and marital</span>
-<span id="cb8-260"><a href="#cb8-260" aria-hidden="true" tabindex="-1"></a>status. The interval sits well away from zero. Under the adjustment and inference</span>
-<span id="cb8-261"><a href="#cb8-261" aria-hidden="true" tabindex="-1"></a>assumptions, what remains after adjustment is not a sampling artefact.</span>
-<span id="cb8-262"><a href="#cb8-262" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-263"><a href="#cb8-263" aria-hidden="true" tabindex="-1"></a><span class="fu">### IPWRA</span></span>
-<span id="cb8-264"><a href="#cb8-264" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-265"><a href="#cb8-265" aria-hidden="true" tabindex="-1"></a>The idea of IPWRA is to combine RA and IPW. Basically RA with IPW weights.</span>
-<span id="cb8-266"><a href="#cb8-266" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-267"><a href="#cb8-267" aria-hidden="true" tabindex="-1"></a>Implementation:</span>
-<span id="cb8-268"><a href="#cb8-268" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-269"><a href="#cb8-269" aria-hidden="true" tabindex="-1"></a><span class="ss">-   </span>Estimate propensity score. Get predicted probability of treated for each observation.</span>
-<span id="cb8-270"><a href="#cb8-270" aria-hidden="true" tabindex="-1"></a><span class="ss">-   </span>Estimate outcome model with the IPW weights: two separate equations, one for treated (weights $1/\hat \pi(X)$) and one for control (weights $1/(1-\hat \pi(X))$). Equivalently, one weighted regression with full treatment–covariate interaction — the interacted design matrix is block-diagonal across the two groups, so the weighted normal equations decouple and the two routes give identical fits.</span>
-<span id="cb8-271"><a href="#cb8-271" aria-hidden="true" tabindex="-1"></a><span class="ss">-   </span>Get predicted values for setting everyone treated. Get predicted values for setting everyone control. These are the two potential outcomes.</span>
-<span id="cb8-272"><a href="#cb8-272" aria-hidden="true" tabindex="-1"></a><span class="ss">-   </span>Take difference. The average is the ATE.</span>
-<span id="cb8-273"><a href="#cb8-273" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-274"><a href="#cb8-274" aria-hidden="true" tabindex="-1"></a>We run this on the same birth-weight data and the same propensity model as</span>
-<span id="cb8-275"><a href="#cb8-275" aria-hidden="true" tabindex="-1"></a>AIPW, so the two estimates differ only in how the outcome and treatment models</span>
-<span id="cb8-276"><a href="#cb8-276" aria-hidden="true" tabindex="-1"></a>are combined.</span>
-<span id="cb8-277"><a href="#cb8-277" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-278"><a href="#cb8-278" aria-hidden="true" tabindex="-1"></a><span class="in">```{r ipwra1, warning=FALSE, cache=TRUE, message=FALSE, echo=TRUE}</span></span>
-<span id="cb8-279"><a href="#cb8-279" aria-hidden="true" tabindex="-1"></a><span class="co"># Cattaneo (2010) birth-weight data, as distributed with Stata 18. Fetched once</span></span>
-<span id="cb8-280"><a href="#cb8-280" aria-hidden="true" tabindex="-1"></a><span class="co"># and cached beside the source, so a build touches the network at most once</span></span>
-<span id="cb8-281"><a href="#cb8-281" aria-hidden="true" tabindex="-1"></a><span class="co"># rather than on every chunk that needs it.</span></span>
-<span id="cb8-282"><a href="#cb8-282" aria-hidden="true" tabindex="-1"></a>cattaneo_file <span class="ot">&lt;-</span> <span class="st">"cattaneo2.dta"</span></span>
-<span id="cb8-283"><a href="#cb8-283" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">file.exists</span>(cattaneo_file)) {</span>
-<span id="cb8-284"><a href="#cb8-284" aria-hidden="true" tabindex="-1"></a>  <span class="fu">download.file</span>(<span class="st">"https://www.stata-press.com/data/r18/cattaneo2.dta"</span>,</span>
-<span id="cb8-285"><a href="#cb8-285" aria-hidden="true" tabindex="-1"></a>                cattaneo_file, <span class="at">mode =</span> <span class="st">"wb"</span>, <span class="at">quiet =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb8-286"><a href="#cb8-286" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb8-287"><a href="#cb8-287" aria-hidden="true" tabindex="-1"></a>data <span class="ot">&lt;-</span> <span class="fu">read_dta</span>(cattaneo_file)</span>
-<span id="cb8-288"><a href="#cb8-288" aria-hidden="true" tabindex="-1"></a>pi <span class="ot">&lt;-</span> <span class="fu">glm</span>( mbsmoke <span class="sc">~</span> mmarried <span class="sc">+</span> mage <span class="sc">+</span> fbaby <span class="sc">+</span> medu, <span class="at">data=</span>data, <span class="at">family=</span><span class="fu">binomial</span>(<span class="at">link=</span><span class="st">"logit"</span>))</span>
-<span id="cb8-289"><a href="#cb8-289" aria-hidden="true" tabindex="-1"></a>pi1 <span class="ot">&lt;-</span> <span class="fu">predict</span>(pi, <span class="at">newdata=</span>data, <span class="at">type=</span><span class="st">"response"</span>)</span>
-<span id="cb8-290"><a href="#cb8-290" aria-hidden="true" tabindex="-1"></a>data <span class="ot">&lt;-</span> data <span class="sc">%&gt;%</span></span>
-<span id="cb8-291"><a href="#cb8-291" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">pi1=</span>pi1)</span>
-<span id="cb8-292"><a href="#cb8-292" aria-hidden="true" tabindex="-1"></a>data1 <span class="ot">&lt;-</span> data <span class="sc">%&gt;%</span> <span class="fu">filter</span>(mbsmoke<span class="sc">==</span><span class="dv">1</span>)</span>
-<span id="cb8-293"><a href="#cb8-293" aria-hidden="true" tabindex="-1"></a>data0 <span class="ot">&lt;-</span> data <span class="sc">%&gt;%</span> <span class="fu">filter</span>(mbsmoke<span class="sc">==</span><span class="dv">0</span>)</span>
-<span id="cb8-294"><a href="#cb8-294" aria-hidden="true" tabindex="-1"></a>mu1 <span class="ot">&lt;-</span> <span class="fu">lm</span>(bweight <span class="sc">~</span> prenatal1 <span class="sc">+</span> mmarried <span class="sc">+</span> mage <span class="sc">+</span> fbaby, <span class="at">data=</span>data1, <span class="at">weights=</span><span class="dv">1</span><span class="sc">/</span>data1<span class="sc">$</span>pi1)</span>
-<span id="cb8-295"><a href="#cb8-295" aria-hidden="true" tabindex="-1"></a>mu0 <span class="ot">&lt;-</span> <span class="fu">lm</span>(bweight <span class="sc">~</span> prenatal1 <span class="sc">+</span> mmarried <span class="sc">+</span> mage <span class="sc">+</span> fbaby, <span class="at">data=</span>data0, <span class="at">weights=</span><span class="dv">1</span><span class="sc">/</span>(<span class="dv">1</span><span class="sc">-</span>data0<span class="sc">$</span>pi1))</span>
-<span id="cb8-296"><a href="#cb8-296" aria-hidden="true" tabindex="-1"></a>mm1 <span class="ot">&lt;-</span> <span class="fu">predict</span>(mu1, <span class="at">newdata=</span>data <span class="sc">%&gt;%</span> <span class="fu">mutate</span>(<span class="at">mbsmoke=</span><span class="dv">1</span>))</span>
-<span id="cb8-297"><a href="#cb8-297" aria-hidden="true" tabindex="-1"></a>mm0 <span class="ot">&lt;-</span> <span class="fu">predict</span>(mu0, <span class="at">newdata=</span>data <span class="sc">%&gt;%</span> <span class="fu">mutate</span>(<span class="at">mbsmoke=</span><span class="dv">0</span>))</span>
-<span id="cb8-298"><a href="#cb8-298" aria-hidden="true" tabindex="-1"></a>data <span class="ot">&lt;-</span> data <span class="sc">%&gt;%</span></span>
-<span id="cb8-299"><a href="#cb8-299" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">w=</span>mbsmoke, <span class="at">y=</span>bweight, <span class="at">m1=</span>mm1, <span class="at">m0=</span>mm0, <span class="at">pi1=</span>pi1)</span>
-<span id="cb8-300"><a href="#cb8-300" aria-hidden="true" tabindex="-1"></a>data2 <span class="ot">&lt;-</span> data <span class="sc">%&gt;%</span></span>
-<span id="cb8-301"><a href="#cb8-301" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">tau=</span>m1<span class="sc">-</span>m0)</span>
-<span id="cb8-302"><a href="#cb8-302" aria-hidden="true" tabindex="-1"></a><span class="co"># No influence-function shortcut here: these per-unit tau are differences of</span></span>
-<span id="cb8-303"><a href="#cb8-303" aria-hidden="true" tabindex="-1"></a><span class="co"># fitted values from weighted regressions, not the estimator's influence</span></span>
-<span id="cb8-304"><a href="#cb8-304" aria-hidden="true" tabindex="-1"></a><span class="co"># function, so sd(tau)/sqrt(n) would not be its standard error. An interval for</span></span>
-<span id="cb8-305"><a href="#cb8-305" aria-hidden="true" tabindex="-1"></a><span class="co"># IPWRA needs a bootstrap over both stages.</span></span>
-<span id="cb8-306"><a href="#cb8-306" aria-hidden="true" tabindex="-1"></a>data2 <span class="sc">%&gt;%</span> <span class="fu">summarise</span>(<span class="at">ATE =</span> <span class="fu">mean</span>(tau))</span>
-<span id="cb8-307"><a href="#cb8-307" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb8-308"><a href="#cb8-308" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-309"><a href="#cb8-309" aria-hidden="true" tabindex="-1"></a>IPWRA gives $-233$ g, within a gram of the AIPW estimate. Both are doubly</span>
-<span id="cb8-310"><a href="#cb8-310" aria-hidden="true" tabindex="-1"></a>robust and both use the same two nuisance models here, so they can only differ</span>
-<span id="cb8-311"><a href="#cb8-311" aria-hidden="true" tabindex="-1"></a>in how the models are combined.</span>
-<span id="cb8-312"><a href="#cb8-312" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-313"><a href="#cb8-313" aria-hidden="true" tabindex="-1"></a><span class="fu">## Summary</span></span>
-<span id="cb8-314"><a href="#cb8-314" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-315"><a href="#cb8-315" aria-hidden="true" tabindex="-1"></a>Under unconfoundedness and overlap, the adjustment formula turns the causal effect into an average of observed conditional means. There are four ways to estimate it. Regression adjustment models the outcome and imputes the missing potential outcome. IPW models treatment and reweights the sample so that the covariates no longer predict treatment. AIPW and IPWRA use both models, and they are consistent if either one is correctly specified.</span>
-<span id="cb8-316"><a href="#cb8-316" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-317"><a href="#cb8-317" aria-hidden="true" tabindex="-1"></a>In the 401(k) data, linear RA with covariates de-meaned at the treated means gives an ATT of \$14,160 (1,397). The interactions matter because the effect grows with income and age. In the birth-weight data, AIPW gives $-234$ g (23) and IPWRA $-233$ g, against a raw gap of $-275$ g. Part of the raw gap comes from smokers differing in age, education and marital status.</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9" data-shortcodes="false"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="fu"># Estimation: RA, IPW, AIPW and IPWRA</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a><span class="co">#| include: false</span></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a><span class="fu">suppressPackageStartupMessages</span>({</span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">library</span>(tidyverse)</span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">library</span>(haven)</span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">library</span>(hdm)</span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">library</span>(lmtest)</span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">library</span>(sandwich)</span>
+<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a>  <span class="fu">library</span>(broom)</span>
+<span id="cb9-14"><a href="#cb9-14" aria-hidden="true" tabindex="-1"></a>  <span class="fu">library</span>(knitr)</span>
+<span id="cb9-15"><a href="#cb9-15" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb9-16"><a href="#cb9-16" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb9-17"><a href="#cb9-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-18"><a href="#cb9-18" aria-hidden="true" tabindex="-1"></a>Once the causal effect is identified, we need an estimator. This chapter covers four: regression adjustment (RA), inverse probability weighting (IPW), augmented IPW (AIPW), and inverse-probability-weighted regression adjustment (IPWRA).</span>
+<span id="cb9-19"><a href="#cb9-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-20"><a href="#cb9-20" aria-hidden="true" tabindex="-1"></a><span class="fu">## Experimental Data</span></span>
+<span id="cb9-21"><a href="#cb9-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-22"><a href="#cb9-22" aria-hidden="true" tabindex="-1"></a>Under complete random assignment with a common treatment probability, treatment is independent of the potential outcomes. With consistency and no interference, the treated and untreated groups represent the same population in expectation. The difference in means estimates the ATE: $$\hat\tau=\bar Y_1-\bar Y_0.$$ {#eq-estimation-1}</span>
+<span id="cb9-23"><a href="#cb9-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-24"><a href="#cb9-24" aria-hidden="true" tabindex="-1"></a>If assignment probabilities differ by stratum, we can estimate a difference within each stratum and average using its population share.</span>
+<span id="cb9-25"><a href="#cb9-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-26"><a href="#cb9-26" aria-hidden="true" tabindex="-1"></a>When effects vary, the realized average effect among assigned participants can differ from the realized average among controls. Covariate adjustment can also change the estimate in a given sample. We use standard errors appropriate to the assignment scheme, including its strata or clusters when applicable.</span>
+<span id="cb9-27"><a href="#cb9-27" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-28"><a href="#cb9-28" aria-hidden="true" tabindex="-1"></a><span class="fu">## Adjustment Formula</span></span>
+<span id="cb9-29"><a href="#cb9-29" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-30"><a href="#cb9-30" aria-hidden="true" tabindex="-1"></a>The adjustment formula connects causal and statistical quantities: $$</span>
+<span id="cb9-31"><a href="#cb9-31" aria-hidden="true" tabindex="-1"></a>\begin{aligned}</span>
+<span id="cb9-32"><a href="#cb9-32" aria-hidden="true" tabindex="-1"></a>E<span class="co">[</span><span class="ot">Y(1)-Y(0)</span><span class="co">]</span> &amp;= E<span class="co">[</span><span class="ot">Y(1)</span><span class="co">]</span> - E<span class="co">[</span><span class="ot">Y(0)</span><span class="co">]</span> <span class="sc">\\</span></span>
+<span id="cb9-33"><a href="#cb9-33" aria-hidden="true" tabindex="-1"></a>&amp;=E_X<span class="co">[</span><span class="ot">E[Y(1)|X]</span><span class="co">]</span> - E_X<span class="co">[</span><span class="ot">E[Y(0)|X]</span><span class="co">]</span> <span class="sc">\\</span></span>
+<span id="cb9-34"><a href="#cb9-34" aria-hidden="true" tabindex="-1"></a>&amp;=E_X<span class="co">[</span><span class="ot">E[Y(1)|W=1, X]</span><span class="co">]</span> - E_X<span class="co">[</span><span class="ot">E[Y(0)|W=0, X]</span><span class="co">]</span> <span class="sc">\\</span></span>
+<span id="cb9-35"><a href="#cb9-35" aria-hidden="true" tabindex="-1"></a>&amp;=E_X<span class="co">[</span><span class="ot">E[Y|W=1, X]</span><span class="co">]</span> - E_X<span class="co">[</span><span class="ot">E[Y|W=0, X]</span><span class="co">]</span></span>
+<span id="cb9-36"><a href="#cb9-36" aria-hidden="true" tabindex="-1"></a>\end{aligned}</span>
+<span id="cb9-37"><a href="#cb9-37" aria-hidden="true" tabindex="-1"></a>$$ {#eq-estimation-2}  The steps are: linearity of expectation, iterated expectations, unconfoundedness plus overlap, and consistency.</span>
+<span id="cb9-38"><a href="#cb9-38" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-39"><a href="#cb9-39" aria-hidden="true" tabindex="-1"></a><span class="fu">## Regression Adjustment</span></span>
+<span id="cb9-40"><a href="#cb9-40" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-41"><a href="#cb9-41" aria-hidden="true" tabindex="-1"></a>We estimate $E<span class="co">[</span><span class="ot">Y \mid W=w, X=x</span><span class="co">]</span>$ by regression.</span>
+<span id="cb9-42"><a href="#cb9-42" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-43"><a href="#cb9-43" aria-hidden="true" tabindex="-1"></a>We define a conditional mean function:</span>
+<span id="cb9-44"><a href="#cb9-44" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-45"><a href="#cb9-45" aria-hidden="true" tabindex="-1"></a>  $$</span>
+<span id="cb9-46"><a href="#cb9-46" aria-hidden="true" tabindex="-1"></a>\begin{aligned}</span>
+<span id="cb9-47"><a href="#cb9-47" aria-hidden="true" tabindex="-1"></a>\mu_0(X) &amp;\equiv E<span class="co">[</span><span class="ot">Y|W=0, X</span><span class="co">]</span> <span class="sc">\\</span></span>
+<span id="cb9-48"><a href="#cb9-48" aria-hidden="true" tabindex="-1"></a>&amp;= E<span class="co">[</span><span class="ot">Y(0)|W=0, X</span><span class="co">]</span>  <span class="sc">\\</span></span>
+<span id="cb9-49"><a href="#cb9-49" aria-hidden="true" tabindex="-1"></a>&amp;= E<span class="co">[</span><span class="ot">Y(0)|W=1, X</span><span class="co">]</span></span>
+<span id="cb9-50"><a href="#cb9-50" aria-hidden="true" tabindex="-1"></a>\end{aligned}</span>
+<span id="cb9-51"><a href="#cb9-51" aria-hidden="true" tabindex="-1"></a>$$ {#eq-estimation-3}  </span>
+<span id="cb9-52"><a href="#cb9-52" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-53"><a href="#cb9-53" aria-hidden="true" tabindex="-1"></a>The RA estimators are:</span>
+<span id="cb9-54"><a href="#cb9-54" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-55"><a href="#cb9-55" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb9-56"><a href="#cb9-56" aria-hidden="true" tabindex="-1"></a>\hat \tau_{ATT}</span>
+<span id="cb9-57"><a href="#cb9-57" aria-hidden="true" tabindex="-1"></a>= \frac{1}{n_1}\sum_{i:W_i=1}<span class="sc">\{</span>Y_i-\hat\mu_0(X_i)<span class="sc">\}</span></span>
+<span id="cb9-58"><a href="#cb9-58" aria-hidden="true" tabindex="-1"></a>$$ {#eq-estimation-4}</span>
+<span id="cb9-59"><a href="#cb9-59" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-60"><a href="#cb9-60" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb9-61"><a href="#cb9-61" aria-hidden="true" tabindex="-1"></a>\hat \tau_{ATE}</span>
+<span id="cb9-62"><a href="#cb9-62" aria-hidden="true" tabindex="-1"></a>= \frac{1}{n}\sum_{i=1}^n<span class="sc">\{</span>\hat\mu_1(X_i)-\hat\mu_0(X_i)<span class="sc">\}</span></span>
+<span id="cb9-63"><a href="#cb9-63" aria-hidden="true" tabindex="-1"></a>$$ {#eq-estimation-5}</span>
+<span id="cb9-64"><a href="#cb9-64" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-65"><a href="#cb9-65" aria-hidden="true" tabindex="-1"></a>where $\hat \mu_0(X_i)$ is the predicted value of $Y_i$ from a regression of $Y$ on $X$ for the control group.</span>
+<span id="cb9-66"><a href="#cb9-66" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-67"><a href="#cb9-67" aria-hidden="true" tabindex="-1"></a>Target:   $$</span>
+<span id="cb9-68"><a href="#cb9-68" aria-hidden="true" tabindex="-1"></a>\begin{aligned}</span>
+<span id="cb9-69"><a href="#cb9-69" aria-hidden="true" tabindex="-1"></a>\tau_{ATT} &amp;= E<span class="co">[</span><span class="ot">Y|W=1</span><span class="co">]</span> - E<span class="co">[</span><span class="ot">Y(0)|W=1</span><span class="co">]</span> <span class="sc">\\</span></span>
+<span id="cb9-70"><a href="#cb9-70" aria-hidden="true" tabindex="-1"></a>&amp;= E<span class="co">[</span><span class="ot">Y|W=1</span><span class="co">]</span> - E<span class="co">[</span><span class="ot">\mu_0(X) | W=1</span><span class="co">]</span>  <span class="sc">\\</span></span>
+<span id="cb9-71"><a href="#cb9-71" aria-hidden="true" tabindex="-1"></a>&amp; = E<span class="co">[</span><span class="ot">Y|W=1</span><span class="co">]</span> - (\alpha_0 + E<span class="co">[</span><span class="ot">X|W=1</span><span class="co">]</span> \beta_0)</span>
+<span id="cb9-72"><a href="#cb9-72" aria-hidden="true" tabindex="-1"></a>\end{aligned}</span>
+<span id="cb9-73"><a href="#cb9-73" aria-hidden="true" tabindex="-1"></a>$$ {#eq-estimation-6}</span>
+<span id="cb9-74"><a href="#cb9-74" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-75"><a href="#cb9-75" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-76"><a href="#cb9-76" aria-hidden="true" tabindex="-1"></a>The last term is a linear form of $\mu_0(X)$. We can specify other forms, but the idea is to model it with some functional form. For parametric forms, we need to make sure extrapolation does not go out of control.</span>
+<span id="cb9-77"><a href="#cb9-77" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-78"><a href="#cb9-78" aria-hidden="true" tabindex="-1"></a><span class="fu">## Linear RA</span></span>
+<span id="cb9-79"><a href="#cb9-79" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-80"><a href="#cb9-80" aria-hidden="true" tabindex="-1"></a>Regression Adjustment is basically an imputation estimator. While we observe $E<span class="co">[</span><span class="ot">Y|W=1,X</span><span class="co">]</span>$, we model $E<span class="co">[</span><span class="ot">Y(0)|W=1</span><span class="co">]</span>$, based on unconfoundedness and a functional form (say linear form). We estimate $\beta_0$ on the control sample, then get the expected values for the treated sample, for each value of $X$.</span>
+<span id="cb9-81"><a href="#cb9-81" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-82"><a href="#cb9-82" aria-hidden="true" tabindex="-1"></a>We regress $Y$ on $W$, $X$, and their interactions. The coefficient on $W$ gives the fitted treatment contrast at the covariate origin. Centering $X$ at the treated mean makes that coefficient the average fitted contrast for the treated. We obtain the same answer from an uncentered fit by averaging its predictions over the treated.</span>
+<span id="cb9-83"><a href="#cb9-83" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-84"><a href="#cb9-84" aria-hidden="true" tabindex="-1"></a>The data are the 401(k) file distributed with <span class="in">`hdm`</span>, from the 1991 Survey of</span>
+<span id="cb9-85"><a href="#cb9-85" aria-hidden="true" tabindex="-1"></a>Income and Program Participation. There are 9,915 households. The outcome</span>
+<span id="cb9-86"><a href="#cb9-86" aria-hidden="true" tabindex="-1"></a><span class="in">`net_tfa`</span> is net total financial assets in dollars, the treatment <span class="in">`p401`</span> is</span>
+<span id="cb9-87"><a href="#cb9-87" aria-hidden="true" tabindex="-1"></a>participation in a 401(k) plan, taken by 2,594 households, and we condition on</span>
+<span id="cb9-88"><a href="#cb9-88" aria-hidden="true" tabindex="-1"></a>household income <span class="in">`inc`</span> and the reference person's <span class="in">`age`</span>. Whether those two</span>
+<span id="cb9-89"><a href="#cb9-89" aria-hidden="true" tabindex="-1"></a>covariates suffice for unconfoundedness is doubtful, and the point here is the</span>
+<span id="cb9-90"><a href="#cb9-90" aria-hidden="true" tabindex="-1"></a>mechanics of the estimator rather than the substantive effect.</span>
+<span id="cb9-91"><a href="#cb9-91" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-92"><a href="#cb9-92" aria-hidden="true" tabindex="-1"></a>We de-mean income and age at their treated-group means, then regress net</span>
+<span id="cb9-93"><a href="#cb9-93" aria-hidden="true" tabindex="-1"></a>financial assets on participation, the two de-meaned covariates, and their</span>
+<span id="cb9-94"><a href="#cb9-94" aria-hidden="true" tabindex="-1"></a>interactions with participation.</span>
+<span id="cb9-95"><a href="#cb9-95" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-96"><a href="#cb9-96" aria-hidden="true" tabindex="-1"></a><span class="in">```{r ra1, warning=FALSE, cache=TRUE, message=FALSE, echo=TRUE}</span></span>
+<span id="cb9-97"><a href="#cb9-97" aria-hidden="true" tabindex="-1"></a><span class="fu">data</span>(pension)</span>
+<span id="cb9-98"><a href="#cb9-98" aria-hidden="true" tabindex="-1"></a><span class="co">#  for ATE, de-mean X by deducting the mean of X in the whole sample:</span></span>
+<span id="cb9-99"><a href="#cb9-99" aria-hidden="true" tabindex="-1"></a><span class="co">#  data &lt;- pension %&gt;% mutate(inc_dm=inc-mean(inc), age_dm=age-mean(age))</span></span>
+<span id="cb9-100"><a href="#cb9-100" aria-hidden="true" tabindex="-1"></a><span class="co">#  for ATT (used here), de-mean X by deducting the mean of X in the treated group:</span></span>
+<span id="cb9-101"><a href="#cb9-101" aria-hidden="true" tabindex="-1"></a>data <span class="ot">&lt;-</span> pension <span class="sc">%&gt;%</span></span>
+<span id="cb9-102"><a href="#cb9-102" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Reference the local (in-mutate) inc/age rather than pension$inc/pension$age</span></span>
+<span id="cb9-103"><a href="#cb9-103" aria-hidden="true" tabindex="-1"></a>  <span class="co"># directly: hardcoding the parent object name here would silently keep using</span></span>
+<span id="cb9-104"><a href="#cb9-104" aria-hidden="true" tabindex="-1"></a>  <span class="co"># the ORIGINAL full-sample means even if this code were reused on a</span></span>
+<span id="cb9-105"><a href="#cb9-105" aria-hidden="true" tabindex="-1"></a>  <span class="co"># resampled/bootstrapped copy of the data assigned to `data`, producing</span></span>
+<span id="cb9-106"><a href="#cb9-106" aria-hidden="true" tabindex="-1"></a>  <span class="co"># wrong point estimates and standard errors for that use case.</span></span>
+<span id="cb9-107"><a href="#cb9-107" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">inc_dm=</span>inc<span class="sc">-</span><span class="fu">mean</span>(inc[p401<span class="sc">==</span><span class="dv">1</span>]), <span class="at">age_dm=</span>age<span class="sc">-</span><span class="fu">mean</span>(age[p401<span class="sc">==</span><span class="dv">1</span>]))</span>
+<span id="cb9-108"><a href="#cb9-108" aria-hidden="true" tabindex="-1"></a>lm_ra <span class="ot">&lt;-</span> <span class="fu">lm</span>(net_tfa <span class="sc">~</span> p401<span class="sc">*</span>(inc_dm <span class="sc">+</span> age_dm),<span class="at">data=</span>data)</span>
+<span id="cb9-109"><a href="#cb9-109" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(lm_ra)</span>
+<span id="cb9-110"><a href="#cb9-110" aria-hidden="true" tabindex="-1"></a>hc2_se <span class="ot">&lt;-</span> <span class="fu">sqrt</span>(sandwich<span class="sc">::</span><span class="fu">vcovHC</span>(lm_ra, <span class="at">type =</span> <span class="st">'HC2'</span>)[<span class="st">'p401'</span>, <span class="st">'p401'</span>])</span>
+<span id="cb9-111"><a href="#cb9-111" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb9-112"><a href="#cb9-112" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-113"><a href="#cb9-113" aria-hidden="true" tabindex="-1"></a>The coefficient on <span class="in">`p401`</span> is the fitted contrast averaged over the participating households, about \$14,160. Interpreting it as the ATT requires overlap, a correct model for the untreated mean, and no remaining confounding after conditioning on income and age. Centering at the whole-sample means instead gives the fitted contrast averaged over all households.</span>
+<span id="cb9-114"><a href="#cb9-114" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-115"><a href="#cb9-115" aria-hidden="true" tabindex="-1"></a>The standard error of \$1,397 in the regression summary treats the observed covariates as fixed and assumes constant residual variance. Keeping those covariates fixed but allowing residual variance to differ across households gives an HC2 standard error of \$<span class="in">`r format(round(hc2_se), big.mark=",")`</span>. To include sampling variation in the participant means, we resample households and recompute the contrast. In each draw the treated regression has an intercept, so its average fitted value among participants equals their observed mean. We only need to refit the control regression and predict for the resampled participants.</span>
+<span id="cb9-116"><a href="#cb9-116" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-117"><a href="#cb9-117" aria-hidden="true" tabindex="-1"></a><span class="in">```{r ra-bootstrap}</span></span>
+<span id="cb9-118"><a href="#cb9-118" aria-hidden="true" tabindex="-1"></a>att_fit <span class="ot">&lt;-</span> <span class="cf">function</span>(rows) {</span>
+<span id="cb9-119"><a href="#cb9-119" aria-hidden="true" tabindex="-1"></a>  sample_data <span class="ot">&lt;-</span> pension[rows, , drop <span class="ot">=</span> <span class="cn">FALSE</span>]</span>
+<span id="cb9-120"><a href="#cb9-120" aria-hidden="true" tabindex="-1"></a>  treated <span class="ot">&lt;-</span> sample_data<span class="sc">$</span>p401 <span class="sc">==</span> <span class="dv">1</span></span>
+<span id="cb9-121"><a href="#cb9-121" aria-hidden="true" tabindex="-1"></a>  control_fit <span class="ot">&lt;-</span> <span class="fu">lm</span>(net_tfa <span class="sc">~</span> inc <span class="sc">+</span> age, <span class="at">data =</span> sample_data[<span class="sc">!</span>treated, ])</span>
+<span id="cb9-122"><a href="#cb9-122" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mean</span>(sample_data<span class="sc">$</span>net_tfa[treated] <span class="sc">-</span></span>
+<span id="cb9-123"><a href="#cb9-123" aria-hidden="true" tabindex="-1"></a>       <span class="fu">predict</span>(control_fit, <span class="at">newdata =</span> sample_data[treated, ]))</span>
+<span id="cb9-124"><a href="#cb9-124" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb9-125"><a href="#cb9-125" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="fu">abs</span>(<span class="fu">att_fit</span>(<span class="fu">seq_len</span>(<span class="fu">nrow</span>(pension))) <span class="sc">-</span> <span class="fu">coef</span>(lm_ra)[[<span class="st">"p401"</span>]]) <span class="sc">&lt;</span> <span class="fl">1e-7</span>)</span>
+<span id="cb9-126"><a href="#cb9-126" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">6401</span>)</span>
+<span id="cb9-127"><a href="#cb9-127" aria-hidden="true" tabindex="-1"></a>att_rows <span class="ot">&lt;-</span> <span class="fu">replicate</span>(<span class="dv">999</span>, <span class="fu">sample.int</span>(<span class="fu">nrow</span>(pension), <span class="at">replace =</span> <span class="cn">TRUE</span>), <span class="at">simplify =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb9-128"><a href="#cb9-128" aria-hidden="true" tabindex="-1"></a>att_draws <span class="ot">&lt;-</span> <span class="fu">unlist</span>(parallel<span class="sc">::</span><span class="fu">mclapply</span>(att_rows, att_fit,</span>
+<span id="cb9-129"><a href="#cb9-129" aria-hidden="true" tabindex="-1"></a>  <span class="at">mc.cores =</span> <span class="cf">if</span> (.Platform<span class="sc">$</span>OS.type <span class="sc">==</span> <span class="st">"windows"</span>) <span class="dv">1</span>L <span class="cf">else</span> <span class="dv">4</span>L))</span>
+<span id="cb9-130"><a href="#cb9-130" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="fu">length</span>(att_draws) <span class="sc">==</span> <span class="dv">999</span>, <span class="fu">all</span>(<span class="fu">is.finite</span>(att_draws)))</span>
+<span id="cb9-131"><a href="#cb9-131" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb9-132"><a href="#cb9-132" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-133"><a href="#cb9-133" aria-hidden="true" tabindex="-1"></a>Across 999 resamples the standard error was \$<span class="in">`r format(round(sd(att_draws)), big.mark=",")`</span>. This calculation treats households as independent draws. The two interactions describe variation in the fitted contrast. At an income \$10,000 above the participant mean, the fitted contrast is about \$3,300 larger, holding age fixed. Each additional year of age adds about \$815, holding income fixed.</span>
+<span id="cb9-134"><a href="#cb9-134" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-135"><a href="#cb9-135" aria-hidden="true" tabindex="-1"></a><span class="fu">### Questions on RA</span></span>
+<span id="cb9-136"><a href="#cb9-136" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-137"><a href="#cb9-137" aria-hidden="true" tabindex="-1"></a><span class="ss">1.  </span>Why do we have to do interaction of $W$ and $X$? What if we don't do it?</span>
+<span id="cb9-138"><a href="#cb9-138" aria-hidden="true" tabindex="-1"></a><span class="ss">2.  </span>What if we don't de-mean $X$?</span>
+<span id="cb9-139"><a href="#cb9-139" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-140"><a href="#cb9-140" aria-hidden="true" tabindex="-1"></a>Answers:</span>
+<span id="cb9-141"><a href="#cb9-141" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-142"><a href="#cb9-142" aria-hidden="true" tabindex="-1"></a><span class="ss">1.  </span>It has been shown <span class="co">[</span><span class="ot">@sloczynski-2022</span><span class="co">]</span> that with heterogeneous treatment effect, and unequal divide between treated and control, we need to do the interaction term. Otherwise, we'll get biased estimates, for $\tau_{ATT}$ or $\tau_{ATE}$. The intuition is that we need to model the difference between treated and control, and the difference is not constant across $X$.</span>
+<span id="cb9-143"><a href="#cb9-143" aria-hidden="true" tabindex="-1"></a><span class="ss">2.  </span>If we don't de-mean $X$, then the coefficient on $W$ is not the average treatment effect. We can still retrieve the ATT or ATE by calculating the marginal effect of $W$ though.</span>
+<span id="cb9-144"><a href="#cb9-144" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-145"><a href="#cb9-145" aria-hidden="true" tabindex="-1"></a><span class="fu">## IPW</span></span>
+<span id="cb9-146"><a href="#cb9-146" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-147"><a href="#cb9-147" aria-hidden="true" tabindex="-1"></a>Under unconfoundedness and overlap,</span>
+<span id="cb9-148"><a href="#cb9-148" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-149"><a href="#cb9-149" aria-hidden="true" tabindex="-1"></a> $$</span>
+<span id="cb9-150"><a href="#cb9-150" aria-hidden="true" tabindex="-1"></a>\begin{aligned}</span>
+<span id="cb9-151"><a href="#cb9-151" aria-hidden="true" tabindex="-1"></a>E<span class="co">[</span><span class="ot">Y(w)</span><span class="co">]</span> &amp;= E<span class="co">[</span><span class="ot">E[Y|W=w,X]</span><span class="co">]</span> <span class="sc">\\</span></span>
+<span id="cb9-152"><a href="#cb9-152" aria-hidden="true" tabindex="-1"></a>&amp;= \sum_x (\sum_y y P(y|w,x)) P(x) <span class="sc">\\</span></span>
+<span id="cb9-153"><a href="#cb9-153" aria-hidden="true" tabindex="-1"></a>&amp;= \sum_x \sum_y y P(y|w,x) P(x) {\frac{P(w|x)}{P(w|x)}} <span class="sc">\\</span></span>
+<span id="cb9-154"><a href="#cb9-154" aria-hidden="true" tabindex="-1"></a>&amp;= \sum_x \sum_y y P(y,w,x) {\frac{1}{P(w|x)}} <span class="sc">\\</span></span>
+<span id="cb9-155"><a href="#cb9-155" aria-hidden="true" tabindex="-1"></a>&amp;= \sum_x E<span class="co">[</span><span class="ot">\mathbb{1}(W=w,X=x)Y</span><span class="co">]</span> {\frac{1}{P(w|x)}} <span class="sc">\\</span></span>
+<span id="cb9-156"><a href="#cb9-156" aria-hidden="true" tabindex="-1"></a>&amp;= E<span class="co">[</span><span class="ot">\frac{\mathbb{1}(W=w)Y} {P(w|X)}</span><span class="co">]</span></span>
+<span id="cb9-157"><a href="#cb9-157" aria-hidden="true" tabindex="-1"></a>\end{aligned}</span>
+<span id="cb9-158"><a href="#cb9-158" aria-hidden="true" tabindex="-1"></a>$$ {#eq-estimation-7}</span>
+<span id="cb9-159"><a href="#cb9-159" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-160"><a href="#cb9-160" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-161"><a href="#cb9-161" aria-hidden="true" tabindex="-1"></a>The IPW equation means that the expected value of the potential outcome is the weighted average of the observed outcome, where the weight is the inverse of the propensity score $P(w|x)$. $\mathbb{1}(W=w)$ is an indicator function, which is 1 if $W=w$ and 0 otherwise.</span>
+<span id="cb9-162"><a href="#cb9-162" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-163"><a href="#cb9-163" aria-hidden="true" tabindex="-1"></a> $$</span>
+<span id="cb9-164"><a href="#cb9-164" aria-hidden="true" tabindex="-1"></a>\begin{aligned}</span>
+<span id="cb9-165"><a href="#cb9-165" aria-hidden="true" tabindex="-1"></a>\tau_{ATE} &amp;= E<span class="co">[</span><span class="ot">Y(1)</span><span class="co">]</span> - E<span class="co">[</span><span class="ot">Y(0)</span><span class="co">]</span> <span class="sc">\\</span></span>
+<span id="cb9-166"><a href="#cb9-166" aria-hidden="true" tabindex="-1"></a>&amp;= E<span class="co">[</span><span class="ot">\frac{W Y} {\pi(X)}</span><span class="co">]</span> - E<span class="co">[</span><span class="ot">\frac{(1-W) Y} {1-\pi(X)}</span><span class="co">]</span> <span class="sc">\\</span></span>
+<span id="cb9-167"><a href="#cb9-167" aria-hidden="true" tabindex="-1"></a>\end{aligned}</span>
+<span id="cb9-168"><a href="#cb9-168" aria-hidden="true" tabindex="-1"></a>$$ {#eq-estimation-8}</span>
+<span id="cb9-169"><a href="#cb9-169" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-170"><a href="#cb9-170" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-171"><a href="#cb9-171" aria-hidden="true" tabindex="-1"></a>The sample estimators are:</span>
+<span id="cb9-172"><a href="#cb9-172" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-173"><a href="#cb9-173" aria-hidden="true" tabindex="-1"></a> $$</span>
+<span id="cb9-174"><a href="#cb9-174" aria-hidden="true" tabindex="-1"></a>\begin{aligned}</span>
+<span id="cb9-175"><a href="#cb9-175" aria-hidden="true" tabindex="-1"></a>\hat \tau_{ATE, IPW} &amp;= \frac{1}{N} \sum_i \frac{W_i Y_i} {\hat\pi(X_i)} - \frac{1}{N} \sum_i \frac{(1-W_i) Y_i} {1-\hat \pi(X_i)}</span>
+<span id="cb9-176"><a href="#cb9-176" aria-hidden="true" tabindex="-1"></a>\end{aligned}</span>
+<span id="cb9-177"><a href="#cb9-177" aria-hidden="true" tabindex="-1"></a>$$ {#eq-estimation-9}</span>
+<span id="cb9-178"><a href="#cb9-178" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-179"><a href="#cb9-179" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-180"><a href="#cb9-180" aria-hidden="true" tabindex="-1"></a> $$</span>
+<span id="cb9-181"><a href="#cb9-181" aria-hidden="true" tabindex="-1"></a>\begin{aligned}</span>
+<span id="cb9-182"><a href="#cb9-182" aria-hidden="true" tabindex="-1"></a>\hat \tau_{ATT, IPW} &amp;= \bar Y_1 - \frac{1}{N_1} \sum_i \frac{\hat\pi(X_i)}{1-\hat \pi(X_i)} (1-W_i) Y_i</span>
+<span id="cb9-183"><a href="#cb9-183" aria-hidden="true" tabindex="-1"></a>\end{aligned}</span>
+<span id="cb9-184"><a href="#cb9-184" aria-hidden="true" tabindex="-1"></a>$$ {#eq-estimation-10}</span>
+<span id="cb9-185"><a href="#cb9-185" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-186"><a href="#cb9-186" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-187"><a href="#cb9-187" aria-hidden="true" tabindex="-1"></a>For the ATT, control units are weighted by the odds $\hat\pi(X_i)/(1-\hat\pi(X_i))$</span>
+<span id="cb9-188"><a href="#cb9-188" aria-hidden="true" tabindex="-1"></a>rather than $1/(1-\hat\pi(X_i))$: this reweights the controls to the covariate</span>
+<span id="cb9-189"><a href="#cb9-189" aria-hidden="true" tabindex="-1"></a>distribution of the treated (one can check</span>
+<span id="cb9-190"><a href="#cb9-190" aria-hidden="true" tabindex="-1"></a>${\rm E}<span class="co">[</span><span class="ot">\frac{\pi(X)}{1-\pi(X)}(1-W)Y</span><span class="co">]</span> = P(W=1)\, {\rm E}<span class="co">[</span><span class="ot">Y(0)|W=1</span><span class="co">]</span>$).</span>
+<span id="cb9-191"><a href="#cb9-191" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-192"><a href="#cb9-192" aria-hidden="true" tabindex="-1"></a><span class="fu">### IPW Intuition</span></span>
+<span id="cb9-193"><a href="#cb9-193" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-194"><a href="#cb9-194" aria-hidden="true" tabindex="-1"></a>IPW removes confounding $X$ by creating a pseudo-population in which $X$ is independent of $W$. The intuition is that we can create a pseudo-population in which $X$ is independent of $W$, by weighting the observations by the inverse of the propensity score. Once $X$ is independent of $W$, $X$ is not a confounder anymore. We can then estimate the effect of $W$ on $Y$ by comparing the weighted average of $Y$ for $W=1$ and $W=0$.</span>
+<span id="cb9-195"><a href="#cb9-195" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-196"><a href="#cb9-196" aria-hidden="true" tabindex="-1"></a>Suppose there are two types of people, one type has high probability to be treated, the other one has low probability to be treated. Without adjusting for the propensity score, the treated group will be dominated by the first type, and the control group will be dominated by the second type. The difference between the treated and control group will be due to the difference in the composition of the two groups, not due to the treatment effect. By weighting the observations by the inverse of the propensity score, we can create a pseudo-population in which the two groups have the same composition. The difference between the treated and control group will be due to the treatment effect.</span>
+<span id="cb9-197"><a href="#cb9-197" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-198"><a href="#cb9-198" aria-hidden="true" tabindex="-1"></a><span class="fu">## Doubly Robust Estimators</span></span>
+<span id="cb9-199"><a href="#cb9-199" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-200"><a href="#cb9-200" aria-hidden="true" tabindex="-1"></a>We can model both outcome and treatment assignment, and use both models to estimate the treatment effect. The estimator is called doubly robust because it is consistent if *either* the outcome regression *or* the propensity/treatment model is correctly specified -- we only need one of the two to be right, not both.</span>
+<span id="cb9-201"><a href="#cb9-201" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-202"><a href="#cb9-202" aria-hidden="true" tabindex="-1"></a><span class="fu">### AIPW</span></span>
+<span id="cb9-203"><a href="#cb9-203" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-204"><a href="#cb9-204" aria-hidden="true" tabindex="-1"></a>$$ \psi_1^{AIPW} = E<span class="co">[</span><span class="ot">\frac{W(Y-\mu_1(X))}{\pi(X)} + \mu_1(X)</span><span class="co">]</span> $$ {#eq-estimation-11}</span>
+<span id="cb9-205"><a href="#cb9-205" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-206"><a href="#cb9-206" aria-hidden="true" tabindex="-1"></a>$$ \psi_0^{AIPW} = E<span class="co">[</span><span class="ot">\frac{(1-W)(Y-\mu_0(X))}{1-\pi(X)} + \mu_0(X)</span><span class="co">]</span> $$ {#eq-estimation-12}</span>
+<span id="cb9-207"><a href="#cb9-207" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-208"><a href="#cb9-208" aria-hidden="true" tabindex="-1"></a>Here $\mu_w(X)=E<span class="co">[</span><span class="ot">Y|W=w,X</span><span class="co">]</span>$ is the outcome-model nuisance function, while the</span>
+<span id="cb9-209"><a href="#cb9-209" aria-hidden="true" tabindex="-1"></a>scalar $\psi_w^{AIPW}$ equals $E<span class="co">[</span><span class="ot">Y(w)</span><span class="co">]</span>$ as long as either the outcome model</span>
+<span id="cb9-210"><a href="#cb9-210" aria-hidden="true" tabindex="-1"></a>or the propensity score is correctly specified; the ATE is</span>
+<span id="cb9-211"><a href="#cb9-211" aria-hidden="true" tabindex="-1"></a>$\psi_1^{AIPW}-\psi_0^{AIPW}$.</span>
+<span id="cb9-212"><a href="#cb9-212" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-213"><a href="#cb9-213" aria-hidden="true" tabindex="-1"></a>We switch to the Cattaneo (2010) birth-weight data used in the Stata manuals:</span>
+<span id="cb9-214"><a href="#cb9-214" aria-hidden="true" tabindex="-1"></a>4,642 births, outcome <span class="in">`bweight`</span> in grams, treatment <span class="in">`mbsmoke`</span> for maternal</span>
+<span id="cb9-215"><a href="#cb9-215" aria-hidden="true" tabindex="-1"></a>smoking during pregnancy (864 mothers), and covariates <span class="in">`prenatal1`</span> (a prenatal</span>
+<span id="cb9-216"><a href="#cb9-216" aria-hidden="true" tabindex="-1"></a>visit in the first trimester), <span class="in">`mmarried`</span>, <span class="in">`mage`</span> (mother's age), <span class="in">`fbaby`</span></span>
+<span id="cb9-217"><a href="#cb9-217" aria-hidden="true" tabindex="-1"></a>(first baby) and <span class="in">`medu`</span> (mother's education). Smokers' babies weigh 3,137.7 g</span>
+<span id="cb9-218"><a href="#cb9-218" aria-hidden="true" tabindex="-1"></a>on average and non-smokers' 3,412.9 g, a raw gap of $-275.3$ g.</span>
+<span id="cb9-219"><a href="#cb9-219" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-220"><a href="#cb9-220" aria-hidden="true" tabindex="-1"></a>The outcome model is a linear regression of birth weight on smoking interacted</span>
+<span id="cb9-221"><a href="#cb9-221" aria-hidden="true" tabindex="-1"></a>with prenatal care, marital status, mother's age and first-baby status. The</span>
+<span id="cb9-222"><a href="#cb9-222" aria-hidden="true" tabindex="-1"></a>propensity model is a logit of smoking on marital status, mother's age,</span>
+<span id="cb9-223"><a href="#cb9-223" aria-hidden="true" tabindex="-1"></a>first-baby status and education. These follow the Stata</span>
+<span id="cb9-224"><a href="#cb9-224" aria-hidden="true" tabindex="-1"></a>manual's <span class="in">`teffects aipw`</span> example, and they use different covariates: prenatal</span>
+<span id="cb9-225"><a href="#cb9-225" aria-hidden="true" tabindex="-1"></a>care enters only the outcome model, education only the propensity model. Double</span>
+<span id="cb9-226"><a href="#cb9-226" aria-hidden="true" tabindex="-1"></a>robustness needs a common adjustment set. Here we take the union of the five</span>
+<span id="cb9-227"><a href="#cb9-227" aria-hidden="true" tabindex="-1"></a>covariates as sufficient. Then each model is correct only if the covariate it</span>
+<span id="cb9-228"><a href="#cb9-228" aria-hidden="true" tabindex="-1"></a>leaves out is irrelevant to it: education to birth weight given the others, or</span>
+<span id="cb9-229"><a href="#cb9-229" aria-hidden="true" tabindex="-1"></a>prenatal care to smoking. We form the AIPW summand for each arm and average the</span>
+<span id="cb9-230"><a href="#cb9-230" aria-hidden="true" tabindex="-1"></a>difference.</span>
+<span id="cb9-231"><a href="#cb9-231" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-232"><a href="#cb9-232" aria-hidden="true" tabindex="-1"></a><span class="in">```{r aipw1, warning=FALSE, cache=TRUE, message=FALSE, echo=TRUE}</span></span>
+<span id="cb9-233"><a href="#cb9-233" aria-hidden="true" tabindex="-1"></a><span class="co"># Cattaneo (2010) birth-weight data, as distributed with Stata 18. Fetched once</span></span>
+<span id="cb9-234"><a href="#cb9-234" aria-hidden="true" tabindex="-1"></a><span class="co"># and cached beside the source, so a build touches the network at most once</span></span>
+<span id="cb9-235"><a href="#cb9-235" aria-hidden="true" tabindex="-1"></a><span class="co"># rather than on every chunk that needs it.</span></span>
+<span id="cb9-236"><a href="#cb9-236" aria-hidden="true" tabindex="-1"></a>cattaneo_file <span class="ot">&lt;-</span> <span class="st">"cattaneo2.dta"</span></span>
+<span id="cb9-237"><a href="#cb9-237" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">file.exists</span>(cattaneo_file)) {</span>
+<span id="cb9-238"><a href="#cb9-238" aria-hidden="true" tabindex="-1"></a>  <span class="fu">download.file</span>(<span class="st">"https://www.stata-press.com/data/r18/cattaneo2.dta"</span>,</span>
+<span id="cb9-239"><a href="#cb9-239" aria-hidden="true" tabindex="-1"></a>                cattaneo_file, <span class="at">mode =</span> <span class="st">"wb"</span>, <span class="at">quiet =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb9-240"><a href="#cb9-240" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb9-241"><a href="#cb9-241" aria-hidden="true" tabindex="-1"></a>data <span class="ot">&lt;-</span> <span class="fu">read_dta</span>(cattaneo_file)</span>
+<span id="cb9-242"><a href="#cb9-242" aria-hidden="true" tabindex="-1"></a>mu <span class="ot">&lt;-</span> <span class="fu">lm</span>(bweight <span class="sc">~</span> mbsmoke<span class="sc">*</span>(prenatal1 <span class="sc">+</span> mmarried <span class="sc">+</span> mage <span class="sc">+</span> fbaby), <span class="at">data=</span>data)</span>
+<span id="cb9-243"><a href="#cb9-243" aria-hidden="true" tabindex="-1"></a>pi <span class="ot">&lt;-</span> <span class="fu">glm</span>( mbsmoke <span class="sc">~</span> mmarried <span class="sc">+</span> mage <span class="sc">+</span> fbaby <span class="sc">+</span> medu, <span class="at">data=</span>data, <span class="at">family=</span><span class="fu">binomial</span>(<span class="at">link=</span><span class="st">"logit"</span>))</span>
+<span id="cb9-244"><a href="#cb9-244" aria-hidden="true" tabindex="-1"></a>mm1 <span class="ot">&lt;-</span> <span class="fu">predict</span>(mu, <span class="at">newdata=</span>data <span class="sc">%&gt;%</span> <span class="fu">mutate</span>(<span class="at">mbsmoke=</span><span class="dv">1</span>))</span>
+<span id="cb9-245"><a href="#cb9-245" aria-hidden="true" tabindex="-1"></a>mm0 <span class="ot">&lt;-</span> <span class="fu">predict</span>(mu, <span class="at">newdata=</span>data <span class="sc">%&gt;%</span> <span class="fu">mutate</span>(<span class="at">mbsmoke=</span><span class="dv">0</span>))</span>
+<span id="cb9-246"><a href="#cb9-246" aria-hidden="true" tabindex="-1"></a>pi1 <span class="ot">&lt;-</span> <span class="fu">predict</span>(pi, <span class="at">newdata=</span>data, <span class="at">type=</span><span class="st">"response"</span>)</span>
+<span id="cb9-247"><a href="#cb9-247" aria-hidden="true" tabindex="-1"></a>data <span class="ot">&lt;-</span> data <span class="sc">%&gt;%</span></span>
+<span id="cb9-248"><a href="#cb9-248" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">w=</span>mbsmoke, <span class="at">y=</span>bweight, <span class="at">m1=</span>mm1, <span class="at">m0=</span>mm0, <span class="at">pi1=</span>pi1)</span>
+<span id="cb9-249"><a href="#cb9-249" aria-hidden="true" tabindex="-1"></a>data2 <span class="ot">&lt;-</span> data <span class="sc">%&gt;%</span></span>
+<span id="cb9-250"><a href="#cb9-250" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">mu1=</span>(w<span class="sc">*</span>(y<span class="sc">-</span>m1)<span class="sc">/</span>pi1 <span class="sc">+</span> m1), <span class="at">mu0=</span>((<span class="dv">1</span><span class="sc">-</span>w)<span class="sc">*</span>(y<span class="sc">-</span>m0)<span class="sc">/</span>(<span class="dv">1</span><span class="sc">-</span>pi1) <span class="sc">+</span> m0)) <span class="sc">%&gt;%</span></span>
+<span id="cb9-251"><a href="#cb9-251" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">tau=</span>mu1<span class="sc">-</span>mu0)</span>
+<span id="cb9-252"><a href="#cb9-252" aria-hidden="true" tabindex="-1"></a><span class="co"># The per-unit AIPW summand is the score; subtracting the ATE gives the influence</span></span>
+<span id="cb9-253"><a href="#cb9-253" aria-hidden="true" tabindex="-1"></a><span class="co"># function. When both working models are correct, its sample SD / sqrt(n) is the</span></span>
+<span id="cb9-254"><a href="#cb9-254" aria-hidden="true" tabindex="-1"></a><span class="co"># asymptotic standard error.</span></span>
+<span id="cb9-255"><a href="#cb9-255" aria-hidden="true" tabindex="-1"></a>data2 <span class="sc">%&gt;%</span> <span class="fu">summarise</span>(<span class="at">ATE =</span> <span class="fu">mean</span>(tau),</span>
+<span id="cb9-256"><a href="#cb9-256" aria-hidden="true" tabindex="-1"></a>                    <span class="at">se  =</span> <span class="fu">sd</span>(tau) <span class="sc">/</span> <span class="fu">sqrt</span>(<span class="fu">n</span>()),</span>
+<span id="cb9-257"><a href="#cb9-257" aria-hidden="true" tabindex="-1"></a>                    <span class="at">lo  =</span> <span class="fu">mean</span>(tau) <span class="sc">-</span> <span class="fl">1.96</span> <span class="sc">*</span> <span class="fu">sd</span>(tau) <span class="sc">/</span> <span class="fu">sqrt</span>(<span class="fu">n</span>()),</span>
+<span id="cb9-258"><a href="#cb9-258" aria-hidden="true" tabindex="-1"></a>                    <span class="at">hi  =</span> <span class="fu">mean</span>(tau) <span class="sc">+</span> <span class="fl">1.96</span> <span class="sc">*</span> <span class="fu">sd</span>(tau) <span class="sc">/</span> <span class="fu">sqrt</span>(<span class="fu">n</span>()))</span>
+<span id="cb9-259"><a href="#cb9-259" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb9-260"><a href="#cb9-260" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-261"><a href="#cb9-261" aria-hidden="true" tabindex="-1"></a>AIPW gives $-234$ g, with a standard error of 23 g and a 95% interval of</span>
+<span id="cb9-262"><a href="#cb9-262" aria-hidden="true" tabindex="-1"></a>$<span class="co">[</span><span class="ot">-279, -188</span><span class="co">]</span>$. That interval comes almost free. The per-unit AIPW summand is the score; at the</span>
+<span id="cb9-263"><a href="#cb9-263" aria-hidden="true" tabindex="-1"></a>true nuisances, subtracting the ATE gives the influence function. When both</span>
+<span id="cb9-264"><a href="#cb9-264" aria-hidden="true" tabindex="-1"></a>working models are correctly specified, estimating them adds nothing at first</span>
+<span id="cb9-265"><a href="#cb9-265" aria-hidden="true" tabindex="-1"></a>order, and the sample standard deviation of the summand over $\sqrt n$ is the</span>
+<span id="cb9-266"><a href="#cb9-266" aria-hidden="true" tabindex="-1"></a>asymptotic standard error. If we lean on double robustness because one model may</span>
+<span id="cb9-267"><a href="#cb9-267" aria-hidden="true" tabindex="-1"></a>be wrong, the nuisance estimation does contribute, and we need stacked estimating</span>
+<span id="cb9-268"><a href="#cb9-268" aria-hidden="true" tabindex="-1"></a>equations or a bootstrap of the whole procedure. Adjustment moves</span>
+<span id="cb9-269"><a href="#cb9-269" aria-hidden="true" tabindex="-1"></a>the estimate about 41 g toward zero from the raw $-275$ g, so part of the raw gap</span>
+<span id="cb9-270"><a href="#cb9-270" aria-hidden="true" tabindex="-1"></a>is composition: smokers differ from non-smokers in age, education and marital</span>
+<span id="cb9-271"><a href="#cb9-271" aria-hidden="true" tabindex="-1"></a>status. The interval sits well away from zero. Under the adjustment and inference</span>
+<span id="cb9-272"><a href="#cb9-272" aria-hidden="true" tabindex="-1"></a>assumptions, what remains after adjustment is not a sampling artefact.</span>
+<span id="cb9-273"><a href="#cb9-273" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-274"><a href="#cb9-274" aria-hidden="true" tabindex="-1"></a><span class="fu">### IPWRA</span></span>
+<span id="cb9-275"><a href="#cb9-275" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-276"><a href="#cb9-276" aria-hidden="true" tabindex="-1"></a>The idea of IPWRA is to combine RA and IPW. Basically RA with IPW weights.</span>
+<span id="cb9-277"><a href="#cb9-277" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-278"><a href="#cb9-278" aria-hidden="true" tabindex="-1"></a>Implementation:</span>
+<span id="cb9-279"><a href="#cb9-279" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-280"><a href="#cb9-280" aria-hidden="true" tabindex="-1"></a><span class="ss">-   </span>Estimate propensity score. Get predicted probability of treated for each observation.</span>
+<span id="cb9-281"><a href="#cb9-281" aria-hidden="true" tabindex="-1"></a><span class="ss">-   </span>Estimate outcome model with the IPW weights: two separate equations, one for treated (weights $1/\hat \pi(X)$) and one for control (weights $1/(1-\hat \pi(X))$). Equivalently, one weighted regression with full treatment–covariate interaction — the interacted design matrix is block-diagonal across the two groups, so the weighted normal equations decouple and the two routes give identical fits.</span>
+<span id="cb9-282"><a href="#cb9-282" aria-hidden="true" tabindex="-1"></a><span class="ss">-   </span>Get predicted values for setting everyone treated. Get predicted values for setting everyone control. These are the two potential outcomes.</span>
+<span id="cb9-283"><a href="#cb9-283" aria-hidden="true" tabindex="-1"></a><span class="ss">-   </span>Take difference. The average is the ATE.</span>
+<span id="cb9-284"><a href="#cb9-284" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-285"><a href="#cb9-285" aria-hidden="true" tabindex="-1"></a>We run this on the same birth-weight data and the same propensity model as</span>
+<span id="cb9-286"><a href="#cb9-286" aria-hidden="true" tabindex="-1"></a>AIPW, so the two estimates differ only in how the outcome and treatment models</span>
+<span id="cb9-287"><a href="#cb9-287" aria-hidden="true" tabindex="-1"></a>are combined.</span>
+<span id="cb9-288"><a href="#cb9-288" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-289"><a href="#cb9-289" aria-hidden="true" tabindex="-1"></a><span class="in">```{r ipwra1, warning=FALSE, cache=TRUE, message=FALSE, echo=TRUE}</span></span>
+<span id="cb9-290"><a href="#cb9-290" aria-hidden="true" tabindex="-1"></a><span class="co"># Cattaneo (2010) birth-weight data, as distributed with Stata 18. Fetched once</span></span>
+<span id="cb9-291"><a href="#cb9-291" aria-hidden="true" tabindex="-1"></a><span class="co"># and cached beside the source, so a build touches the network at most once</span></span>
+<span id="cb9-292"><a href="#cb9-292" aria-hidden="true" tabindex="-1"></a><span class="co"># rather than on every chunk that needs it.</span></span>
+<span id="cb9-293"><a href="#cb9-293" aria-hidden="true" tabindex="-1"></a>cattaneo_file <span class="ot">&lt;-</span> <span class="st">"cattaneo2.dta"</span></span>
+<span id="cb9-294"><a href="#cb9-294" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">file.exists</span>(cattaneo_file)) {</span>
+<span id="cb9-295"><a href="#cb9-295" aria-hidden="true" tabindex="-1"></a>  <span class="fu">download.file</span>(<span class="st">"https://www.stata-press.com/data/r18/cattaneo2.dta"</span>,</span>
+<span id="cb9-296"><a href="#cb9-296" aria-hidden="true" tabindex="-1"></a>                cattaneo_file, <span class="at">mode =</span> <span class="st">"wb"</span>, <span class="at">quiet =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb9-297"><a href="#cb9-297" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb9-298"><a href="#cb9-298" aria-hidden="true" tabindex="-1"></a>data <span class="ot">&lt;-</span> <span class="fu">read_dta</span>(cattaneo_file)</span>
+<span id="cb9-299"><a href="#cb9-299" aria-hidden="true" tabindex="-1"></a>pi <span class="ot">&lt;-</span> <span class="fu">glm</span>( mbsmoke <span class="sc">~</span> mmarried <span class="sc">+</span> mage <span class="sc">+</span> fbaby <span class="sc">+</span> medu, <span class="at">data=</span>data, <span class="at">family=</span><span class="fu">binomial</span>(<span class="at">link=</span><span class="st">"logit"</span>))</span>
+<span id="cb9-300"><a href="#cb9-300" aria-hidden="true" tabindex="-1"></a>pi1 <span class="ot">&lt;-</span> <span class="fu">predict</span>(pi, <span class="at">newdata=</span>data, <span class="at">type=</span><span class="st">"response"</span>)</span>
+<span id="cb9-301"><a href="#cb9-301" aria-hidden="true" tabindex="-1"></a>data <span class="ot">&lt;-</span> data <span class="sc">%&gt;%</span></span>
+<span id="cb9-302"><a href="#cb9-302" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">pi1=</span>pi1)</span>
+<span id="cb9-303"><a href="#cb9-303" aria-hidden="true" tabindex="-1"></a>data1 <span class="ot">&lt;-</span> data <span class="sc">%&gt;%</span> <span class="fu">filter</span>(mbsmoke<span class="sc">==</span><span class="dv">1</span>)</span>
+<span id="cb9-304"><a href="#cb9-304" aria-hidden="true" tabindex="-1"></a>data0 <span class="ot">&lt;-</span> data <span class="sc">%&gt;%</span> <span class="fu">filter</span>(mbsmoke<span class="sc">==</span><span class="dv">0</span>)</span>
+<span id="cb9-305"><a href="#cb9-305" aria-hidden="true" tabindex="-1"></a>mu1 <span class="ot">&lt;-</span> <span class="fu">lm</span>(bweight <span class="sc">~</span> prenatal1 <span class="sc">+</span> mmarried <span class="sc">+</span> mage <span class="sc">+</span> fbaby, <span class="at">data=</span>data1, <span class="at">weights=</span><span class="dv">1</span><span class="sc">/</span>data1<span class="sc">$</span>pi1)</span>
+<span id="cb9-306"><a href="#cb9-306" aria-hidden="true" tabindex="-1"></a>mu0 <span class="ot">&lt;-</span> <span class="fu">lm</span>(bweight <span class="sc">~</span> prenatal1 <span class="sc">+</span> mmarried <span class="sc">+</span> mage <span class="sc">+</span> fbaby, <span class="at">data=</span>data0, <span class="at">weights=</span><span class="dv">1</span><span class="sc">/</span>(<span class="dv">1</span><span class="sc">-</span>data0<span class="sc">$</span>pi1))</span>
+<span id="cb9-307"><a href="#cb9-307" aria-hidden="true" tabindex="-1"></a>mm1 <span class="ot">&lt;-</span> <span class="fu">predict</span>(mu1, <span class="at">newdata=</span>data <span class="sc">%&gt;%</span> <span class="fu">mutate</span>(<span class="at">mbsmoke=</span><span class="dv">1</span>))</span>
+<span id="cb9-308"><a href="#cb9-308" aria-hidden="true" tabindex="-1"></a>mm0 <span class="ot">&lt;-</span> <span class="fu">predict</span>(mu0, <span class="at">newdata=</span>data <span class="sc">%&gt;%</span> <span class="fu">mutate</span>(<span class="at">mbsmoke=</span><span class="dv">0</span>))</span>
+<span id="cb9-309"><a href="#cb9-309" aria-hidden="true" tabindex="-1"></a>data <span class="ot">&lt;-</span> data <span class="sc">%&gt;%</span></span>
+<span id="cb9-310"><a href="#cb9-310" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">w=</span>mbsmoke, <span class="at">y=</span>bweight, <span class="at">m1=</span>mm1, <span class="at">m0=</span>mm0, <span class="at">pi1=</span>pi1)</span>
+<span id="cb9-311"><a href="#cb9-311" aria-hidden="true" tabindex="-1"></a>data2 <span class="ot">&lt;-</span> data <span class="sc">%&gt;%</span></span>
+<span id="cb9-312"><a href="#cb9-312" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">tau=</span>m1<span class="sc">-</span>m0)</span>
+<span id="cb9-313"><a href="#cb9-313" aria-hidden="true" tabindex="-1"></a><span class="co"># No influence-function shortcut here: these per-unit tau are differences of</span></span>
+<span id="cb9-314"><a href="#cb9-314" aria-hidden="true" tabindex="-1"></a><span class="co"># fitted values from weighted regressions, not the estimator's influence</span></span>
+<span id="cb9-315"><a href="#cb9-315" aria-hidden="true" tabindex="-1"></a><span class="co"># function, so sd(tau)/sqrt(n) would not be its standard error. An interval for</span></span>
+<span id="cb9-316"><a href="#cb9-316" aria-hidden="true" tabindex="-1"></a><span class="co"># IPWRA needs a bootstrap over both stages.</span></span>
+<span id="cb9-317"><a href="#cb9-317" aria-hidden="true" tabindex="-1"></a>data2 <span class="sc">%&gt;%</span> <span class="fu">summarise</span>(<span class="at">ATE =</span> <span class="fu">mean</span>(tau))</span>
+<span id="cb9-318"><a href="#cb9-318" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb9-319"><a href="#cb9-319" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-320"><a href="#cb9-320" aria-hidden="true" tabindex="-1"></a>IPWRA gives $-233$ g, within a gram of the AIPW estimate. Both are doubly</span>
+<span id="cb9-321"><a href="#cb9-321" aria-hidden="true" tabindex="-1"></a>robust and both use the same two nuisance models here, so they can only differ</span>
+<span id="cb9-322"><a href="#cb9-322" aria-hidden="true" tabindex="-1"></a>in how the models are combined.</span>
+<span id="cb9-323"><a href="#cb9-323" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-324"><a href="#cb9-324" aria-hidden="true" tabindex="-1"></a><span class="fu">## Summary</span></span>
+<span id="cb9-325"><a href="#cb9-325" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-326"><a href="#cb9-326" aria-hidden="true" tabindex="-1"></a>Under unconfoundedness and overlap, the adjustment formula turns the causal effect into an average of observed conditional means. There are four ways to estimate it. Regression adjustment models the outcome and imputes the missing potential outcome. IPW models treatment and reweights the sample so that the covariates no longer predict treatment. AIPW and IPWRA use both models, and they are consistent if either one is correctly specified.</span>
+<span id="cb9-327"><a href="#cb9-327" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-328"><a href="#cb9-328" aria-hidden="true" tabindex="-1"></a>In the 401(k) data, linear RA with covariates de-meaned at the treated means gives an ATT of \$14,160 (1,397). The interactions matter because the effect grows with income and age. In the birth-weight data, AIPW gives $-234$ g (23) and IPWRA $-233$ g, against a raw gap of $-275$ g. Part of the raw gap comes from smokers differing in age, education and marital status.</span>
 </code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
 </div></div></div></div></div>
 </div> <!-- /content -->

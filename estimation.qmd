@@ -105,19 +105,30 @@ data <- pension %>%
   mutate(inc_dm=inc-mean(inc[p401==1]), age_dm=age-mean(age[p401==1]))
 lm_ra <- lm(net_tfa ~ p401*(inc_dm + age_dm),data=data)
 summary(lm_ra)
-#coeftest(lm_ra, vcov=vcovHC(lm_ra, type='HC2'))[2,]
+hc2_se <- sqrt(sandwich::vcovHC(lm_ra, type = 'HC2')['p401', 'p401'])
 ```
 
-The coefficient on `p401` is 14,160 with a standard error of 1,397. Because we
-de-meaned at the treated-group means, that coefficient is the ATT: participants
-hold about \$14,000 more in net financial assets than they would have without a
-401(k), under the assumption that income and age are the only confounders.
-De-meaning at the whole-sample means instead would give the ATE.
+The coefficient on `p401` is the fitted contrast averaged over the participating households, about \$14,160. Interpreting it as the ATT requires overlap, a correct model for the untreated mean, and no remaining confounding after conditioning on income and age. Centering at the whole-sample means instead gives the fitted contrast averaged over all households.
 
-Both interaction terms are large and significant, so the effect varies with the
-covariates. A household \$10,000 above the treated-group mean income has an
-effect larger by \$3,300, and each extra year of age adds \$815. This is why
-the interactions are needed at all.
+The standard error of \$1,397 in the regression summary treats the observed covariates as fixed and assumes constant residual variance. Keeping those covariates fixed but allowing residual variance to differ across households gives an HC2 standard error of \$`r format(round(hc2_se), big.mark=",")`. To include sampling variation in the participant means, we resample households and recompute the contrast. In each draw the treated regression has an intercept, so its average fitted value among participants equals their observed mean. We only need to refit the control regression and predict for the resampled participants.
+
+```{r ra-bootstrap}
+att_fit <- function(rows) {
+  sample_data <- pension[rows, , drop = FALSE]
+  treated <- sample_data$p401 == 1
+  control_fit <- lm(net_tfa ~ inc + age, data = sample_data[!treated, ])
+  mean(sample_data$net_tfa[treated] -
+       predict(control_fit, newdata = sample_data[treated, ]))
+}
+stopifnot(abs(att_fit(seq_len(nrow(pension))) - coef(lm_ra)[["p401"]]) < 1e-7)
+set.seed(6401)
+att_rows <- replicate(999, sample.int(nrow(pension), replace = TRUE), simplify = FALSE)
+att_draws <- unlist(parallel::mclapply(att_rows, att_fit,
+  mc.cores = if (.Platform$OS.type == "windows") 1L else 4L))
+stopifnot(length(att_draws) == 999, all(is.finite(att_draws)))
+```
+
+Across 999 resamples the standard error was \$`r format(round(sd(att_draws)), big.mark=",")`. This calculation treats households as independent draws. The two interactions describe variation in the fitted contrast. At an income \$10,000 above the participant mean, the fitted contrast is about \$3,300 larger, holding age fixed. Each additional year of age adds about \$815, holding income fixed.
 
 ### Questions on RA
 

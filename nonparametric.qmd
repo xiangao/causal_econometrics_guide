@@ -268,10 +268,13 @@ set.seed(1)
 aipw<- ate(y=Y, a=A, x=W, nsplits=2, sl.lib=SL.library)
 ```
 
+```{r ate-contrast-score}
+ate_score <- aipw$ifvals[[2]] - aipw$ifvals[[1]]
+```
+
 Cross-fitting gives $E[Y(0)] = 0.5625$, $E[Y(1)] = 0.7568$, and a difference of
 0.1943 with a standard error of 0.0316 and an interval of $[0.1324, 0.2563]$.
-That is closer to the true 0.2028 than the in-sample version, and the standard
-error is the one to trust.
+The contrast uses the standard deviation of the within-subject arm-score differences. It is closer to the population value of 0.2028 on this draw. Interpreting the interval requires the cross-fitted nuisance errors to be sufficiently small.
 
 ### AIPW ATT
 
@@ -339,7 +342,18 @@ c(ATT = att_est, SE = att_se, lower = att_est - 1.96 * att_se,
   upper = att_est + 1.96 * att_se)
 ```
 
-The cross-fitted ATT from the chapter’s equation is 0.1824 (SE 0.0329), with a 95% interval of $[0.1178, 0.2469]$. Controls contribute through their weighted outcome residuals. The cross-fitted ATE is 0.1943. Testing the difference between the two estimates would require accounting for their covariance.
+The cross-fitted ATT from the chapter’s equation is 0.1824 (SE 0.0329), with a 95% interval of $[0.1178, 0.2469]$. Controls contribute through their weighted outcome residuals. The cross-fitted ATE is 0.1943. We can estimate the difference on the same 1,000 subjects. We subtract their centered ATE influence scores from their centered ATT influence scores before computing the standard error.
+
+```{r paired-att-ate}
+att_if <- score - A * att_est / treated_share
+ate_if <- ate_score - mean(ate_score)
+gap <- att_est - mean(ate_score)
+gap_se <- sd(att_if - ate_if) / sqrt(length(A))
+c(difference = gap, SE = gap_se, lower = gap - 1.96 * gap_se,
+  upper = gap + 1.96 * gap_se)
+```
+
+The ATT minus the ATE is −0.0120 (paired SE 0.0060). The approximate 95% interval runs from −0.02368 to −0.00025. The upper endpoint is close to zero. The fitted influence scores have correlation 0.984, so treating the two estimates as independent would substantially overstate the uncertainty in their difference.
 
 ## TMLE
 

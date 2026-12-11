@@ -524,6 +524,20 @@ cat(sprintf("Largest Lambda on the grid with the 95%% CI above zero: %.1f\n",
 
 At $\Lambda = 1$ both bounds equal the IPW estimate, 3.339 kg, with a bootstrap interval from 2.354 to 4.320 kg. The bounds widen quickly. At $\Lambda = 1.5$ the sharp bounds run from 1.035 to 5.725 kg and the lower end of the interval is 0.178 kg. At $\Lambda = 1.6$ the lower end is $-0.157$ kg. At $\Lambda = 1.6$, the estimated lower bound is still 0.681 kg. Its sampling uncertainty is large enough that the 95% interval includes zero. The estimated bounds themselves first include zero at $\Lambda = 1.9$ on this grid. The sharp point bounds stay above zero up to $\Lambda = 1.8$, the ZSB bounds only up to 1.7. The quantile-balancing bounds are narrower at every $\Lambda > 1$ on this grid; at $\Lambda = 2$ they are 7.961 kg wide against 8.672 kg.
 
+The reported crossing also depends on the finite number of bootstrap draws. Conditional on the NHEFS data, let $p_\Lambda$ be the probability that a resampled lower bound is at or below zero. The ideal bootstrap 2.5th percentile is positive when $p_\Lambda<0.025$. We count these events and use exact binomial intervals, allocating the 5% Monte Carlo error probability across all 11 grid points because we inspected the whole grid.
+
+```{r bootstrap-crossing-precision}
+nonpositive <- rowSums(boot[1, , ] <= 0)
+mc_interval <- t(vapply(nonpositive, function(k) {
+  as.numeric(binom.test(k, B, conf.level = 1 - 0.05 / length(lambdas))$conf.int)
+}, numeric(2)))
+near_crossing <- lambdas >= 1.4 & lambdas <= 1.6
+data.frame(Lambda = lambdas, count = nonpositive,
+           mc_lower = mc_interval[, 1], mc_upper = mc_interval[, 2])[near_crossing, ]
+```
+
+At $\Lambda=1.5$, 12 of 1,000 resampled lower bounds are nonpositive. The simultaneous Monte Carlo interval for that probability is 0.0045 to 0.0254, just crossing 0.025. The corresponding intervals place 1.4 below the probability cutoff and 1.6 above it. Thus the table reports 1.5 for these draws, while the Monte Carlo uncertainty allows an ideal-bootstrap grid threshold of 1.4 or 1.5. This calculation holds the study data fixed.
+
 How does $\Lambda$ relate to Rosenbaum’s $\Gamma$? Each model contains the other at a different value of its parameter [@zhao-small-bhattacharya-2019]. Suppose @eq-sensitivity-rosenbaum holds with $\Gamma$. The nominal $e(x)$ is the average of $e_0(x, U)$ over $U$, so its odds lie between the smallest and largest true odds at $x$. Every true odds is then within a factor $\Gamma$ of the odds of $e(x)$, and @eq-sensitivity-msm holds with $\Lambda = \Gamma$. In the other direction, two units may sit a factor $\Lambda$ above and below the odds of $e(x)$, so @eq-sensitivity-msm with $\Lambda$ gives @eq-sensitivity-rosenbaum with $\Gamma = \Lambda^2$. A conclusion that survives $\Lambda = 1.5$ therefore survives every confounder Rosenbaum’s model allows at $\Gamma = 1.5$. The two analyses above are still not directly comparable. The paired test asks whether quitting had zero effect for every matched person; the weighting analysis bounds the ATE and uses the bootstrap.
 
 The four analyses do not share a scale. $\Gamma$ and $\Lambda$ bound odds ratios of treatment, the E-value bounds a risk ratio, and the robustness value is a partial $R^2$. The paired test asks when its worst-case $p$-value reaches 0.05. For the other three methods we report both when hidden confounding could explain the point estimate and when the confidence interval first includes the null. Reporting one of them is normal practice; the numbers should not be averaged or compared directly.

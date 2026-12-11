@@ -326,16 +326,20 @@ set.seed(1)
 aipw<- att(y=Y, a=A, x=W, nsplits=2, sl.lib=SL.library)
 ```
 
-Cross-fitted, the ATT is 0.1730 with a standard error of 0.0529 and an interval
-of $[0.0693, 0.2767]$.
+The package reports an ATT of 0.1730 (SE 0.0529). In the installed implementation, `npcausal::att` divides the odds-weighted control residual by the control share. The ATT equation above divides both terms by the treated share, which is 0.639 in this sample. We can evaluate that equation with the same held-out predictions:
 
-The ATT is a different estimand from the ATE, and here they genuinely differ:
-the treatment probability rises with $w_2$, $w_3$ and $w_4$, and the individual
-effect varies with those same covariates, so averaging over the treated is not
-the same as averaging over everyone. The two estimates are 0.1730 and 0.1943,
-and with standard errors of 0.0529 and 0.0316 the data cannot separate them.
-Note that the ATT standard error is two-thirds larger, because only the
-treated units contribute to the average.
+```{r att-normalization}
+treated_share <- mean(A)
+resid0 <- Y - aipw$nuis$mu0
+odds <- aipw$nuis$pi / (1 - aipw$nuis$pi)
+score <- (A * resid0 - (1 - A) * odds * resid0) / treated_share
+att_est <- mean(score)
+att_se <- sd(score - A * att_est / treated_share) / sqrt(length(A))
+c(ATT = att_est, SE = att_se, lower = att_est - 1.96 * att_se,
+  upper = att_est + 1.96 * att_se)
+```
+
+The cross-fitted ATT from the chapter’s equation is 0.1824 (SE 0.0329), with a 95% interval of $[0.1178, 0.2469]$. Controls contribute through their weighted outcome residuals. The cross-fitted ATE is 0.1943. Testing the difference between the two estimates would require accounting for their covariance.
 
 ## TMLE
 

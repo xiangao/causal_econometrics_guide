@@ -410,7 +410,7 @@ We can calculate the conditional sampling standard deviation of the entire estim
 
 ```{r conditional-dose-uncertainty}
 design <- model.matrix(mu_fit)
-dose_sd <- function(d) {
+dose_weights <- function(d) {
   target <- colMeans(model.matrix(formula(mu_fit), transform(df, D = d)))
   pred <- drop(design %*% solve(crossprod(design), target))
   kernel <- dnorm(df$D - d, sd = 0.5) / df$gps
@@ -418,12 +418,21 @@ dose_sd <- function(d) {
   total <- pred + residual
   stopifnot(abs(sum(total*df$Y)-dr_estimate(d)) < 1e-8,
             abs(sum(total^2)-sum(pred^2)-sum(residual^2)) < 1e-8)
-  sqrt(sum(total^2))
+  stopifnot(max(abs(drop(crossprod(design, total))-target)) < 1e-8)
+  total
 }
-dose_sds <- vapply(c(2,6,10), dose_sd, numeric(1))
+dose_w <- vapply(c(2,6,10), dose_weights, numeric(nrow(df)))
+dose_sds <- sqrt(colSums(dose_w^2))
+delta_w <- dose_w[,2]-dose_w[,1]
+contrast_62 <- sum(delta_w*df$Y)
+sd_62 <- sqrt(sum(delta_w^2))
+conditional_mean <- true_mu(df$D) + 0.3*(df$X1-df$X2)
+stopifnot(abs(sum(delta_w*conditional_mean)-(true_mu(6)-true_mu(2))) < 1e-8)
 ```
 
 The conditional standard deviation is `r sprintf("%.3f",dose_sds[1])` at dose 2, `r sprintf("%.3f",dose_sds[2])` at dose 6 and `r sprintf("%.3f",dose_sds[3])` at dose 10. These values quantify outcome noise for the observed design. Drawing new doses and covariates would introduce additional variation.
+
+Which curve is centered correctly when we hold the design fixed? The combined weights reproduce every fitted outcome feature at the target dose, averaged over the observed covariates. The generating mean belongs to that model. Hence the conditional mean of the estimate at $d$ is $\mu(d)+0.3(\bar X_1-\bar X_2)$. The covariate term cancels when we compare two doses. For dose 6 minus dose 2 the true contrast is 3.20 and the fitted contrast is `r sprintf("%.2f",contrast_62)`. Using the difference between the two weight vectors gives a paired conditional standard deviation of `r sprintf("%.3f",sd_62)`. This calculation accounts for both estimates using the same outcomes.
 
 Read this as an illustrative kernel-AIPW construction rather than a
 turnkey doubly robust theorem. For continuous treatments, a formal

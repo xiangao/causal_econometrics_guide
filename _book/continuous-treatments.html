@@ -720,7 +720,7 @@ dose_10    1.071704   0.965370184</code></pre>
 <p>We can calculate the conditional sampling standard deviation of the entire estimator in this simulation. Hold doses and covariates fixed. The fitted dose densities and kernel weights are then fixed too. Least squares makes the estimate a weighted sum of the observed outcomes. Its weights are the sum of the prediction weights and the residuals from projecting the normalized kernel weights onto the outcome design. These two vectors are orthogonal. Since the generating errors are independent with variance one, the squared lengths of the two vectors add to the conditional variance.</p>
 <div class="cell">
 <details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="va">design</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/model.matrix.html">model.matrix</a></span><span class="op">(</span><span class="va">mu_fit</span><span class="op">)</span></span>
-<span><span class="va">dose_sd</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">d</span><span class="op">)</span> <span class="op">{</span></span>
+<span><span class="va">dose_weights</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">d</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">target</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/colSums.html">colMeans</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/model.matrix.html">model.matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/formula.html">formula</a></span><span class="op">(</span><span class="va">mu_fit</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/transform.html">transform</a></span><span class="op">(</span><span class="va">df</span>, D <span class="op">=</span> <span class="va">d</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span>  <span class="va">pred</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/drop.html">drop</a></span><span class="op">(</span><span class="va">design</span> <span class="op"><a href="https://rdrr.io/r/base/matmult.html">%*%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/solve.html">solve</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/crossprod.html">crossprod</a></span><span class="op">(</span><span class="va">design</span><span class="op">)</span>, <span class="va">target</span><span class="op">)</span><span class="op">)</span></span>
 <span>  <span class="va">kernel</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html">dnorm</a></span><span class="op">(</span><span class="va">df</span><span class="op">$</span><span class="va">D</span> <span class="op">-</span> <span class="va">d</span>, sd <span class="op">=</span> <span class="fl">0.5</span><span class="op">)</span> <span class="op">/</span> <span class="va">df</span><span class="op">$</span><span class="va">gps</span></span>
@@ -728,12 +728,20 @@ dose_10    1.071704   0.965370184</code></pre>
 <span>  <span class="va">total</span> <span class="op">&lt;-</span> <span class="va">pred</span> <span class="op">+</span> <span class="va">residual</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/stopifnot.html">stopifnot</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/MathFun.html">abs</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/sum.html">sum</a></span><span class="op">(</span><span class="va">total</span><span class="op">*</span><span class="va">df</span><span class="op">$</span><span class="va">Y</span><span class="op">)</span><span class="op">-</span><span class="fu">dr_estimate</span><span class="op">(</span><span class="va">d</span><span class="op">)</span><span class="op">)</span> <span class="op">&lt;</span> <span class="fl">1e-8</span>,</span>
 <span>            <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html">abs</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/sum.html">sum</a></span><span class="op">(</span><span class="va">total</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span><span class="op">-</span><span class="fu"><a href="https://rdrr.io/r/base/sum.html">sum</a></span><span class="op">(</span><span class="va">pred</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span><span class="op">-</span><span class="fu"><a href="https://rdrr.io/r/base/sum.html">sum</a></span><span class="op">(</span><span class="va">residual</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span><span class="op">)</span> <span class="op">&lt;</span> <span class="fl">1e-8</span><span class="op">)</span></span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html">sqrt</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/sum.html">sum</a></span><span class="op">(</span><span class="va">total</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/stopifnot.html">stopifnot</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Extremes.html">max</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/MathFun.html">abs</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/drop.html">drop</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/crossprod.html">crossprod</a></span><span class="op">(</span><span class="va">design</span>, <span class="va">total</span><span class="op">)</span><span class="op">)</span><span class="op">-</span><span class="va">target</span><span class="op">)</span><span class="op">)</span> <span class="op">&lt;</span> <span class="fl">1e-8</span><span class="op">)</span></span>
+<span>  <span class="va">total</span></span>
 <span><span class="op">}</span></span>
-<span><span class="va">dose_sds</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html">vapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html">c</a></span><span class="op">(</span><span class="fl">2</span>,<span class="fl">6</span>,<span class="fl">10</span><span class="op">)</span>, <span class="va">dose_sd</span>, <span class="fu"><a href="https://rdrr.io/r/base/numeric.html">numeric</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span><span class="op">)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span><span class="va">dose_w</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html">vapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html">c</a></span><span class="op">(</span><span class="fl">2</span>,<span class="fl">6</span>,<span class="fl">10</span><span class="op">)</span>, <span class="va">dose_weights</span>, <span class="fu"><a href="https://rdrr.io/r/base/numeric.html">numeric</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html">nrow</a></span><span class="op">(</span><span class="va">df</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">dose_sds</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html">sqrt</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/colSums.html">colSums</a></span><span class="op">(</span><span class="va">dose_w</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">delta_w</span> <span class="op">&lt;-</span> <span class="va">dose_w</span><span class="op">[</span>,<span class="fl">2</span><span class="op">]</span><span class="op">-</span><span class="va">dose_w</span><span class="op">[</span>,<span class="fl">1</span><span class="op">]</span></span>
+<span><span class="va">contrast_62</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html">sum</a></span><span class="op">(</span><span class="va">delta_w</span><span class="op">*</span><span class="va">df</span><span class="op">$</span><span class="va">Y</span><span class="op">)</span></span>
+<span><span class="va">sd_62</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html">sqrt</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/sum.html">sum</a></span><span class="op">(</span><span class="va">delta_w</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">conditional_mean</span> <span class="op">&lt;-</span> <span class="fu">true_mu</span><span class="op">(</span><span class="va">df</span><span class="op">$</span><span class="va">D</span><span class="op">)</span> <span class="op">+</span> <span class="fl">0.3</span><span class="op">*</span><span class="op">(</span><span class="va">df</span><span class="op">$</span><span class="va">X1</span><span class="op">-</span><span class="va">df</span><span class="op">$</span><span class="va">X2</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/stopifnot.html">stopifnot</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/MathFun.html">abs</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/sum.html">sum</a></span><span class="op">(</span><span class="va">delta_w</span><span class="op">*</span><span class="va">conditional_mean</span><span class="op">)</span><span class="op">-</span><span class="op">(</span><span class="fu">true_mu</span><span class="op">(</span><span class="fl">6</span><span class="op">)</span><span class="op">-</span><span class="fu">true_mu</span><span class="op">(</span><span class="fl">2</span><span class="op">)</span><span class="op">)</span><span class="op">)</span> <span class="op">&lt;</span> <span class="fl">1e-8</span><span class="op">)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
 <p>The conditional standard deviation is 0.033 at dose 2, 0.517 at dose 6 and 1.331 at dose 10. These values quantify outcome noise for the observed design. Drawing new doses and covariates would introduce additional variation.</p>
+<p>Which curve is centered correctly when we hold the design fixed? The combined weights reproduce every fitted outcome feature at the target dose, averaged over the observed covariates. The generating mean belongs to that model. Hence the conditional mean of the estimate at <span class="math inline">\(d\)</span> is <span class="math inline">\(\mu(d)+0.3(\bar X_1-\bar X_2)\)</span>. The covariate term cancels when we compare two doses. For dose 6 minus dose 2 the true contrast is 3.20 and the fitted contrast is 3.51. Using the difference between the two weight vectors gives a paired conditional standard deviation of 0.519. This calculation accounts for both estimates using the same outcomes.</p>
 <p>Read this as an illustrative kernel-AIPW construction rather than a turnkey doubly robust theorem. For continuous treatments, a formal doubly robust dose-response result – consistency if either the outcome model or the GPS is correct – requires additional bandwidth, nuisance-convergence-rate, smoothness, and orthogonalization conditions (see Kennedy et al.&nbsp;on continuous-treatment DR estimators). The self-normalized kernel correction shown here conveys the intuition but does not by itself establish those guarantees. As usual, the bandwidth trades bias against variance.</p>
 <p>The <code>causaldrf</code> package provides ready-made versions of these estimators, including <code>hi_est</code>, <code>iptw_est</code>, <code>aipwee_est</code>, <code>gam_est</code>, <code>nw_est</code>, and <code>bart_est</code>.</p>
 </section><section id="longitudinal-modified-treatment-policies-lmtp" class="level2" data-number="10.5"><h2 data-number="10.5" class="anchored" data-anchor-id="longitudinal-modified-treatment-policies-lmtp">
@@ -1783,7 +1791,7 @@ Kennedy, Edward H., Zongming Ma, Matthew D. McHugh, and Dylan S. Small. 2017. <s
 <span id="cb22-426"><a href="#cb22-426" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb22-427"><a href="#cb22-427" aria-hidden="true" tabindex="-1"></a><span class="in">```{r conditional-dose-uncertainty}</span></span>
 <span id="cb22-428"><a href="#cb22-428" aria-hidden="true" tabindex="-1"></a>design <span class="ot">&lt;-</span> <span class="fu">model.matrix</span>(mu_fit)</span>
-<span id="cb22-429"><a href="#cb22-429" aria-hidden="true" tabindex="-1"></a>dose_sd <span class="ot">&lt;-</span> <span class="cf">function</span>(d) {</span>
+<span id="cb22-429"><a href="#cb22-429" aria-hidden="true" tabindex="-1"></a>dose_weights <span class="ot">&lt;-</span> <span class="cf">function</span>(d) {</span>
 <span id="cb22-430"><a href="#cb22-430" aria-hidden="true" tabindex="-1"></a>  target <span class="ot">&lt;-</span> <span class="fu">colMeans</span>(<span class="fu">model.matrix</span>(<span class="fu">formula</span>(mu_fit), <span class="fu">transform</span>(df, <span class="at">D =</span> d)))</span>
 <span id="cb22-431"><a href="#cb22-431" aria-hidden="true" tabindex="-1"></a>  pred <span class="ot">&lt;-</span> <span class="fu">drop</span>(design <span class="sc">%*%</span> <span class="fu">solve</span>(<span class="fu">crossprod</span>(design), target))</span>
 <span id="cb22-432"><a href="#cb22-432" aria-hidden="true" tabindex="-1"></a>  kernel <span class="ot">&lt;-</span> <span class="fu">dnorm</span>(df<span class="sc">$</span>D <span class="sc">-</span> d, <span class="at">sd =</span> <span class="fl">0.5</span>) <span class="sc">/</span> df<span class="sc">$</span>gps</span>
@@ -1791,204 +1799,213 @@ Kennedy, Edward H., Zongming Ma, Matthew D. McHugh, and Dylan S. Small. 2017. <s
 <span id="cb22-434"><a href="#cb22-434" aria-hidden="true" tabindex="-1"></a>  total <span class="ot">&lt;-</span> pred <span class="sc">+</span> residual</span>
 <span id="cb22-435"><a href="#cb22-435" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stopifnot</span>(<span class="fu">abs</span>(<span class="fu">sum</span>(total<span class="sc">*</span>df<span class="sc">$</span>Y)<span class="sc">-</span><span class="fu">dr_estimate</span>(d)) <span class="sc">&lt;</span> <span class="fl">1e-8</span>,</span>
 <span id="cb22-436"><a href="#cb22-436" aria-hidden="true" tabindex="-1"></a>            <span class="fu">abs</span>(<span class="fu">sum</span>(total<span class="sc">^</span><span class="dv">2</span>)<span class="sc">-</span><span class="fu">sum</span>(pred<span class="sc">^</span><span class="dv">2</span>)<span class="sc">-</span><span class="fu">sum</span>(residual<span class="sc">^</span><span class="dv">2</span>)) <span class="sc">&lt;</span> <span class="fl">1e-8</span>)</span>
-<span id="cb22-437"><a href="#cb22-437" aria-hidden="true" tabindex="-1"></a>  <span class="fu">sqrt</span>(<span class="fu">sum</span>(total<span class="sc">^</span><span class="dv">2</span>))</span>
-<span id="cb22-438"><a href="#cb22-438" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb22-439"><a href="#cb22-439" aria-hidden="true" tabindex="-1"></a>dose_sds <span class="ot">&lt;-</span> <span class="fu">vapply</span>(<span class="fu">c</span>(<span class="dv">2</span>,<span class="dv">6</span>,<span class="dv">10</span>), dose_sd, <span class="fu">numeric</span>(<span class="dv">1</span>))</span>
-<span id="cb22-440"><a href="#cb22-440" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb22-441"><a href="#cb22-441" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-442"><a href="#cb22-442" aria-hidden="true" tabindex="-1"></a>The conditional standard deviation is <span class="in">`r sprintf("%.3f",dose_sds[1])`</span> at dose 2, <span class="in">`r sprintf("%.3f",dose_sds[2])`</span> at dose 6 and <span class="in">`r sprintf("%.3f",dose_sds[3])`</span> at dose 10. These values quantify outcome noise for the observed design. Drawing new doses and covariates would introduce additional variation.</span>
-<span id="cb22-443"><a href="#cb22-443" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-444"><a href="#cb22-444" aria-hidden="true" tabindex="-1"></a>Read this as an illustrative kernel-AIPW construction rather than a</span>
-<span id="cb22-445"><a href="#cb22-445" aria-hidden="true" tabindex="-1"></a>turnkey doubly robust theorem. For continuous treatments, a formal</span>
-<span id="cb22-446"><a href="#cb22-446" aria-hidden="true" tabindex="-1"></a>doubly robust dose-response result -- consistency if either the</span>
-<span id="cb22-447"><a href="#cb22-447" aria-hidden="true" tabindex="-1"></a>outcome model or the GPS is correct -- requires additional bandwidth,</span>
-<span id="cb22-448"><a href="#cb22-448" aria-hidden="true" tabindex="-1"></a>nuisance-convergence-rate, smoothness, and orthogonalization conditions</span>
-<span id="cb22-449"><a href="#cb22-449" aria-hidden="true" tabindex="-1"></a>(see Kennedy et al. on continuous-treatment DR estimators). The</span>
-<span id="cb22-450"><a href="#cb22-450" aria-hidden="true" tabindex="-1"></a>self-normalized kernel correction shown here conveys the intuition but</span>
-<span id="cb22-451"><a href="#cb22-451" aria-hidden="true" tabindex="-1"></a>does not by itself establish those guarantees. As usual, the bandwidth</span>
-<span id="cb22-452"><a href="#cb22-452" aria-hidden="true" tabindex="-1"></a>trades bias against variance.</span>
-<span id="cb22-453"><a href="#cb22-453" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-454"><a href="#cb22-454" aria-hidden="true" tabindex="-1"></a>The <span class="in">`causaldrf`</span> package provides ready-made versions of these estimators,</span>
-<span id="cb22-455"><a href="#cb22-455" aria-hidden="true" tabindex="-1"></a>including <span class="in">`hi_est`</span>, <span class="in">`iptw_est`</span>, <span class="in">`aipwee_est`</span>, <span class="in">`gam_est`</span>, <span class="in">`nw_est`</span>, and</span>
-<span id="cb22-456"><a href="#cb22-456" aria-hidden="true" tabindex="-1"></a><span class="in">`bart_est`</span>.</span>
-<span id="cb22-457"><a href="#cb22-457" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-458"><a href="#cb22-458" aria-hidden="true" tabindex="-1"></a><span class="fu">## Longitudinal Modified Treatment Policies (LMTP)</span></span>
-<span id="cb22-459"><a href="#cb22-459" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-460"><a href="#cb22-460" aria-hidden="true" tabindex="-1"></a>Fixed-dose interventions can be unrealistic. For example, there may be</span>
-<span id="cb22-461"><a href="#cb22-461" aria-hidden="true" tabindex="-1"></a>almost no observations near $D=10$, so estimating $Y(10)$ requires</span>
-<span id="cb22-462"><a href="#cb22-462" aria-hidden="true" tabindex="-1"></a>extrapolation. LMTP avoids this by defining interventions as changes to the</span>
-<span id="cb22-463"><a href="#cb22-463" aria-hidden="true" tabindex="-1"></a>observed treatment, such as "shift everyone's dose down by one unit." This</span>
-<span id="cb22-464"><a href="#cb22-464" aria-hidden="true" tabindex="-1"></a>keeps the counterfactual treatment closer to the observed support.</span>
-<span id="cb22-465"><a href="#cb22-465" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-466"><a href="#cb22-466" aria-hidden="true" tabindex="-1"></a><span class="fu">### What LMTP identifies</span></span>
-<span id="cb22-467"><a href="#cb22-467" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-468"><a href="#cb22-468" aria-hidden="true" tabindex="-1"></a>Let $H_t$ denote the history just before treatment and $a$ the dose that would arise at that history. A modified policy assigns $d_t(a,H_t)$. A one-unit downward shift assigns $a-1$ wherever that value is supported. A static policy such as $d_t(a,H_t)=0$ ignores the natural dose. We target the mean outcome under the sequence of assigned doses.</span>
-<span id="cb22-469"><a href="#cb22-469" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-470"><a href="#cb22-470" aria-hidden="true" tabindex="-1"></a>For the static policies used below, identification requires consistency, sequential exchangeability and positivity along each regime. A longitudinal policy that uses the natural dose generally needs the stronger sequential randomization condition of Díaz et al., which also covers future natural treatments. For a shift, each assigned dose must lie in the conditional support. Near its lower boundary we can leave a dose unchanged when subtracting one would take it outside.</span>
-<span id="cb22-471"><a href="#cb22-471" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-472"><a href="#cb22-472" aria-hidden="true" tabindex="-1"></a>Given those three, the estimand has a sequential-regression form. Start at the</span>
-<span id="cb22-473"><a href="#cb22-473" aria-hidden="true" tabindex="-1"></a>last period and work backwards:</span>
+<span id="cb22-437"><a href="#cb22-437" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stopifnot</span>(<span class="fu">max</span>(<span class="fu">abs</span>(<span class="fu">drop</span>(<span class="fu">crossprod</span>(design, total))<span class="sc">-</span>target)) <span class="sc">&lt;</span> <span class="fl">1e-8</span>)</span>
+<span id="cb22-438"><a href="#cb22-438" aria-hidden="true" tabindex="-1"></a>  total</span>
+<span id="cb22-439"><a href="#cb22-439" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb22-440"><a href="#cb22-440" aria-hidden="true" tabindex="-1"></a>dose_w <span class="ot">&lt;-</span> <span class="fu">vapply</span>(<span class="fu">c</span>(<span class="dv">2</span>,<span class="dv">6</span>,<span class="dv">10</span>), dose_weights, <span class="fu">numeric</span>(<span class="fu">nrow</span>(df)))</span>
+<span id="cb22-441"><a href="#cb22-441" aria-hidden="true" tabindex="-1"></a>dose_sds <span class="ot">&lt;-</span> <span class="fu">sqrt</span>(<span class="fu">colSums</span>(dose_w<span class="sc">^</span><span class="dv">2</span>))</span>
+<span id="cb22-442"><a href="#cb22-442" aria-hidden="true" tabindex="-1"></a>delta_w <span class="ot">&lt;-</span> dose_w[,<span class="dv">2</span>]<span class="sc">-</span>dose_w[,<span class="dv">1</span>]</span>
+<span id="cb22-443"><a href="#cb22-443" aria-hidden="true" tabindex="-1"></a>contrast_62 <span class="ot">&lt;-</span> <span class="fu">sum</span>(delta_w<span class="sc">*</span>df<span class="sc">$</span>Y)</span>
+<span id="cb22-444"><a href="#cb22-444" aria-hidden="true" tabindex="-1"></a>sd_62 <span class="ot">&lt;-</span> <span class="fu">sqrt</span>(<span class="fu">sum</span>(delta_w<span class="sc">^</span><span class="dv">2</span>))</span>
+<span id="cb22-445"><a href="#cb22-445" aria-hidden="true" tabindex="-1"></a>conditional_mean <span class="ot">&lt;-</span> <span class="fu">true_mu</span>(df<span class="sc">$</span>D) <span class="sc">+</span> <span class="fl">0.3</span><span class="sc">*</span>(df<span class="sc">$</span>X1<span class="sc">-</span>df<span class="sc">$</span>X2)</span>
+<span id="cb22-446"><a href="#cb22-446" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="fu">abs</span>(<span class="fu">sum</span>(delta_w<span class="sc">*</span>conditional_mean)<span class="sc">-</span>(<span class="fu">true_mu</span>(<span class="dv">6</span>)<span class="sc">-</span><span class="fu">true_mu</span>(<span class="dv">2</span>))) <span class="sc">&lt;</span> <span class="fl">1e-8</span>)</span>
+<span id="cb22-447"><a href="#cb22-447" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb22-448"><a href="#cb22-448" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-449"><a href="#cb22-449" aria-hidden="true" tabindex="-1"></a>The conditional standard deviation is <span class="in">`r sprintf("%.3f",dose_sds[1])`</span> at dose 2, <span class="in">`r sprintf("%.3f",dose_sds[2])`</span> at dose 6 and <span class="in">`r sprintf("%.3f",dose_sds[3])`</span> at dose 10. These values quantify outcome noise for the observed design. Drawing new doses and covariates would introduce additional variation.</span>
+<span id="cb22-450"><a href="#cb22-450" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-451"><a href="#cb22-451" aria-hidden="true" tabindex="-1"></a>Which curve is centered correctly when we hold the design fixed? The combined weights reproduce every fitted outcome feature at the target dose, averaged over the observed covariates. The generating mean belongs to that model. Hence the conditional mean of the estimate at $d$ is $\mu(d)+0.3(\bar X_1-\bar X_2)$. The covariate term cancels when we compare two doses. For dose 6 minus dose 2 the true contrast is 3.20 and the fitted contrast is <span class="in">`r sprintf("%.2f",contrast_62)`</span>. Using the difference between the two weight vectors gives a paired conditional standard deviation of <span class="in">`r sprintf("%.3f",sd_62)`</span>. This calculation accounts for both estimates using the same outcomes.</span>
+<span id="cb22-452"><a href="#cb22-452" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-453"><a href="#cb22-453" aria-hidden="true" tabindex="-1"></a>Read this as an illustrative kernel-AIPW construction rather than a</span>
+<span id="cb22-454"><a href="#cb22-454" aria-hidden="true" tabindex="-1"></a>turnkey doubly robust theorem. For continuous treatments, a formal</span>
+<span id="cb22-455"><a href="#cb22-455" aria-hidden="true" tabindex="-1"></a>doubly robust dose-response result -- consistency if either the</span>
+<span id="cb22-456"><a href="#cb22-456" aria-hidden="true" tabindex="-1"></a>outcome model or the GPS is correct -- requires additional bandwidth,</span>
+<span id="cb22-457"><a href="#cb22-457" aria-hidden="true" tabindex="-1"></a>nuisance-convergence-rate, smoothness, and orthogonalization conditions</span>
+<span id="cb22-458"><a href="#cb22-458" aria-hidden="true" tabindex="-1"></a>(see Kennedy et al. on continuous-treatment DR estimators). The</span>
+<span id="cb22-459"><a href="#cb22-459" aria-hidden="true" tabindex="-1"></a>self-normalized kernel correction shown here conveys the intuition but</span>
+<span id="cb22-460"><a href="#cb22-460" aria-hidden="true" tabindex="-1"></a>does not by itself establish those guarantees. As usual, the bandwidth</span>
+<span id="cb22-461"><a href="#cb22-461" aria-hidden="true" tabindex="-1"></a>trades bias against variance.</span>
+<span id="cb22-462"><a href="#cb22-462" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-463"><a href="#cb22-463" aria-hidden="true" tabindex="-1"></a>The <span class="in">`causaldrf`</span> package provides ready-made versions of these estimators,</span>
+<span id="cb22-464"><a href="#cb22-464" aria-hidden="true" tabindex="-1"></a>including <span class="in">`hi_est`</span>, <span class="in">`iptw_est`</span>, <span class="in">`aipwee_est`</span>, <span class="in">`gam_est`</span>, <span class="in">`nw_est`</span>, and</span>
+<span id="cb22-465"><a href="#cb22-465" aria-hidden="true" tabindex="-1"></a><span class="in">`bart_est`</span>.</span>
+<span id="cb22-466"><a href="#cb22-466" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-467"><a href="#cb22-467" aria-hidden="true" tabindex="-1"></a><span class="fu">## Longitudinal Modified Treatment Policies (LMTP)</span></span>
+<span id="cb22-468"><a href="#cb22-468" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-469"><a href="#cb22-469" aria-hidden="true" tabindex="-1"></a>Fixed-dose interventions can be unrealistic. For example, there may be</span>
+<span id="cb22-470"><a href="#cb22-470" aria-hidden="true" tabindex="-1"></a>almost no observations near $D=10$, so estimating $Y(10)$ requires</span>
+<span id="cb22-471"><a href="#cb22-471" aria-hidden="true" tabindex="-1"></a>extrapolation. LMTP avoids this by defining interventions as changes to the</span>
+<span id="cb22-472"><a href="#cb22-472" aria-hidden="true" tabindex="-1"></a>observed treatment, such as "shift everyone's dose down by one unit." This</span>
+<span id="cb22-473"><a href="#cb22-473" aria-hidden="true" tabindex="-1"></a>keeps the counterfactual treatment closer to the observed support.</span>
 <span id="cb22-474"><a href="#cb22-474" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-475"><a href="#cb22-475" aria-hidden="true" tabindex="-1"></a>$$Q_{T+1}^{d}=Y,\qquad Q_t(a,h)=E<span class="co">[</span><span class="ot">Q_{t+1}^{d}\mid A_t=a,H_t=h</span><span class="co">]</span>,\qquad Q_t^{d}=Q_t(d_t(A_t,H_t),H_t).$$ {#eq-continuous-treatments-lmtp}</span>
+<span id="cb22-475"><a href="#cb22-475" aria-hidden="true" tabindex="-1"></a><span class="fu">### What LMTP identifies</span></span>
 <span id="cb22-476"><a href="#cb22-476" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-477"><a href="#cb22-477" aria-hidden="true" tabindex="-1"></a>The policy mean is $E<span class="co">[</span><span class="ot">Q_1^d</span><span class="co">]</span>$. Starting at the last period, we fit each outcome regression, evaluate it at the policy dose and use that prediction as the outcome one period earlier. At the first period we average the predictions. The worked example uses longitudinal TMLE to target this mean.</span>
+<span id="cb22-477"><a href="#cb22-477" aria-hidden="true" tabindex="-1"></a>Let $H_t$ denote the history just before treatment and $a$ the dose that would arise at that history. A modified policy assigns $d_t(a,H_t)$. A one-unit downward shift assigns $a-1$ wherever that value is supported. A static policy such as $d_t(a,H_t)=0$ ignores the natural dose. We target the mean outcome under the sequence of assigned doses.</span>
 <span id="cb22-478"><a href="#cb22-478" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-479"><a href="#cb22-479" aria-hidden="true" tabindex="-1"></a><span class="fu">### A two-period example</span></span>
+<span id="cb22-479"><a href="#cb22-479" aria-hidden="true" tabindex="-1"></a>For the static policies used below, identification requires consistency, sequential exchangeability and positivity along each regime. A longitudinal policy that uses the natural dose generally needs the stronger sequential randomization condition of Díaz et al., which also covers future natural treatments. For a shift, each assigned dose must lie in the conditional support. Near its lower boundary we can leave a dose unchanged when subtracting one would take it outside.</span>
 <span id="cb22-480"><a href="#cb22-480" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-481"><a href="#cb22-481" aria-hidden="true" tabindex="-1"></a>We simulate $N = 1500$ units over two periods. The first covariate is</span>
-<span id="cb22-482"><a href="#cb22-482" aria-hidden="true" tabindex="-1"></a>$L_1 \sim U(0,1)$ and the first treatment is a coin flip,</span>
-<span id="cb22-483"><a href="#cb22-483" aria-hidden="true" tabindex="-1"></a>$A_1 \sim \text{Bernoulli}(0.5)$. The second covariate is</span>
-<span id="cb22-484"><a href="#cb22-484" aria-hidden="true" tabindex="-1"></a>$L_2 \sim N(0.25L_1,\, 0.5^2)$, and the second treatment depends on both the</span>
-<span id="cb22-485"><a href="#cb22-485" aria-hidden="true" tabindex="-1"></a>first treatment and the current covariate,</span>
-<span id="cb22-486"><a href="#cb22-486" aria-hidden="true" tabindex="-1"></a>$A_2 \sim \text{Bernoulli}(\Lambda(0.5 - 0.2A_1 + 0.1L_2))$. The outcome is</span>
-<span id="cb22-487"><a href="#cb22-487" aria-hidden="true" tabindex="-1"></a>$Y \sim N(A_2 + L_2,\, 0.3^2)$.</span>
-<span id="cb22-488"><a href="#cb22-488" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-489"><a href="#cb22-489" aria-hidden="true" tabindex="-1"></a>The truths follow from the DGP without simulation. $L_2$ does not depend on</span>
-<span id="cb22-490"><a href="#cb22-490" aria-hidden="true" tabindex="-1"></a>$A_1$, so setting both treatments to 0 leaves</span>
-<span id="cb22-491"><a href="#cb22-491" aria-hidden="true" tabindex="-1"></a>$E<span class="co">[</span><span class="ot">Y</span><span class="co">]</span> = E<span class="co">[</span><span class="ot">L_2</span><span class="co">]</span> = 0.25 \cdot E<span class="co">[</span><span class="ot">L_1</span><span class="co">]</span> = 0.125$. Setting both to 1 gives</span>
-<span id="cb22-492"><a href="#cb22-492" aria-hidden="true" tabindex="-1"></a>$1 + 0.125 = 1.125$. And $A_1$ affects $Y$ only through $A_2$, which the policy</span>
-<span id="cb22-493"><a href="#cb22-493" aria-hidden="true" tabindex="-1"></a>fixes, so the contrast between the two policies is exactly 1.</span>
-<span id="cb22-494"><a href="#cb22-494" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-497"><a href="#cb22-497" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb22-498"><a href="#cb22-498" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: lmtp-sim</span></span>
-<span id="cb22-499"><a href="#cb22-499" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
-<span id="cb22-500"><a href="#cb22-500" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-501"><a href="#cb22-501" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">1</span>)</span>
-<span id="cb22-502"><a href="#cb22-502" aria-hidden="true" tabindex="-1"></a>N    <span class="ot">&lt;-</span> <span class="dv">1500</span></span>
-<span id="cb22-503"><a href="#cb22-503" aria-hidden="true" tabindex="-1"></a>L_1  <span class="ot">&lt;-</span> <span class="fu">runif</span>(N, <span class="dv">0</span>, <span class="dv">1</span>)</span>
-<span id="cb22-504"><a href="#cb22-504" aria-hidden="true" tabindex="-1"></a>A_1  <span class="ot">&lt;-</span> <span class="fu">rbinom</span>(N, <span class="dv">1</span>, <span class="fl">0.5</span>)</span>
-<span id="cb22-505"><a href="#cb22-505" aria-hidden="true" tabindex="-1"></a>L_2  <span class="ot">&lt;-</span> <span class="fu">rnorm</span>(N, <span class="fl">0.25</span> <span class="sc">*</span> L_1, <span class="fl">0.5</span>)</span>
-<span id="cb22-506"><a href="#cb22-506" aria-hidden="true" tabindex="-1"></a>A_2  <span class="ot">&lt;-</span> <span class="fu">rbinom</span>(N, <span class="dv">1</span>, <span class="fu">plogis</span>(<span class="fl">0.5</span> <span class="sc">-</span> <span class="fl">0.2</span> <span class="sc">*</span> A_1 <span class="sc">+</span> <span class="fl">0.1</span> <span class="sc">*</span> L_2))</span>
-<span id="cb22-507"><a href="#cb22-507" aria-hidden="true" tabindex="-1"></a>Y    <span class="ot">&lt;-</span> <span class="fu">rnorm</span>(N, A_2 <span class="sc">+</span> L_2, <span class="fl">0.3</span>)</span>
-<span id="cb22-508"><a href="#cb22-508" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-509"><a href="#cb22-509" aria-hidden="true" tabindex="-1"></a>lmtp_data <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(L_1, A_1, L_2, A_2, Y)</span>
-<span id="cb22-510"><a href="#cb22-510" aria-hidden="true" tabindex="-1"></a><span class="fu">head</span>(lmtp_data)</span>
-<span id="cb22-511"><a href="#cb22-511" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb22-512"><a href="#cb22-512" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-513"><a href="#cb22-513" aria-hidden="true" tabindex="-1"></a>We compare two static policies for a binary treatment. One sets both treatments to zero and the other sets both to one. The following function implements the first policy.</span>
-<span id="cb22-514"><a href="#cb22-514" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-517"><a href="#cb22-517" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb22-518"><a href="#cb22-518" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: shift-fn</span></span>
-<span id="cb22-519"><a href="#cb22-519" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-520"><a href="#cb22-520" aria-hidden="true" tabindex="-1"></a>shift_zero <span class="ot">&lt;-</span> <span class="cf">function</span>(data, trt) {</span>
-<span id="cb22-521"><a href="#cb22-521" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Set treatment to 0 everywhere — for comparison to "never treat"</span></span>
-<span id="cb22-522"><a href="#cb22-522" aria-hidden="true" tabindex="-1"></a>  a <span class="ot">&lt;-</span> data[[trt]]</span>
-<span id="cb22-523"><a href="#cb22-523" aria-hidden="true" tabindex="-1"></a>  <span class="fu">rep</span>(<span class="dv">0</span>, <span class="fu">length</span>(a))</span>
-<span id="cb22-524"><a href="#cb22-524" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb22-525"><a href="#cb22-525" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb22-526"><a href="#cb22-526" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-527"><a href="#cb22-527" aria-hidden="true" tabindex="-1"></a>Then fit the LMTP estimator with <span class="in">`lmtp::lmtp_tmle`</span>:</span>
+<span id="cb22-481"><a href="#cb22-481" aria-hidden="true" tabindex="-1"></a>Given those three, the estimand has a sequential-regression form. Start at the</span>
+<span id="cb22-482"><a href="#cb22-482" aria-hidden="true" tabindex="-1"></a>last period and work backwards:</span>
+<span id="cb22-483"><a href="#cb22-483" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-484"><a href="#cb22-484" aria-hidden="true" tabindex="-1"></a>$$Q_{T+1}^{d}=Y,\qquad Q_t(a,h)=E<span class="co">[</span><span class="ot">Q_{t+1}^{d}\mid A_t=a,H_t=h</span><span class="co">]</span>,\qquad Q_t^{d}=Q_t(d_t(A_t,H_t),H_t).$$ {#eq-continuous-treatments-lmtp}</span>
+<span id="cb22-485"><a href="#cb22-485" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-486"><a href="#cb22-486" aria-hidden="true" tabindex="-1"></a>The policy mean is $E<span class="co">[</span><span class="ot">Q_1^d</span><span class="co">]</span>$. Starting at the last period, we fit each outcome regression, evaluate it at the policy dose and use that prediction as the outcome one period earlier. At the first period we average the predictions. The worked example uses longitudinal TMLE to target this mean.</span>
+<span id="cb22-487"><a href="#cb22-487" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-488"><a href="#cb22-488" aria-hidden="true" tabindex="-1"></a><span class="fu">### A two-period example</span></span>
+<span id="cb22-489"><a href="#cb22-489" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-490"><a href="#cb22-490" aria-hidden="true" tabindex="-1"></a>We simulate $N = 1500$ units over two periods. The first covariate is</span>
+<span id="cb22-491"><a href="#cb22-491" aria-hidden="true" tabindex="-1"></a>$L_1 \sim U(0,1)$ and the first treatment is a coin flip,</span>
+<span id="cb22-492"><a href="#cb22-492" aria-hidden="true" tabindex="-1"></a>$A_1 \sim \text{Bernoulli}(0.5)$. The second covariate is</span>
+<span id="cb22-493"><a href="#cb22-493" aria-hidden="true" tabindex="-1"></a>$L_2 \sim N(0.25L_1,\, 0.5^2)$, and the second treatment depends on both the</span>
+<span id="cb22-494"><a href="#cb22-494" aria-hidden="true" tabindex="-1"></a>first treatment and the current covariate,</span>
+<span id="cb22-495"><a href="#cb22-495" aria-hidden="true" tabindex="-1"></a>$A_2 \sim \text{Bernoulli}(\Lambda(0.5 - 0.2A_1 + 0.1L_2))$. The outcome is</span>
+<span id="cb22-496"><a href="#cb22-496" aria-hidden="true" tabindex="-1"></a>$Y \sim N(A_2 + L_2,\, 0.3^2)$.</span>
+<span id="cb22-497"><a href="#cb22-497" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-498"><a href="#cb22-498" aria-hidden="true" tabindex="-1"></a>The truths follow from the DGP without simulation. $L_2$ does not depend on</span>
+<span id="cb22-499"><a href="#cb22-499" aria-hidden="true" tabindex="-1"></a>$A_1$, so setting both treatments to 0 leaves</span>
+<span id="cb22-500"><a href="#cb22-500" aria-hidden="true" tabindex="-1"></a>$E<span class="co">[</span><span class="ot">Y</span><span class="co">]</span> = E<span class="co">[</span><span class="ot">L_2</span><span class="co">]</span> = 0.25 \cdot E<span class="co">[</span><span class="ot">L_1</span><span class="co">]</span> = 0.125$. Setting both to 1 gives</span>
+<span id="cb22-501"><a href="#cb22-501" aria-hidden="true" tabindex="-1"></a>$1 + 0.125 = 1.125$. And $A_1$ affects $Y$ only through $A_2$, which the policy</span>
+<span id="cb22-502"><a href="#cb22-502" aria-hidden="true" tabindex="-1"></a>fixes, so the contrast between the two policies is exactly 1.</span>
+<span id="cb22-503"><a href="#cb22-503" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-506"><a href="#cb22-506" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb22-507"><a href="#cb22-507" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: lmtp-sim</span></span>
+<span id="cb22-508"><a href="#cb22-508" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb22-509"><a href="#cb22-509" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-510"><a href="#cb22-510" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">1</span>)</span>
+<span id="cb22-511"><a href="#cb22-511" aria-hidden="true" tabindex="-1"></a>N    <span class="ot">&lt;-</span> <span class="dv">1500</span></span>
+<span id="cb22-512"><a href="#cb22-512" aria-hidden="true" tabindex="-1"></a>L_1  <span class="ot">&lt;-</span> <span class="fu">runif</span>(N, <span class="dv">0</span>, <span class="dv">1</span>)</span>
+<span id="cb22-513"><a href="#cb22-513" aria-hidden="true" tabindex="-1"></a>A_1  <span class="ot">&lt;-</span> <span class="fu">rbinom</span>(N, <span class="dv">1</span>, <span class="fl">0.5</span>)</span>
+<span id="cb22-514"><a href="#cb22-514" aria-hidden="true" tabindex="-1"></a>L_2  <span class="ot">&lt;-</span> <span class="fu">rnorm</span>(N, <span class="fl">0.25</span> <span class="sc">*</span> L_1, <span class="fl">0.5</span>)</span>
+<span id="cb22-515"><a href="#cb22-515" aria-hidden="true" tabindex="-1"></a>A_2  <span class="ot">&lt;-</span> <span class="fu">rbinom</span>(N, <span class="dv">1</span>, <span class="fu">plogis</span>(<span class="fl">0.5</span> <span class="sc">-</span> <span class="fl">0.2</span> <span class="sc">*</span> A_1 <span class="sc">+</span> <span class="fl">0.1</span> <span class="sc">*</span> L_2))</span>
+<span id="cb22-516"><a href="#cb22-516" aria-hidden="true" tabindex="-1"></a>Y    <span class="ot">&lt;-</span> <span class="fu">rnorm</span>(N, A_2 <span class="sc">+</span> L_2, <span class="fl">0.3</span>)</span>
+<span id="cb22-517"><a href="#cb22-517" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-518"><a href="#cb22-518" aria-hidden="true" tabindex="-1"></a>lmtp_data <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(L_1, A_1, L_2, A_2, Y)</span>
+<span id="cb22-519"><a href="#cb22-519" aria-hidden="true" tabindex="-1"></a><span class="fu">head</span>(lmtp_data)</span>
+<span id="cb22-520"><a href="#cb22-520" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb22-521"><a href="#cb22-521" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-522"><a href="#cb22-522" aria-hidden="true" tabindex="-1"></a>We compare two static policies for a binary treatment. One sets both treatments to zero and the other sets both to one. The following function implements the first policy.</span>
+<span id="cb22-523"><a href="#cb22-523" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-526"><a href="#cb22-526" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb22-527"><a href="#cb22-527" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: shift-fn</span></span>
 <span id="cb22-528"><a href="#cb22-528" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-531"><a href="#cb22-531" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb22-532"><a href="#cb22-532" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: lmtp-fit</span></span>
-<span id="cb22-533"><a href="#cb22-533" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
-<span id="cb22-534"><a href="#cb22-534" aria-hidden="true" tabindex="-1"></a><span class="co">#| warning: false</span></span>
+<span id="cb22-529"><a href="#cb22-529" aria-hidden="true" tabindex="-1"></a>shift_zero <span class="ot">&lt;-</span> <span class="cf">function</span>(data, trt) {</span>
+<span id="cb22-530"><a href="#cb22-530" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Set treatment to 0 everywhere — for comparison to "never treat"</span></span>
+<span id="cb22-531"><a href="#cb22-531" aria-hidden="true" tabindex="-1"></a>  a <span class="ot">&lt;-</span> data[[trt]]</span>
+<span id="cb22-532"><a href="#cb22-532" aria-hidden="true" tabindex="-1"></a>  <span class="fu">rep</span>(<span class="dv">0</span>, <span class="fu">length</span>(a))</span>
+<span id="cb22-533"><a href="#cb22-533" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb22-534"><a href="#cb22-534" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb22-535"><a href="#cb22-535" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-536"><a href="#cb22-536" aria-hidden="true" tabindex="-1"></a><span class="co"># TMLE-based LMTP estimator with super-learners for nuisance functions</span></span>
-<span id="cb22-537"><a href="#cb22-537" aria-hidden="true" tabindex="-1"></a><span class="co"># (using SL.glm to keep it fast; in practice use richer SL libraries)</span></span>
-<span id="cb22-538"><a href="#cb22-538" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">511</span>)   <span class="co"># cross-fitting folds are random</span></span>
-<span id="cb22-539"><a href="#cb22-539" aria-hidden="true" tabindex="-1"></a>lmtp_fit <span class="ot">&lt;-</span> <span class="fu">lmtp_tmle</span>(</span>
-<span id="cb22-540"><a href="#cb22-540" aria-hidden="true" tabindex="-1"></a>  <span class="at">data       =</span> lmtp_data,</span>
-<span id="cb22-541"><a href="#cb22-541" aria-hidden="true" tabindex="-1"></a>  <span class="at">trt        =</span> <span class="fu">c</span>(<span class="st">"A_1"</span>, <span class="st">"A_2"</span>),</span>
-<span id="cb22-542"><a href="#cb22-542" aria-hidden="true" tabindex="-1"></a>  <span class="at">outcome    =</span> <span class="st">"Y"</span>,</span>
-<span id="cb22-543"><a href="#cb22-543" aria-hidden="true" tabindex="-1"></a>  <span class="at">baseline   =</span> <span class="cn">NULL</span>,</span>
-<span id="cb22-544"><a href="#cb22-544" aria-hidden="true" tabindex="-1"></a>  <span class="at">time_vary  =</span> <span class="fu">list</span>(<span class="fu">c</span>(<span class="st">"L_1"</span>), <span class="fu">c</span>(<span class="st">"L_2"</span>)),</span>
-<span id="cb22-545"><a href="#cb22-545" aria-hidden="true" tabindex="-1"></a>  <span class="at">shift      =</span> shift_zero,</span>
-<span id="cb22-546"><a href="#cb22-546" aria-hidden="true" tabindex="-1"></a>  <span class="at">outcome_type =</span> <span class="st">"continuous"</span>,</span>
-<span id="cb22-547"><a href="#cb22-547" aria-hidden="true" tabindex="-1"></a>  <span class="at">learners_outcome =</span> <span class="fu">c</span>(<span class="st">"SL.glm"</span>),</span>
-<span id="cb22-548"><a href="#cb22-548" aria-hidden="true" tabindex="-1"></a>  <span class="at">learners_trt     =</span> <span class="fu">c</span>(<span class="st">"SL.glm"</span>),</span>
-<span id="cb22-549"><a href="#cb22-549" aria-hidden="true" tabindex="-1"></a>  <span class="at">folds =</span> <span class="dv">2</span></span>
-<span id="cb22-550"><a href="#cb22-550" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb22-551"><a href="#cb22-551" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-552"><a href="#cb22-552" aria-hidden="true" tabindex="-1"></a><span class="co"># tidy() gives the estimate, SE, and CI as a data frame</span></span>
-<span id="cb22-553"><a href="#cb22-553" aria-hidden="true" tabindex="-1"></a><span class="co"># (the styled console print does not render cleanly in the book)</span></span>
-<span id="cb22-554"><a href="#cb22-554" aria-hidden="true" tabindex="-1"></a><span class="fu">tidy</span>(lmtp_fit)</span>
-<span id="cb22-555"><a href="#cb22-555" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb22-556"><a href="#cb22-556" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-557"><a href="#cb22-557" aria-hidden="true" tabindex="-1"></a>The set-to-zero policy gives 0.117 with a standard error of 0.0251 and a 95%</span>
-<span id="cb22-558"><a href="#cb22-558" aria-hidden="true" tabindex="-1"></a>interval of $<span class="co">[</span><span class="ot">0.068, 0.166</span><span class="co">]</span>$, which covers the true 0.125.</span>
-<span id="cb22-559"><a href="#cb22-559" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-560"><a href="#cb22-560" aria-hidden="true" tabindex="-1"></a>The useful part of <span class="in">`lmtp`</span> is that it handles the time-ordering of</span>
-<span id="cb22-561"><a href="#cb22-561" aria-hidden="true" tabindex="-1"></a>covariates, treatments, and outcomes: $L_2$ is a post-treatment covariate for</span>
-<span id="cb22-562"><a href="#cb22-562" aria-hidden="true" tabindex="-1"></a>$A_1$ and a pre-treatment covariate for $A_2$, and the estimator has to respect</span>
-<span id="cb22-563"><a href="#cb22-563" aria-hidden="true" tabindex="-1"></a>that ordering rather than conditioning on $L_2$ throughout.</span>
-<span id="cb22-564"><a href="#cb22-564" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-565"><a href="#cb22-565" aria-hidden="true" tabindex="-1"></a><span class="fu">### Contrasts between policies</span></span>
-<span id="cb22-566"><a href="#cb22-566" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-567"><a href="#cb22-567" aria-hidden="true" tabindex="-1"></a>We can also compare two policies, such as "set to 0" versus "set to 1":</span>
+<span id="cb22-536"><a href="#cb22-536" aria-hidden="true" tabindex="-1"></a>Then fit the LMTP estimator with <span class="in">`lmtp::lmtp_tmle`</span>:</span>
+<span id="cb22-537"><a href="#cb22-537" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-540"><a href="#cb22-540" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb22-541"><a href="#cb22-541" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: lmtp-fit</span></span>
+<span id="cb22-542"><a href="#cb22-542" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb22-543"><a href="#cb22-543" aria-hidden="true" tabindex="-1"></a><span class="co">#| warning: false</span></span>
+<span id="cb22-544"><a href="#cb22-544" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-545"><a href="#cb22-545" aria-hidden="true" tabindex="-1"></a><span class="co"># TMLE-based LMTP estimator with super-learners for nuisance functions</span></span>
+<span id="cb22-546"><a href="#cb22-546" aria-hidden="true" tabindex="-1"></a><span class="co"># (using SL.glm to keep it fast; in practice use richer SL libraries)</span></span>
+<span id="cb22-547"><a href="#cb22-547" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">511</span>)   <span class="co"># cross-fitting folds are random</span></span>
+<span id="cb22-548"><a href="#cb22-548" aria-hidden="true" tabindex="-1"></a>lmtp_fit <span class="ot">&lt;-</span> <span class="fu">lmtp_tmle</span>(</span>
+<span id="cb22-549"><a href="#cb22-549" aria-hidden="true" tabindex="-1"></a>  <span class="at">data       =</span> lmtp_data,</span>
+<span id="cb22-550"><a href="#cb22-550" aria-hidden="true" tabindex="-1"></a>  <span class="at">trt        =</span> <span class="fu">c</span>(<span class="st">"A_1"</span>, <span class="st">"A_2"</span>),</span>
+<span id="cb22-551"><a href="#cb22-551" aria-hidden="true" tabindex="-1"></a>  <span class="at">outcome    =</span> <span class="st">"Y"</span>,</span>
+<span id="cb22-552"><a href="#cb22-552" aria-hidden="true" tabindex="-1"></a>  <span class="at">baseline   =</span> <span class="cn">NULL</span>,</span>
+<span id="cb22-553"><a href="#cb22-553" aria-hidden="true" tabindex="-1"></a>  <span class="at">time_vary  =</span> <span class="fu">list</span>(<span class="fu">c</span>(<span class="st">"L_1"</span>), <span class="fu">c</span>(<span class="st">"L_2"</span>)),</span>
+<span id="cb22-554"><a href="#cb22-554" aria-hidden="true" tabindex="-1"></a>  <span class="at">shift      =</span> shift_zero,</span>
+<span id="cb22-555"><a href="#cb22-555" aria-hidden="true" tabindex="-1"></a>  <span class="at">outcome_type =</span> <span class="st">"continuous"</span>,</span>
+<span id="cb22-556"><a href="#cb22-556" aria-hidden="true" tabindex="-1"></a>  <span class="at">learners_outcome =</span> <span class="fu">c</span>(<span class="st">"SL.glm"</span>),</span>
+<span id="cb22-557"><a href="#cb22-557" aria-hidden="true" tabindex="-1"></a>  <span class="at">learners_trt     =</span> <span class="fu">c</span>(<span class="st">"SL.glm"</span>),</span>
+<span id="cb22-558"><a href="#cb22-558" aria-hidden="true" tabindex="-1"></a>  <span class="at">folds =</span> <span class="dv">2</span></span>
+<span id="cb22-559"><a href="#cb22-559" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb22-560"><a href="#cb22-560" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-561"><a href="#cb22-561" aria-hidden="true" tabindex="-1"></a><span class="co"># tidy() gives the estimate, SE, and CI as a data frame</span></span>
+<span id="cb22-562"><a href="#cb22-562" aria-hidden="true" tabindex="-1"></a><span class="co"># (the styled console print does not render cleanly in the book)</span></span>
+<span id="cb22-563"><a href="#cb22-563" aria-hidden="true" tabindex="-1"></a><span class="fu">tidy</span>(lmtp_fit)</span>
+<span id="cb22-564"><a href="#cb22-564" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb22-565"><a href="#cb22-565" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-566"><a href="#cb22-566" aria-hidden="true" tabindex="-1"></a>The set-to-zero policy gives 0.117 with a standard error of 0.0251 and a 95%</span>
+<span id="cb22-567"><a href="#cb22-567" aria-hidden="true" tabindex="-1"></a>interval of $<span class="co">[</span><span class="ot">0.068, 0.166</span><span class="co">]</span>$, which covers the true 0.125.</span>
 <span id="cb22-568"><a href="#cb22-568" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-571"><a href="#cb22-571" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb22-572"><a href="#cb22-572" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: lmtp-contrast</span></span>
-<span id="cb22-573"><a href="#cb22-573" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
-<span id="cb22-574"><a href="#cb22-574" aria-hidden="true" tabindex="-1"></a><span class="co">#| warning: false</span></span>
+<span id="cb22-569"><a href="#cb22-569" aria-hidden="true" tabindex="-1"></a>The useful part of <span class="in">`lmtp`</span> is that it handles the time-ordering of</span>
+<span id="cb22-570"><a href="#cb22-570" aria-hidden="true" tabindex="-1"></a>covariates, treatments, and outcomes: $L_2$ is a post-treatment covariate for</span>
+<span id="cb22-571"><a href="#cb22-571" aria-hidden="true" tabindex="-1"></a>$A_1$ and a pre-treatment covariate for $A_2$, and the estimator has to respect</span>
+<span id="cb22-572"><a href="#cb22-572" aria-hidden="true" tabindex="-1"></a>that ordering rather than conditioning on $L_2$ throughout.</span>
+<span id="cb22-573"><a href="#cb22-573" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-574"><a href="#cb22-574" aria-hidden="true" tabindex="-1"></a><span class="fu">### Contrasts between policies</span></span>
 <span id="cb22-575"><a href="#cb22-575" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-576"><a href="#cb22-576" aria-hidden="true" tabindex="-1"></a>shift_one <span class="ot">&lt;-</span> <span class="cf">function</span>(data, trt) {</span>
-<span id="cb22-577"><a href="#cb22-577" aria-hidden="true" tabindex="-1"></a>  a <span class="ot">&lt;-</span> data[[trt]]</span>
-<span id="cb22-578"><a href="#cb22-578" aria-hidden="true" tabindex="-1"></a>  <span class="fu">rep</span>(<span class="dv">1</span>, <span class="fu">length</span>(a))</span>
-<span id="cb22-579"><a href="#cb22-579" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb22-580"><a href="#cb22-580" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-581"><a href="#cb22-581" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">510</span>)   <span class="co"># cross-fitting folds are random</span></span>
-<span id="cb22-582"><a href="#cb22-582" aria-hidden="true" tabindex="-1"></a>lmtp_one <span class="ot">&lt;-</span> <span class="fu">lmtp_tmle</span>(</span>
-<span id="cb22-583"><a href="#cb22-583" aria-hidden="true" tabindex="-1"></a>  <span class="at">data       =</span> lmtp_data,</span>
-<span id="cb22-584"><a href="#cb22-584" aria-hidden="true" tabindex="-1"></a>  <span class="at">trt        =</span> <span class="fu">c</span>(<span class="st">"A_1"</span>, <span class="st">"A_2"</span>),</span>
-<span id="cb22-585"><a href="#cb22-585" aria-hidden="true" tabindex="-1"></a>  <span class="at">outcome    =</span> <span class="st">"Y"</span>,</span>
-<span id="cb22-586"><a href="#cb22-586" aria-hidden="true" tabindex="-1"></a>  <span class="at">baseline   =</span> <span class="cn">NULL</span>,</span>
-<span id="cb22-587"><a href="#cb22-587" aria-hidden="true" tabindex="-1"></a>  <span class="at">time_vary  =</span> <span class="fu">list</span>(<span class="fu">c</span>(<span class="st">"L_1"</span>), <span class="fu">c</span>(<span class="st">"L_2"</span>)),</span>
-<span id="cb22-588"><a href="#cb22-588" aria-hidden="true" tabindex="-1"></a>  <span class="at">shift      =</span> shift_one,</span>
-<span id="cb22-589"><a href="#cb22-589" aria-hidden="true" tabindex="-1"></a>  <span class="at">outcome_type =</span> <span class="st">"continuous"</span>,</span>
-<span id="cb22-590"><a href="#cb22-590" aria-hidden="true" tabindex="-1"></a>  <span class="at">learners_outcome =</span> <span class="fu">c</span>(<span class="st">"SL.glm"</span>),</span>
-<span id="cb22-591"><a href="#cb22-591" aria-hidden="true" tabindex="-1"></a>  <span class="at">learners_trt     =</span> <span class="fu">c</span>(<span class="st">"SL.glm"</span>),</span>
-<span id="cb22-592"><a href="#cb22-592" aria-hidden="true" tabindex="-1"></a>  <span class="at">folds =</span> <span class="dv">2</span></span>
-<span id="cb22-593"><a href="#cb22-593" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb22-594"><a href="#cb22-594" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-595"><a href="#cb22-595" aria-hidden="true" tabindex="-1"></a>contrast <span class="ot">&lt;-</span> <span class="fu">lmtp_contrast</span>(lmtp_one, <span class="at">ref =</span> lmtp_fit)</span>
-<span id="cb22-596"><a href="#cb22-596" aria-hidden="true" tabindex="-1"></a><span class="fu">as.data.frame</span>(contrast<span class="sc">$</span>estimates)</span>
-<span id="cb22-597"><a href="#cb22-597" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb22-598"><a href="#cb22-598" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-599"><a href="#cb22-599" aria-hidden="true" tabindex="-1"></a>The contrast is the difference between the two policy-specific mean outcomes.</span>
-<span id="cb22-600"><a href="#cb22-600" aria-hidden="true" tabindex="-1"></a>Treat-always gives 1.109 against a true 1.125, treat-never gives 0.117 against</span>
-<span id="cb22-601"><a href="#cb22-601" aria-hidden="true" tabindex="-1"></a>a true 0.125, and their difference is 0.9921 with a standard error of 0.0347</span>
-<span id="cb22-602"><a href="#cb22-602" aria-hidden="true" tabindex="-1"></a>and a 95% interval of $<span class="co">[</span><span class="ot">0.924, 1.060</span><span class="co">]</span>$. The true contrast is exactly 1, and the</span>
-<span id="cb22-603"><a href="#cb22-603" aria-hidden="true" tabindex="-1"></a>interval covers it.</span>
-<span id="cb22-604"><a href="#cb22-604" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-605"><a href="#cb22-605" aria-hidden="true" tabindex="-1"></a><span class="fu">## Choosing among the three</span></span>
-<span id="cb22-606"><a href="#cb22-606" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-607"><a href="#cb22-607" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Method <span class="pp">|</span> Strengths <span class="pp">|</span> Weaknesses <span class="pp">|</span></span>
-<span id="cb22-608"><a href="#cb22-608" aria-hidden="true" tabindex="-1"></a><span class="pp">|---|---|---|</span></span>
-<span id="cb22-609"><a href="#cb22-609" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **GPS (Hirano-Imbens)** <span class="pp">|</span> Conceptually transparent; widely understood <span class="pp">|</span> Parametric assumptions on the GPS and the outcome-GPS regression; sensitive to their misspecification <span class="pp">|</span></span>
-<span id="cb22-610"><a href="#cb22-610" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **Doubly-robust** (kernel AIPW) <span class="pp">|</span> Consistent if either nuisance is correct, and can attain nonparametric oracle rates, under the bandwidth, smoothness, and nuisance-rate conditions the formal estimator requires <span class="pp">|</span> More complex; the construction shown above conveys the intuition rather than establishing those guarantees; nuisance models need careful tuning; sensitive to bandwidth <span class="pp">|</span></span>
-<span id="cb22-611"><a href="#cb22-611" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **LMTP** <span class="pp">|</span> Handles continuous + multivalued + time-varying uniformly; respects positivity <span class="pp">|</span> More setup; requires defining a shift function <span class="pp">|</span></span>
-<span id="cb22-612"><a href="#cb22-612" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-613"><a href="#cb22-613" aria-hidden="true" tabindex="-1"></a>In practice:</span>
-<span id="cb22-614"><a href="#cb22-614" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-615"><a href="#cb22-615" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>For a simple cross-sectional continuous treatment with good overlap, GPS</span>
-<span id="cb22-616"><a href="#cb22-616" aria-hidden="true" tabindex="-1"></a>  or the Kennedy DR estimator is a natural start.</span>
-<span id="cb22-617"><a href="#cb22-617" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>For time-varying treatments or policy shifts, use LMTP.</span>
-<span id="cb22-618"><a href="#cb22-618" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>For multivalued treatments, use a multinomial propensity model and the</span>
-<span id="cb22-619"><a href="#cb22-619" aria-hidden="true" tabindex="-1"></a>  same adjustment logic.</span>
-<span id="cb22-620"><a href="#cb22-620" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-621"><a href="#cb22-621" aria-hidden="true" tabindex="-1"></a><span class="fu">## When to use these methods</span></span>
-<span id="cb22-622"><a href="#cb22-622" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-623"><a href="#cb22-623" aria-hidden="true" tabindex="-1"></a>These methods are useful when:</span>
-<span id="cb22-624"><a href="#cb22-624" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-625"><a href="#cb22-625" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>Treatment has more than two values.</span>
-<span id="cb22-626"><a href="#cb22-626" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>The research question is about the shape of the dose-response curve.</span>
-<span id="cb22-627"><a href="#cb22-627" aria-hidden="true" tabindex="-1"></a><span class="ss">3. </span>The intervention is better described as shifting treatment than setting</span>
-<span id="cb22-628"><a href="#cb22-628" aria-hidden="true" tabindex="-1"></a>   treatment to a fixed value.</span>
+<span id="cb22-576"><a href="#cb22-576" aria-hidden="true" tabindex="-1"></a>We can also compare two policies, such as "set to 0" versus "set to 1":</span>
+<span id="cb22-577"><a href="#cb22-577" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-580"><a href="#cb22-580" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb22-581"><a href="#cb22-581" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: lmtp-contrast</span></span>
+<span id="cb22-582"><a href="#cb22-582" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb22-583"><a href="#cb22-583" aria-hidden="true" tabindex="-1"></a><span class="co">#| warning: false</span></span>
+<span id="cb22-584"><a href="#cb22-584" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-585"><a href="#cb22-585" aria-hidden="true" tabindex="-1"></a>shift_one <span class="ot">&lt;-</span> <span class="cf">function</span>(data, trt) {</span>
+<span id="cb22-586"><a href="#cb22-586" aria-hidden="true" tabindex="-1"></a>  a <span class="ot">&lt;-</span> data[[trt]]</span>
+<span id="cb22-587"><a href="#cb22-587" aria-hidden="true" tabindex="-1"></a>  <span class="fu">rep</span>(<span class="dv">1</span>, <span class="fu">length</span>(a))</span>
+<span id="cb22-588"><a href="#cb22-588" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb22-589"><a href="#cb22-589" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-590"><a href="#cb22-590" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">510</span>)   <span class="co"># cross-fitting folds are random</span></span>
+<span id="cb22-591"><a href="#cb22-591" aria-hidden="true" tabindex="-1"></a>lmtp_one <span class="ot">&lt;-</span> <span class="fu">lmtp_tmle</span>(</span>
+<span id="cb22-592"><a href="#cb22-592" aria-hidden="true" tabindex="-1"></a>  <span class="at">data       =</span> lmtp_data,</span>
+<span id="cb22-593"><a href="#cb22-593" aria-hidden="true" tabindex="-1"></a>  <span class="at">trt        =</span> <span class="fu">c</span>(<span class="st">"A_1"</span>, <span class="st">"A_2"</span>),</span>
+<span id="cb22-594"><a href="#cb22-594" aria-hidden="true" tabindex="-1"></a>  <span class="at">outcome    =</span> <span class="st">"Y"</span>,</span>
+<span id="cb22-595"><a href="#cb22-595" aria-hidden="true" tabindex="-1"></a>  <span class="at">baseline   =</span> <span class="cn">NULL</span>,</span>
+<span id="cb22-596"><a href="#cb22-596" aria-hidden="true" tabindex="-1"></a>  <span class="at">time_vary  =</span> <span class="fu">list</span>(<span class="fu">c</span>(<span class="st">"L_1"</span>), <span class="fu">c</span>(<span class="st">"L_2"</span>)),</span>
+<span id="cb22-597"><a href="#cb22-597" aria-hidden="true" tabindex="-1"></a>  <span class="at">shift      =</span> shift_one,</span>
+<span id="cb22-598"><a href="#cb22-598" aria-hidden="true" tabindex="-1"></a>  <span class="at">outcome_type =</span> <span class="st">"continuous"</span>,</span>
+<span id="cb22-599"><a href="#cb22-599" aria-hidden="true" tabindex="-1"></a>  <span class="at">learners_outcome =</span> <span class="fu">c</span>(<span class="st">"SL.glm"</span>),</span>
+<span id="cb22-600"><a href="#cb22-600" aria-hidden="true" tabindex="-1"></a>  <span class="at">learners_trt     =</span> <span class="fu">c</span>(<span class="st">"SL.glm"</span>),</span>
+<span id="cb22-601"><a href="#cb22-601" aria-hidden="true" tabindex="-1"></a>  <span class="at">folds =</span> <span class="dv">2</span></span>
+<span id="cb22-602"><a href="#cb22-602" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb22-603"><a href="#cb22-603" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-604"><a href="#cb22-604" aria-hidden="true" tabindex="-1"></a>contrast <span class="ot">&lt;-</span> <span class="fu">lmtp_contrast</span>(lmtp_one, <span class="at">ref =</span> lmtp_fit)</span>
+<span id="cb22-605"><a href="#cb22-605" aria-hidden="true" tabindex="-1"></a><span class="fu">as.data.frame</span>(contrast<span class="sc">$</span>estimates)</span>
+<span id="cb22-606"><a href="#cb22-606" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb22-607"><a href="#cb22-607" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-608"><a href="#cb22-608" aria-hidden="true" tabindex="-1"></a>The contrast is the difference between the two policy-specific mean outcomes.</span>
+<span id="cb22-609"><a href="#cb22-609" aria-hidden="true" tabindex="-1"></a>Treat-always gives 1.109 against a true 1.125, treat-never gives 0.117 against</span>
+<span id="cb22-610"><a href="#cb22-610" aria-hidden="true" tabindex="-1"></a>a true 0.125, and their difference is 0.9921 with a standard error of 0.0347</span>
+<span id="cb22-611"><a href="#cb22-611" aria-hidden="true" tabindex="-1"></a>and a 95% interval of $<span class="co">[</span><span class="ot">0.924, 1.060</span><span class="co">]</span>$. The true contrast is exactly 1, and the</span>
+<span id="cb22-612"><a href="#cb22-612" aria-hidden="true" tabindex="-1"></a>interval covers it.</span>
+<span id="cb22-613"><a href="#cb22-613" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-614"><a href="#cb22-614" aria-hidden="true" tabindex="-1"></a><span class="fu">## Choosing among the three</span></span>
+<span id="cb22-615"><a href="#cb22-615" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-616"><a href="#cb22-616" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Method <span class="pp">|</span> Strengths <span class="pp">|</span> Weaknesses <span class="pp">|</span></span>
+<span id="cb22-617"><a href="#cb22-617" aria-hidden="true" tabindex="-1"></a><span class="pp">|---|---|---|</span></span>
+<span id="cb22-618"><a href="#cb22-618" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **GPS (Hirano-Imbens)** <span class="pp">|</span> Conceptually transparent; widely understood <span class="pp">|</span> Parametric assumptions on the GPS and the outcome-GPS regression; sensitive to their misspecification <span class="pp">|</span></span>
+<span id="cb22-619"><a href="#cb22-619" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **Doubly-robust** (kernel AIPW) <span class="pp">|</span> Consistent if either nuisance is correct, and can attain nonparametric oracle rates, under the bandwidth, smoothness, and nuisance-rate conditions the formal estimator requires <span class="pp">|</span> More complex; the construction shown above conveys the intuition rather than establishing those guarantees; nuisance models need careful tuning; sensitive to bandwidth <span class="pp">|</span></span>
+<span id="cb22-620"><a href="#cb22-620" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **LMTP** <span class="pp">|</span> Handles continuous + multivalued + time-varying uniformly; respects positivity <span class="pp">|</span> More setup; requires defining a shift function <span class="pp">|</span></span>
+<span id="cb22-621"><a href="#cb22-621" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-622"><a href="#cb22-622" aria-hidden="true" tabindex="-1"></a>In practice:</span>
+<span id="cb22-623"><a href="#cb22-623" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-624"><a href="#cb22-624" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>For a simple cross-sectional continuous treatment with good overlap, GPS</span>
+<span id="cb22-625"><a href="#cb22-625" aria-hidden="true" tabindex="-1"></a>  or the Kennedy DR estimator is a natural start.</span>
+<span id="cb22-626"><a href="#cb22-626" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>For time-varying treatments or policy shifts, use LMTP.</span>
+<span id="cb22-627"><a href="#cb22-627" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>For multivalued treatments, use a multinomial propensity model and the</span>
+<span id="cb22-628"><a href="#cb22-628" aria-hidden="true" tabindex="-1"></a>  same adjustment logic.</span>
 <span id="cb22-629"><a href="#cb22-629" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-630"><a href="#cb22-630" aria-hidden="true" tabindex="-1"></a>For strictly binary, single-time-period problems, the standard</span>
-<span id="cb22-631"><a href="#cb22-631" aria-hidden="true" tabindex="-1"></a><span class="co">[</span><span class="ot">Estimation</span><span class="co">](estimation.qmd)</span> and <span class="co">[</span><span class="ot">Heterogeneous Effects</span><span class="co">](heterogeneous-effects.qmd)</span></span>
-<span id="cb22-632"><a href="#cb22-632" aria-hidden="true" tabindex="-1"></a>methods are sufficient.</span>
+<span id="cb22-630"><a href="#cb22-630" aria-hidden="true" tabindex="-1"></a><span class="fu">## When to use these methods</span></span>
+<span id="cb22-631"><a href="#cb22-631" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-632"><a href="#cb22-632" aria-hidden="true" tabindex="-1"></a>These methods are useful when:</span>
 <span id="cb22-633"><a href="#cb22-633" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-634"><a href="#cb22-634" aria-hidden="true" tabindex="-1"></a><span class="fu">## Summary</span></span>
-<span id="cb22-635"><a href="#cb22-635" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-636"><a href="#cb22-636" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Continuous and multivalued treatments usually require a dose-response</span>
-<span id="cb22-637"><a href="#cb22-637" aria-hidden="true" tabindex="-1"></a>  curve, not a single coefficient.</span>
-<span id="cb22-638"><a href="#cb22-638" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>GPS extends propensity-score logic to continuous treatments by modeling</span>
-<span id="cb22-639"><a href="#cb22-639" aria-hidden="true" tabindex="-1"></a>  the density of treatment given covariates.</span>
-<span id="cb22-640"><a href="#cb22-640" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Kennedy's DR estimator adds an outcome model to the GPS.</span>
-<span id="cb22-641"><a href="#cb22-641" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>LMTP is useful when the intervention is a policy shift or when treatment is</span>
-<span id="cb22-642"><a href="#cb22-642" aria-hidden="true" tabindex="-1"></a>  time-varying.</span>
+<span id="cb22-634"><a href="#cb22-634" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>Treatment has more than two values.</span>
+<span id="cb22-635"><a href="#cb22-635" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>The research question is about the shape of the dose-response curve.</span>
+<span id="cb22-636"><a href="#cb22-636" aria-hidden="true" tabindex="-1"></a><span class="ss">3. </span>The intervention is better described as shifting treatment than setting</span>
+<span id="cb22-637"><a href="#cb22-637" aria-hidden="true" tabindex="-1"></a>   treatment to a fixed value.</span>
+<span id="cb22-638"><a href="#cb22-638" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-639"><a href="#cb22-639" aria-hidden="true" tabindex="-1"></a>For strictly binary, single-time-period problems, the standard</span>
+<span id="cb22-640"><a href="#cb22-640" aria-hidden="true" tabindex="-1"></a><span class="co">[</span><span class="ot">Estimation</span><span class="co">](estimation.qmd)</span> and <span class="co">[</span><span class="ot">Heterogeneous Effects</span><span class="co">](heterogeneous-effects.qmd)</span></span>
+<span id="cb22-641"><a href="#cb22-641" aria-hidden="true" tabindex="-1"></a>methods are sufficient.</span>
+<span id="cb22-642"><a href="#cb22-642" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-643"><a href="#cb22-643" aria-hidden="true" tabindex="-1"></a><span class="fu">## Summary</span></span>
+<span id="cb22-644"><a href="#cb22-644" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-645"><a href="#cb22-645" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Continuous and multivalued treatments usually require a dose-response</span>
+<span id="cb22-646"><a href="#cb22-646" aria-hidden="true" tabindex="-1"></a>  curve, not a single coefficient.</span>
+<span id="cb22-647"><a href="#cb22-647" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>GPS extends propensity-score logic to continuous treatments by modeling</span>
+<span id="cb22-648"><a href="#cb22-648" aria-hidden="true" tabindex="-1"></a>  the density of treatment given covariates.</span>
+<span id="cb22-649"><a href="#cb22-649" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Kennedy's DR estimator adds an outcome model to the GPS.</span>
+<span id="cb22-650"><a href="#cb22-650" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>LMTP is useful when the intervention is a policy shift or when treatment is</span>
+<span id="cb22-651"><a href="#cb22-651" aria-hidden="true" tabindex="-1"></a>  time-varying.</span>
 </code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
 </div></div></div></div></div>
 </div> <!-- /content -->

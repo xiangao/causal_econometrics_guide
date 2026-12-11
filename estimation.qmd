@@ -140,6 +140,22 @@ Answers:
 1.  Omitting the interactions gives a common fitted contrast. In the 401(k) data, regressing assets on participation, income and age gives a participation coefficient of \$`r format(round(coef(lm(net_tfa ~ p401 + inc + age, pension))[["p401"]]), big.mark=",")`. The interacted model gives \$14,160 when we average its fitted contrasts over participants. To see why targets can differ, consider a regression with a separate intercept for each covariate stratum and one common treatment slope. A stratum with population share $f_x$ and treatment probability $p_x$ contributes weight proportional to $f_x p_x(1-p_x)$ to that slope. The ATE instead weights contrasts by $f_x$, and the ATT by $f_x p_x$ after normalization. If treatment probability is constant across strata, all three averages agree even when effects vary and fewer than half receive treatment. With varying probabilities, the choice of weights can matter [@sloczynski-2022]. The stratum formula applies to saturated stratum controls. The 401(k) regression uses linear income and age terms.
 2.  Without centering, the coefficient on treatment in the interacted model is the fitted contrast at zero income and zero age. We can still average the fitted contrasts over participants for the ATT or over all households for the ATE, under the identification and regression assumptions above.
 
+For the linear income and age specification we can recover the difference directly. Regress participation on income and age, and let $r_i$ be the participation residual. The additive coefficient averages the interacted model’s fitted contrasts among participants with weights proportional to $r_i$. This follows by partialling out income and age. The participant average gives each participant equal weight.
+
+```{r ra-weight-difference}
+treated <- pension$p401 == 1
+r <- residuals(lm(p401 ~ inc + age, pension))[treated]
+interaction_terms <- coef(lm_ra)[c("p401:inc_dm", "p401:age_dm")]
+shifts <- vapply(pension[treated, c("inc", "age")], function(x) {
+  weighted.mean(x, r) - mean(x)
+}, numeric(1))
+contributions <- unname(interaction_terms) * shifts
+common <- coef(lm(net_tfa ~ p401 + inc + age, pension))[["p401"]]
+stopifnot(abs(sum(contributions) - (common - coef(lm_ra)[["p401"]])) < 1e-7)
+```
+
+The change in income weighting lowers the fitted contrast by \$1,876, and the change in age weighting lowers it by another \$179. Together they account for the \$2,055 difference. In these data some participant residuals are negative, so this regression-weighted average uses signed weights.
+
 ## IPW
 
 Under unconfoundedness and overlap,

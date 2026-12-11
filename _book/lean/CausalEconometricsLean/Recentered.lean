@@ -139,4 +139,15 @@ theorem reshuffleDisconnected (b : ℝ) :
     · nlinarith [mul_nonneg_of_nonpos_of_nonpos (show 3*b-2 ≤ 0 by linarith) (show b-2 ≤ 0 by linarith)]
     · nlinarith [mul_nonneg (show 0 ≤ 3*b-2 by linarith) (show 0 ≤ b-2 by linarith)]
 
+/-- At a slope that zeros the observed moment, every simulated statistic
+counts (including ties), so the chapter's plus-one p-value equals one. -/
+theorem reshuffleAtIV {I : Type*} [Fintype I] (sim : I → ℝ)
+    (a b c v : ℝ) (zeroMoment : a = b*c) (nonneg : ∀ i, 0 ≤ sim i) :
+    ((1 + ((Finset.univ.filter (fun i => |a-b*c|/v ≤ sim i)).card : ℝ)) /
+      (Fintype.card I + 1) : ℝ) = 1 := by
+  classical
+  simp [zeroMoment, nonneg, add_comm, show (0 : ℝ) < 1 + Fintype.card I by positivity,
+    show (1 : ℝ) + Fintype.card I ≠ 0 by positivity,
+    show (Fintype.card I : ℝ) + 1 ≠ 0 by positivity]
+
 end CausalEconometrics.Recentered

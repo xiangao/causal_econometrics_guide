@@ -816,4 +816,50 @@ by one minus twice the flip probability. -/
 theorem rootFlipContrast (a b ε : ℝ) :
     (a*(1-ε)+(1-a)*ε) - (b*(1-ε)+(1-b)*ε) = (1-2*ε)*(a-b) := by ring
 
+/-- Noise at every routed vertex gives a unique noise vector for every
+desired output, conditional on the source. Its total parity is the only
+change to the parity at the sinks. -/
+theorem noisyForestChannel {V : Type*} [Fintype V] [DecidableEq V]
+    (next : V → Option V) (rank : V → Nat)
+    (order : ∀ u v, next u = some v → rank u < rank v) (src : V → ZMod 2) :
+    let run := fun noise : V → ZMod 2 =>
+      forestResponse next rank order (fun v => src v + noise v)
+    Function.Bijective run ∧ ∀ noise,
+      (∑ v, if next v = none then run noise v else 0) = (∑ v, src v) + ∑ v, noise v := by
+  intro run
+  have equations (n : V → ZMod 2) := (forestSolution next rank order
+    (fun v => src v + n v) (run n)).mpr rfl
+  constructor
+  · constructor
+    · intro a b eq
+      funext v
+      have h := equations a v
+      rw [eq] at h
+      exact add_left_cancel (add_left_cancel (h.symm.trans (equations b v)))
+    · intro w
+      let n := fun v => w v - (∑ u, if next u = some v then w u else 0) - src v
+      refine ⟨n, Eq.symm ((forestSolution next rank order _ w).mp ?_)⟩
+      intro v
+      dsimp [n]
+      abel
+  · intro n
+    have h := forestRootParity (E := Empty) next Empty.elim Empty.elim Empty.elim
+      (run n) (fun v => src v + n v) (fun v => by simpa using equations n v)
+    simpa [Finset.sum_add_distrib] using h
+
+/-- Passing two parity risks through the same finite sequence of independent
+flips attenuates their difference by the product of the individual factors. -/
+theorem independentParityContrast (rates : List ℝ) (a b : ℝ) :
+    let flip := fun (p ε : ℝ) => p*(1-ε)+(1-p)*ε
+    rates.foldl flip a - rates.foldl flip b =
+      (rates.map (fun ε => 1-2*ε)).prod * (a-b) := by
+  intro flip
+  induction rates generalizing a b with
+  | nil => simp
+  | cons r rs ih =>
+    simp only [List.foldl_cons, List.map_cons, List.prod_cons]
+    rw [ih]
+    dsimp [flip]
+    ring
+
 end CausalEconometrics.GraphIdentification

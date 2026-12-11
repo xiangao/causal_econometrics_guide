@@ -139,6 +139,34 @@ theorem equalStrengthLowerEndpoint (signal margin r : ℝ)
     nlinarith [mul_pos (show 0 < signal-margin-Real.sqrt (r^2/(1-r)) by linarith)
       (show 0 < signal-margin+Real.sqrt (r^2/(1-r)) by linarith)]
 
+/-- Holding treatment R-squared fixed, maximize the sum of adverse bias
+and the adjusted confidence margin over outcome R-squared. The common
+denominator sqrt(1-d) is independent of the optimization. -/
+theorem confidenceWorstOutcomeStrength (d k : ℝ) (hd : 0 < d) (hk : 0 ≤ k) :
+    let loss := fun y : ℝ => Real.sqrt d * Real.sqrt y + k * Real.sqrt (1-y)
+    (∀ y ∈ Set.Icc (0 : ℝ) 1, loss y ≤ Real.sqrt (d+k^2)) ∧
+      ∃ y ∈ Set.Icc (0 : ℝ) 1, y = d/(d+k^2) ∧ loss y = Real.sqrt (d+k^2) := by
+  intro loss
+  have pos : 0 < d+k^2 := by positivity
+  constructor
+  · intro y hy
+    have sy := Real.sq_sqrt hy.1
+    have sc := Real.sq_sqrt (sub_nonneg.mpr hy.2)
+    have sd := Real.sq_sqrt hd.le
+    have bound : (loss y)^2 ≤ d+k^2 := by
+      calc
+        _ ≤ (Real.sqrt d^2+k^2)*(Real.sqrt y^2+Real.sqrt (1-y)^2) := by
+          dsimp [loss]
+          nlinarith only [sq_nonneg (Real.sqrt d*Real.sqrt (1-y)-k*Real.sqrt y)]
+        _ = _ := by rw [sd,sy,sc]; ring
+    exact Real.le_sqrt_of_sq_le bound
+  · refine ⟨d/(d+k^2),⟨div_nonneg hd.le pos.le,(div_le_one pos).2 (by nlinarith)⟩,rfl,?_⟩
+    have rest : 1-d/(d+k^2) = k^2/(d+k^2) := by field_simp
+    dsimp [loss]
+    rw [rest,Real.sqrt_div hd.le,Real.sqrt_div (sq_nonneg k),Real.sqrt_sq hk]
+    field_simp [(Real.sqrt_pos.mpr pos).ne']
+    nlinarith [Real.sq_sqrt hd.le,Real.sq_sqrt pos.le]
+
 /-- Chapter 5, Manski bounds. With p the treated share, b is the observed
 treated contribution minus the observed control contribution. The two free
 means u and v belong to the missing potential-outcome arms. -/

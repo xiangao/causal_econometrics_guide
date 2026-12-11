@@ -137,13 +137,21 @@ wm[year == 1999, .N, by = .(cohort)][order(cohort)]
 wm[n_open > 0, .N, by = n_open][order(n_open)][, share := round(N / sum(N), 3)][]
 ```
 
-Most treated counties have a single store. One store accounts for 80% of treated county-years, two for 13%, and the largest count is 13. Within a cohort and year, the slope is fit from the change relative to untreated counties and from the differences in store counts. With so many single-store counties, it mostly measures the effect of the first store.
+Most treated counties have a single store. One store accounts for 80% of treated county-years, two for 13%, and the largest count is 13. Within a cohort and year, the slope is fit from the change relative to untreated counties and from the differences in store counts. The frequency of single-store observations alone does not determine how strongly the regression weights the first opening.
 
 A single-coefficient TWFE regression is the natural starting point.
 
 ```{r dc-wm-twfe, cache=TRUE}
 coeftable(feols(log_retail_emp ~ n_open | fips + year, wm, cluster = ~fips))
 ```
+
+To see what the common slope averages, suppose the first opening adds
+$a$ log points and each additional store adds $b$. We remove county and year
+effects from the store count and call the residual $r$. The coefficient on
+$a$ is the sum of $r$ over positive-store observations divided by the sum of
+$rD$ over all observations, where $D$ is the store count. The coefficient
+on $b$ is the remaining share. In this panel the two shares are 0.333 and
+0.667. They describe the common-slope specification without cohort trends.
 
 The common-slope TWFE regression gives 0.0344 log points per additional store, with a county-clustered standard error of 0.0057. That is about 3.5% on the employment scale. Already-treated counties can contribute to these comparisons. We next interact store count with cohort and year so that the fitted slope can vary across them.
 

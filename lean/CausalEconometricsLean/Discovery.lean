@@ -913,6 +913,57 @@ theorem reachableCompatibleSource {V : Type*} (G : SimpleGraph V)
   | refl => exact ⟨r,valid,source⟩
   | tail _ step ih => exact moveCompatibleRoot G triangle trip step.1 step.2 ih
 
+/-- On a triangle-free skeleton every oriented edge either follows from
+collider seeds and R1 or admits a compatible orientation rooted at its head. -/
+theorem triangleFreeOrientationAlternative {V : Type*} (G : SimpleGraph V)
+    (trip : V → V → V → Prop)
+    (triangle : ∀ {u v w}, G.Adj u v → G.Adj v w → ¬ G.Adj u w)
+    (r : V → ℕ) (valid : matchesColliders G.Adj trip r) (x y : V)
+    (xy : rankArrow G.Adj r x y) :
+    PCOrientation (fun a b => ∃ c, trip a b c ∨ trip c b a) G.Adj
+      (fun a b c => a ≠ c ∧ ¬ G.Adj a c ∧ ¬ trip a b c) x y ∨
+      ∃ q, matchesColliders G.Adj trip q ∧ ∀ v, G.Adj y v → q y < q v := by
+  classical
+  by_cases other : ∃ z, z ≠ x ∧ rankArrow G.Adj r z y
+  · obtain ⟨z,ne,zy⟩ := other
+    exact Or.inl (.seed ⟨z,Or.inl ((valid.2 x y z).2
+      ⟨ne.symm,triangle xy.1 zy.1.symm,xy,zy⟩)⟩)
+  have clear (u w : V) (t : trip u y w) : False := by
+    obtain ⟨ne,_,uy,wy⟩ := (valid.2 u y w).1 t
+    by_cases h : u = x
+    · exact other ⟨w,h ▸ ne.symm,wy⟩
+    · exact other ⟨u,h,uy⟩
+  by_cases parent : ∃ p, rankArrow G.Adj r p x
+  · obtain ⟨p,px⟩ := parent
+    rcases triangleFreeOrientationAlternative G trip triangle r valid p x px with prior | root
+    · have ne : p ≠ y := fun e => (px.2.trans xy.2).ne (congrArg r e)
+      have nc : ¬ trip p x y := fun t =>
+        Nat.lt_asymm xy.2 ((valid.2 p x y).1 t).2.2.2.2
+      exact Or.inl (.r1 prior xy.1 ⟨ne,triangle px.1 xy.1,nc⟩)
+    · exact Or.inr (moveCompatibleRoot G triangle trip xy.1 clear root)
+  · apply Or.inr (moveCompatibleRoot G triangle trip xy.1 clear _)
+    refine ⟨r,valid,?_⟩
+    intro v xv
+    exact lt_of_not_ge fun le => parent ⟨v,xv.symm,
+      lt_of_le_of_ne le (valid.1 x v xv).symm⟩
+termination_by r x
+decreasing_by exact px.2
+
+/-- Completeness of collider seeding and propagation for forced arrows on
+a realizable triangle-free skeleton. -/
+theorem triangleFreeForcedArrowDerived {V : Type*} (G : SimpleGraph V)
+    (trip : V → V → V → Prop)
+    (triangle : ∀ {u v w}, G.Adj u v → G.Adj v w → ¬ G.Adj u w)
+    (r : V → ℕ) (valid : matchesColliders G.Adj trip r) (x y : V)
+    (forced : ∀ q, matchesColliders G.Adj trip q → rankArrow G.Adj q x y) :
+    PCOrientation (fun a b => ∃ c, trip a b c ∨ trip c b a) G.Adj
+      (fun a b c => a ≠ c ∧ ¬ G.Adj a c ∧ ¬ trip a b c) x y := by
+  rcases triangleFreeOrientationAlternative G trip triangle r valid x y
+    (forced r valid) with derived | ⟨q,hq,root⟩
+  · exact derived
+  · have xy := forced q hq
+    exact (Nat.lt_asymm xy.2 (root x xy.1.symm)).elim
+
 /-- With a connected triangle-free skeleton and a realizable empty collider
 list, every vertex can be a source. Thus for each edge both directions occur
 among the compatible DAGs. -/

@@ -200,4 +200,25 @@ theorem linearDoseProjection {I : Type*} [Fintype I]
   simp_rw [expand]
   rw [Finset.sum_sub_distrib, ← Finset.mul_sum, sub_eq_zero, eq_div_iff rank, eq_comm]
 
+/-- A dose built from successive openings has one loading per opening.
+Summing the loadings reproduces the slope on the dose itself. -/
+theorem marginalOpeningWeights {I K : Type*} [Fintype I] [Fintype K]
+    (r count : I → ℝ) (opened : I → K → ℝ) (increment : K → ℝ)
+    (dose : ∀ i, ∑ k, opened i k = count i) (nonzero : ∑ i, r i * count i ≠ 0) :
+    let den := ∑ i, r i * count i
+    let w := fun k => (∑ i, r i * opened i k) / den
+    (∑ k, w k) = 1 ∧
+      (∑ i, r i * ∑ k, opened i k * increment k) / den = ∑ k, w k * increment k := by
+  intro den w
+  constructor
+  · dsimp only [w]
+    rw [← Finset.sum_div,Finset.sum_comm]
+    simp_rw [← Finset.mul_sum,dose]
+    exact div_self nonzero
+  · dsimp only [w]
+    simp_rw [Finset.mul_sum,← mul_assoc]
+    rw [Finset.sum_comm]
+    simp_rw [← Finset.sum_mul,Finset.sum_div,mul_div_right_comm]
+    simp_rw [Finset.sum_div,mul_div_right_comm]
+
 end CausalEconometrics.DoseDiD

@@ -4331,4 +4331,67 @@ theorem districtParentLocality (g : ADMG) (vs : List Nat) (single : districts g 
     simpa [← label] using parent
   · simp [edge]
 
+/-- A triangular two-bit update induces a point-mass kernel. The second
+equation can read the first bit of its own vertex. -/
+noncomputable def pairedNodeKernel {H : Type*}
+    (first : H → (Nat → ZMod 2 × ZMod 2) → ZMod 2)
+    (second : H → (Nat → ZMod 2 × ZMod 2) → ZMod 2 → ZMod 2)
+    (i : Nat) (h : H) (a : Nat → ZMod 2 × ZMod 2) : ℝ :=
+  if (a i).1 = first h a ∧ (a i).2 = second h a (a i).1 then 1 else 0
+
+theorem pairedNodeKernelProperties {H U : Type*} (g : ADMG) (i : Nat) (child : H → Prop)
+    (first : (H → U) → (Nat → ZMod 2 × ZMod 2) → ZMod 2)
+    (second : (H → U) → (Nat → ZMod 2 × ZMod 2) → ZMod 2 → ZMod 2)
+    (acyclic : (i,i) ∉ g.directed)
+    (reads : ∀ h k a b, (∀ j, child j → h j = k j) →
+      (∀ j, (j,i) ∈ g.directed → a j = b j) → first h a = first k b ∧ second h a = second k b) :
+    let f := pairedNodeKernel first second i
+    (∀ h a, 0 ≤ f h a) ∧ (∀ h a, ∑ x, f h (Function.update a i x) = 1) ∧
+    (∀ h k a, (∀ j, child j → h j = k j) → f h a = f k a) ∧
+    (∀ h j, i ≠ j → (j,i) ∉ g.directed → ∀ a x, f h (Function.update a j x) = f h a) := by
+  intro f
+  have fixed h a j x (absent : (j,i) ∉ g.directed) :=
+    reads h h (Function.update a j x) a (fun _ _ => rfl) (fun k hk =>
+      Function.update_of_ne (show k ≠ j from fun eq => absent (eq ▸ hk)) _ _)
+  refine ⟨?_,?_,?_,?_⟩
+  · intro h a
+    dsimp [f,pairedNodeKernel]
+    split <;> norm_num
+  · intro h a
+    let answer := (first h a, second h a (first h a))
+    have entry (x : ZMod 2 × ZMod 2) : f h (Function.update a i x) =
+        if x = answer then 1 else 0 := by
+      obtain ⟨one,two⟩ := fixed h a i x acyclic
+      simp only [f,pairedNodeKernel,Function.update_self,one,two]
+      congr 1
+      apply propext
+      constructor
+      · rintro ⟨hx,hy⟩
+        exact Prod.ext hx (hy.trans (congrArg (second h a) hx))
+      · rintro rfl
+        exact ⟨rfl,rfl⟩
+    simp_rw [entry]
+    simp
+  · intro h k a same
+    obtain ⟨one,two⟩ := reads h k a a same (fun _ _ => rfl)
+    simp [f,pairedNodeKernel,one,two]
+  · intro h j ne absent a x
+    obtain ⟨one,two⟩ := fixed h a j x absent
+    simp [f,pairedNodeKernel,one,two,Function.update_of_ne ne]
+
+/-- The product over the free vertices in the ID functional selects
+exactly the assignments solving every uncut structural equation. -/
+theorem pairedKernelProduct {H : Type*} (free : List Nat)
+    (first : Nat → H → (Nat → ZMod 2 × ZMod 2) → ZMod 2)
+    (second : Nat → H → (Nat → ZMod 2 × ZMod 2) → ZMod 2 → ZMod 2)
+    (h : H) (a : Nat → ZMod 2 × ZMod 2) :
+    (free.map (fun i => pairedNodeKernel (first i) (second i) i h a)).prod =
+      if ∀ i ∈ free, (a i).1 = first i h a ∧ (a i).2 = second i h a (a i).1 then 1 else 0 := by
+  induction free with
+  | nil => simp
+  | cons i rest ih =>
+    by_cases head : (a i).1 = first i h a ∧ (a i).2 = second i h a (a i).1
+    · simp [pairedNodeKernel, List.map_cons,List.prod_cons,head, ← ih]
+    · simp [pairedNodeKernel,head]
+
 end CausalEconometrics.GraphID

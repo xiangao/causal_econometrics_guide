@@ -1009,4 +1009,42 @@ theorem independentNoiseParity {V : Type*} [Fintype V] [DecidableEq V] (ε : V �
     simp [sign,weight]
     ring
 
+/-- Under a uniform hidden assignment, average the actual noisy outcome
+indicator over all hidden states and independent noise. Only the initial
+odd probability and the signed parity moment of the noise enter the result. -/
+theorem routedOutcomeRisk {Z N : Type*} [Fintype Z] [Nonempty Z] [Fintype N]
+    (root : Z → ZMod 2) (noise : N → ZMod 2) (output : Z → N → ZMod 2)
+    (route : ∀ z n, output z n = root z + noise n)
+    (mass : N → ℚ) (total : ∑ n, mass n = 1) :
+    let risk := (Nat.card {z // root z = 1} : ℚ) / Fintype.card Z
+    let bias := ∑ n, mass n * (if noise n = 0 then 1 else -1)
+    (∑ z, ∑ n, mass n * (if output z n = 1 then 1 else 0)) / Fintype.card Z =
+      (1 - (1-2*risk)*bias)/2 := by
+  classical
+  intro risk bias
+  let ind := fun b : ZMod 2 => if b = 1 then (1 : ℚ) else 0
+  let sign := fun b : ZMod 2 => if b = 0 then (1 : ℚ) else -1
+  have identity : ∀ a b : ZMod 2, ind (a+b) = (1-(1-2*ind a)*sign b)/2 := by
+    intro a b
+    fin_cases a <;> fin_cases b <;> norm_num [ind,sign] <;> decide
+  have avg (z : Z) : (∑ n, mass n * (if output z n = 1 then 1 else 0)) =
+      (1-(1-2*ind (root z))*bias)/2 := by
+    change (∑ n, mass n * ind (output z n)) = _
+    simp_rw [route,identity]
+    have term (n : N) : mass n * ((1-(1-2*ind (root z))*sign (noise n))/2) =
+        (mass n - (1-2*ind (root z))*(mass n*sign (noise n)))/2 := by ring
+    simp_rw [term]
+    rw [← Finset.sum_div, Finset.sum_sub_distrib, ← Finset.mul_sum,total]
+  have count : ∑ z, ind (root z) = (Nat.card {z // root z = 1} : ℚ) := by
+    simp [ind, Nat.card_eq_fintype_card, Fintype.card_subtype]
+  simp_rw [avg]
+  have term (z : Z) : (1-(1-2*ind (root z))*bias)/2 =
+      (1-bias)/2 + bias*ind (root z) := by ring
+  simp_rw [term]
+  rw [Finset.sum_add_distrib, ← Finset.mul_sum,count]
+  simp only [Finset.sum_const,Finset.card_univ,nsmul_eq_mul]
+  dsimp [risk]
+  field_simp [show (Fintype.card Z : ℚ) ≠ 0 by positivity]
+  <;> ring
+
 end CausalEconometrics.GraphIdentification

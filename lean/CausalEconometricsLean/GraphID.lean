@@ -4106,6 +4106,17 @@ theorem reportedPositiveJointTable (g : ADMG) (fuel : Nat) (vs y x : List Nat) (
         (∑ v : D, if v.val ∈ y then GraphIdentification.forestResponse next
           (fun u => rank u.val) order (fun u => rootInput roots bits u + n u) v else 0) =
         (∑ v, if v.val ∈ roots then bits v else 0) + ∑ u, n u) ∧
+      (∀ (domain : List Nat) (Z : Type) [Fintype Z] [Nonempty Z]
+        (bits : Z → DistrictVertex domain → ZMod 2) (mass : (D → ZMod 2) → ℚ),
+        (∑ n, mass n = 1) →
+        let root := fun z => ∑ v, if v.val ∈ roots then bits z v else 0
+        let odd := fun z (n : D → ZMod 2) => (∑ v : D, if v.val ∈ y then
+          GraphIdentification.forestResponse next (fun u => rank u.val) order
+            (fun u => rootInput roots (bits z) u + n u) v else 0) = 1
+        let risk := (Nat.card {z // root z = 1} : ℚ) / Fintype.card Z
+        let bias := ∑ n, mass n * (if (∑ u, n u) = 0 then 1 else -1)
+        (∑ z, ∑ n, mass n * (if odd z n then 1 else 0)) / Fintype.card Z =
+          (1-(1-2*risk)*bias)/2) ∧
       (∀ assigned : Nat → ZMod 2,
         let risk := fun {domain : List Nat}
           (m : GraphIdentification.BinaryDistrict (DistrictVertex domain) (DistrictEdge g domain)) =>
@@ -4127,7 +4138,10 @@ theorem reportedPositiveJointTable (g : ADMG) (fuel : Nat) (vs y x : List Nat) (
   obtain ⟨roots,r,outer,inner,free,so,si,member,routing,risk,tables⟩ :=
     reportedPositiveRootContrast g fuel vs y x p inside enough outcome untreated big small reported rank ordered
   obtain ⟨next,order,edges,parity⟩ := routing
-  refine ⟨roots,r,outer,inner,next,order,member,free,so,si,edges,parity,risk,?_⟩
+  refine ⟨roots,r,outer,inner,next,order,member,free,so,si,edges,parity,?_,risk,?_⟩
+  · intro domain Z _ _ bits mass total
+    apply GraphIdentification.routedOutcomeRisk _ _ _ _ mass total
+    exact fun z n => parity domain (bits z) n
   intro flip fp mass mp total
   have kernels (w : W) := GraphIdentification.noisyForestConditionalLaw next _ order
     (rootInput roots w) mass mp total

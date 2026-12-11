@@ -446,4 +446,20 @@ theorem nearestDonorStable {C : Type*} (s s' : ℝ) (p p' : C → ℝ) (best : C
   have bound (v : C) := abs_abs_sub_abs_le_abs_sub (s'-p' v) (s-p v)
   linarith [(abs_le.mp ((bound best).trans (shift best))).2,
     (abs_le.mp ((bound j).trans (shift j))).1,margin j ne]
+/-- With the treated sample fixed, changing donor assignments changes the
+matched ATT only through the outcomes of reassigned controls. -/
+theorem rematchedATT {T C : Type*} [Fintype T] [DecidableEq C] (old new : T → C)
+    (yt : T → ℝ) (yc : C → ℝ) :
+    (∑ i, (yt i-yc (new i))) / Fintype.card T -
+      (∑ i, (yt i-yc (old i))) / Fintype.card T =
+    (∑ i ∈ Finset.univ.filter (fun i => old i ≠ new i),
+      (yc (old i)-yc (new i))) / Fintype.card T := by
+  rw [← sub_div, ← Finset.sum_sub_distrib, Finset.sum_filter]
+  congr 1
+  apply Finset.sum_congr rfl
+  intro i _
+  by_cases eq : old i = new i
+  · simp [eq]
+  · simp [eq]
+
 end CausalEconometrics.Matching

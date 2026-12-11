@@ -27,6 +27,30 @@ theorem populationEffectMixture {Ω : Type*} [MeasurableSpace Ω] (μ : Measure 
   simp only [measureReal_univ_eq_one]
   exact (integral_add_compl meas integrable).symm.trans (ateMixture _ _ _ ht hc)
 
+open MeasureTheory ProbabilityTheory in
+/-- Under random assignment the mean of a potential outcome in either arm is
+its population mean. Apply this to Y(0) to identify the missing control mean. -/
+theorem randomAssignmentArmMeans {Ω : Type*} [MeasurableSpace Ω] (μ : Measure Ω)
+    [IsProbabilityMeasure μ] (treated : Set Ω) (meas : MeasurableSet treated)
+    (y : Ω → ℝ) (hy : Integrable y μ)
+    (independent : IndepFun (treated.indicator (1 : Ω → ℝ)) y μ)
+    (ht : 0 < μ.real treated) (hc : 0 < μ.real treatedᶜ) :
+    (∫ ω in treated, y ω ∂μ) / μ.real treated = ∫ ω, y ω ∂μ ∧
+    (∫ ω in treatedᶜ, y ω ∂μ) / μ.real treatedᶜ = ∫ ω, y ω ∂μ := by
+  have prod := independent.integral_mul_of_integrable
+    ((integrable_const (1 : ℝ)).indicator meas) hy
+  have eq : treated.indicator (1 : Ω → ℝ) * y = treated.indicator y := by
+    ext ω
+    by_cases h : ω ∈ treated <;> simp [h]
+  rw [eq, integral_indicator meas, integral_indicator_one meas] at prod
+  have total := integral_add_compl meas hy
+  have shares := measureReal_add_measureReal_compl (μ := μ) meas
+  rw [measureReal_univ_eq_one] at shares
+  constructor
+  · exact (div_eq_iff ht.ne').2 (prod.trans (mul_comm _ _))
+  · apply (div_eq_iff hc.ne').2
+    nlinarith only [total,prod,congrArg (fun p => p * ∫ ω, y ω ∂μ) shares]
+
 /-- Equations 7–10 for finite baseline profiles. The untreated potential-outcome
 total in each arm is its mass times its mean. Cross multiplication expresses
 mean exchangeability on common support. A profile absent among participants

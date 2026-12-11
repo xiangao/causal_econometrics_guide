@@ -4212,4 +4212,72 @@ theorem reportedPositiveJointTable (g : ADMG) (fuel : Nat) (vs y x : List Nat) (
     intro norm
     exact rootFlipJointTotal r _ (districtCellMassTotal outer) flip norm K knorm
 
+/-- The queried odd-outcome probability with a quarter-probability root
+flip and independent quarter-probability flips at all routing vertices. -/
+noncomputable def noisyQueryRisk {g : ADMG} {domain routeDomain : List Nat}
+    (roots y x : List Nat) (m : GraphIdentification.BinaryDistrict (DistrictVertex domain) (DistrictEdge g domain))
+    (r : DistrictVertex domain) (next : DistrictVertex routeDomain → Option (DistrictVertex routeDomain))
+    (rank : DistrictVertex routeDomain → Nat) (order : ∀ u v, next u = some v → rank u < rank v)
+    (assigned : Nat → ZMod 2) : ℚ :=
+  let D := DistrictVertex routeDomain
+  let bits := districtDoResponse m x assigned
+  let mass := fun (n : D → ZMod 2) => ∏ v, if n v = 0 then (1-1/4 : ℚ) else 1/4
+  let out := fun z (j : Fin 4 × (D → ZMod 2)) =>
+    let changed := fun v => bits z v + if v = r then (if j.1 = 0 then 1 else 0) else 0
+    ∑ v : D, if v.val ∈ y then GraphIdentification.forestResponse next rank order
+      (fun u => rootInput roots changed u + j.2 u) v else 0
+  (∑ z, ∑ j : Fin 4 × (D → ZMod 2), mass j.2 / 4 * (if out z j = 1 then 1 else 0)) /
+    Fintype.card (DistrictEdge g domain → ZMod 2)
+
+theorem reportedPositiveNonrecovery (g : ADMG) (fuel : Nat) (vs y x : List Nat) (p : Expr)
+    (inside : x ⊆ vs) (enough : recursionRank vs x < fuel)
+    (outcome : y ≠ []) (untreated : y ⊆ vs.filter (fun v => !x.contains v)) (big small : List Nat)
+    (reported : identify g fuel vs y x p = .error (.hedge big small))
+    (rank : Nat → Nat) (ordered : ∀ u v, (u,v) ∈ g.directed → rank u < rank v) :
+    let D := DistrictVertex (ancestors g (vs.filter (fun v => !x.contains v)) y)
+    let W := DistrictVertex vs → ZMod 2
+    ∃ (roots : List Nat) (r : DistrictVertex vs) (a : DistrictVertex big) (b : DistrictVertex small)
+      (outer : GraphIdentification.BinaryDistrict (DistrictVertex big) (DistrictEdge g big))
+      (inner : GraphIdentification.BinaryDistrict (DistrictVertex small) (DistrictEdge g small))
+      (next : D → Option D) (order : ∀ u v, next u = some v → rank u.val < rank v.val)
+      (K : W → (D → ZMod 2) → ℚ),
+      let joint := fun (P : W → ℚ) (w : W) t =>
+        (∑ j : ZMod 2, (if j = 0 then (3/4 : ℚ) else 1/4) *
+          P (fun i => w i - if i = r then j else 0)) * K w t
+      a.val = r.val ∧ b.val = r.val ∧ r.val ∈ roots ∧ r.val ∉ x ∧
+      outer.next a = none ∧ inner.next b = none ∧
+      (∀ u v, next u = some v → (u.val,v.val) ∈ g.directed ∧ u.val ∉ x ∧ v.val ∉ x) ∧
+      (∀ (w : W) (n : D → ZMod 2), K w (GraphIdentification.forestResponse next (fun u => rank u.val) order
+        (fun u => rootInput roots w u + n u)) =
+          ∏ v, if n v = 0 then (1-1/4 : ℚ) else 1/4) ∧
+      joint (districtCellMass outer) = joint (districtCellMass inner) ∧
+      (∀ w t, 0 < joint (districtCellMass outer) w t) ∧
+      (∑ w, ∑ t, joint (districtCellMass outer) w t = 1) ∧
+      ∀ assigned, ¬ ∃ F : (W → (D → ZMod 2) → ℚ) → ℚ,
+        F (joint (districtCellMass outer)) = noisyQueryRisk roots y x outer a next _ order assigned ∧
+        F (joint (districtCellMass inner)) = noisyQueryRisk roots y x inner b next _ order assigned := by
+  classical
+  intro D W
+  obtain ⟨roots,r,outer,inner,next,order,member,free,⟨a,ha,sa⟩,⟨b,hb,sb⟩,edges,_,_,calcRisk,risks,tables⟩ :=
+    reportedPositiveJointTable g fuel vs y x p inside enough outcome untreated big small reported rank ordered
+  let mass := fun (n : D → ZMod 2) => ∏ v, if n v = 0 then (1-1/4 : ℚ) else 1/4
+  obtain ⟨mp,mt,bias⟩ := GraphIdentification.independentNoiseParity (fun _ : D => (1/4 : ℚ)) (by intro; norm_num)
+  let flip := fun j : ZMod 2 => if j = 0 then (3/4 : ℚ) else 1/4
+  have fp (j) : 0 < flip j := by dsimp [flip]; split <;> norm_num
+  have ft : ∑ j, flip j = 1 := by change ∑ j : Fin 2, flip j = 1; rw [Fin.sum_univ_two]; norm_num [flip]
+  obtain ⟨K,_,channel,eq,pos,total⟩ := tables flip fp mass mp mt
+  refine ⟨roots,r,a,b,outer,inner,next,order,K,ha,hb,member,free,sa,sb,edges,channel,eq,pos,total ft,?_⟩
+  intro assigned
+  rintro ⟨F,h₀,h₁⟩
+  have h := (h₀.symm.trans (congrArg F eq)).trans h₁
+  unfold noisyQueryRisk at h
+  rw [calcRisk big outer a ha assigned mass mt, calcRisk small inner b hb assigned mass mt] at h
+  obtain ⟨ro,ri⟩ := risks assigned
+  simp only [Nat.card_eq_fintype_card] at ro ri h
+  rw [ro,ri] at h
+  change (∑ n, mass n * (if (∑ u, n u) = 0 then 1 else -1)) = _ at bias
+  rw [bias] at h
+  have positive : 0 < ∏ _v : D, (1-2*(1/4 : ℚ)) := Finset.prod_pos (fun _ _ => by norm_num)
+  linarith
+
 end CausalEconometrics.GraphID

@@ -662,6 +662,37 @@ theorem chapterTwoPopulationHarm (v : NNReal) (hv : v ≠ 0) :
       simpa only [Y₀,Y₁,R,d,tail,sub_sub_cancel,Set.mem_setOf_eq] using (each x hx).2.2)
   simpa only [d, sub_sub_cancel] using agg
 
+/-- Population upper bound for any measurable pairing with Chapter 2's
+conditional Gaussian laws. The profile distribution can be arbitrary. -/
+theorem chapterTwoPopulationHarmUpper {U : Type*} [MeasurableSpace U]
+    (μ : Measure ℝ) (ν : Measure U) [IsProbabilityMeasure μ] [IsProbabilityMeasure ν]
+    (Y₀ Y₁ : ℝ × U → ℝ) (h₀ : Measurable Y₀) (h₁ : Measurable Y₁)
+    (v : NNReal) (hv : v ≠ 0)
+    (laws : ∀ᵐ x ∂μ, ν.map (fun u => Y₀ (x,u)) = gaussianReal (x/2) v ∧
+      ν.map (fun u => Y₁ (x,u)) = gaussianReal (1+5*x/2) v) :
+    (μ.prod ν).real {z | Y₁ z < Y₀ z} ≤
+      ∫ x, 2*cdf (gaussianReal 0 v) (-(1+2*x)/2) ∂μ := by
+  let harm := {z | Y₁ z < Y₀ z}
+  have hm : MeasurableSet harm := measurableSet_lt h₁ h₀
+  let rate := fun x => ν.real (Prod.mk x ⁻¹' harm)
+  have agg := populationHarmFromProfiles μ ν harm hm (fun x => 1-rate x)
+    (by filter_upwards with x; simp only [sub_sub_cancel]; rfl)
+  simp only [sub_sub_cancel] at agg
+  rw [agg]
+  have hF := (continuous_iff_continuousAt.mpr
+    (fun z => (gaussianCDFDerivative 0 v hv z).continuousAt)).measurable
+  apply integral_mono_ae (Measure.integrable_measure_prodMk_left hm (measure_ne_top _ _))
+  · apply (integrable_const (2 : ℝ)).mono'
+    · apply Measurable.aestronglyMeasurable
+      exact measurable_const.mul (hF.comp (by fun_prop))
+    · filter_upwards with x
+      rw [Real.norm_eq_abs, abs_of_nonneg (mul_nonneg (by norm_num) (cdf_nonneg _ _))]
+      linarith [cdf_le_one (gaussianReal 0 v) (-(1+2*x)/2)]
+  · filter_upwards [laws] with x hx
+    have pair : Measurable (Prod.mk x : U → ℝ × U) := measurable_const.prodMk measurable_id
+    have bound := gaussianHarmUpper ν (fun u => Y₀ (x,u)) (fun u => Y₁ (x,u)) (x/2) (1+5*x/2) v hv ⟨h₀.comp pair,hx.1⟩ ⟨h₁.comp pair,hx.2⟩
+    simpa only [show (x/2-(1+5*x/2))/2 = -(1+2*x)/2 by ring] using bound
+
 /-- Adding an independent nondegenerate Gaussian gives positive probability
 to every open interval, for any measurable baseline signal. -/
 theorem gaussianOutcomeSupport {Ω : Type*} [MeasurableSpace Ω] (μ : Measure Ω)

@@ -4086,4 +4086,59 @@ theorem reportedPositiveRootTable (g : ADMG) (fuel : Nat) (vs y x : List Nat) (p
     reportedPositiveRootContrast g fuel vs y x p inside enough outcome untreated big small reported rank ordered
   exact ⟨r,outer,inner,free,so,si,tables⟩
 
+/-- Positive probability for every combination of district and downstream
+observations, using the same route that transmits the root parity. -/
+theorem reportedPositiveJointTable (g : ADMG) (fuel : Nat) (vs y x : List Nat) (p : Expr)
+    (inside : x ⊆ vs) (enough : recursionRank vs x < fuel)
+    (outcome : y ≠ []) (untreated : y ⊆ vs.filter (fun v => !x.contains v)) (big small : List Nat)
+    (reported : identify g fuel vs y x p = .error (.hedge big small))
+    (rank : Nat → Nat) (ordered : ∀ u v, (u,v) ∈ g.directed → rank u < rank v) :
+    let D := DistrictVertex (ancestors g (vs.filter (fun v => !x.contains v)) y)
+    let W := DistrictVertex vs → ZMod 2
+    ∃ (roots : List Nat) (r : DistrictVertex vs)
+      (outer : GraphIdentification.BinaryDistrict (DistrictVertex big) (DistrictEdge g big))
+      (inner : GraphIdentification.BinaryDistrict (DistrictVertex small) (DistrictEdge g small))
+      (next : D → Option D) (order : ∀ u v, next u = some v → rank u.val < rank v.val),
+      r.val ∈ roots ∧ r.val ∉ x ∧
+      (∃ v, v.val = r.val ∧ outer.next v = none) ∧ (∃ v, v.val = r.val ∧ inner.next v = none) ∧
+      (∀ u v, next u = some v → (u.val,v.val) ∈ g.directed ∧ u.val ∉ x ∧ v.val ∉ x) ∧
+      (∀ (domain : List Nat) (bits : DistrictVertex domain → ZMod 2) (n : D → ZMod 2),
+        (∑ v : D, if v.val ∈ y then GraphIdentification.forestResponse next
+          (fun u => rank u.val) order (fun u => rootInput roots bits u + n u) v else 0) =
+        (∑ v, if v.val ∈ roots then bits v else 0) + ∑ u, n u) ∧
+      (∀ assigned : Nat → ZMod 2,
+        let risk := fun {domain : List Nat}
+          (m : GraphIdentification.BinaryDistrict (DistrictVertex domain) (DistrictEdge g domain)) =>
+          (Nat.card {z // (∑ v, if v.val ∈ roots then districtDoResponse m x assigned z v else 0) = 1} : ℚ) /
+            Nat.card (DistrictEdge g domain → ZMod 2)
+        risk outer = 1/2 ∧ risk inner = 0) ∧
+      ∀ (flip : ZMod 2 → ℚ), (∀ b, 0 < flip b) →
+      ∀ (mass : (D → ZMod 2) → ℚ), (∀ n, 0 < mass n) → (∑ n, mass n = 1) →
+      ∃ K : W → (D → ZMod 2) → ℚ,
+        (∀ w, ∑ t, K w t = 1) ∧
+        (∀ (w : W) n, K w (GraphIdentification.forestResponse next (fun u => rank u.val) order
+          (fun u => rootInput roots w u + n u)) = mass n) ∧
+        let joint := fun (P : W → ℚ) (w : W) t =>
+          (∑ b, flip b * P (fun i => w i - if i = r then b else 0)) * K w t
+        joint (districtCellMass outer) = joint (districtCellMass inner) ∧
+          ∀ w t, 0 < joint (districtCellMass outer) w t := by
+  classical
+  intro D W
+  obtain ⟨roots,r,outer,inner,free,so,si,member,routing,risk,tables⟩ :=
+    reportedPositiveRootContrast g fuel vs y x p inside enough outcome untreated big small reported rank ordered
+  obtain ⟨next,order,edges,parity⟩ := routing
+  refine ⟨roots,r,outer,inner,next,order,member,free,so,si,edges,parity,risk,?_⟩
+  intro flip fp mass mp total
+  have kernels (w : W) := GraphIdentification.noisyForestConditionalLaw next _ order
+    (rootInput roots w) mass mp total
+  choose K kp knorm ksolve using kernels
+  refine ⟨K,knorm,ksolve,?_⟩
+  intro joint
+  obtain ⟨equal,positive⟩ := tables flip fp
+  constructor
+  · funext w t
+    exact congrArg (fun a => a * K w t) (congrFun equal w)
+  · intro w t
+    exact mul_pos (positive w) (kp w t)
+
 end CausalEconometrics.GraphID

@@ -1655,4 +1655,22 @@ theorem orderedScoreHasParentTable {V : Type*} [DecidableEq V]
       · simp [q]
       · exact Finset.sum_congr rfl fun w hw => by
           simp [q, Function.update_of_ne (ne_of_mem_of_not_mem hw fresh)]
+/-- The centered synthetic data used for PISA GES have the target Gram
+matrix after whitening and recolouring. The scalar is the covariance divisor. -/
+theorem syntheticCovarianceGram {I V : Type*} [Fintype I] [Fintype V] [DecidableEq V]
+    (Z : Matrix I V ℝ) (R W C : Matrix V V ℝ) (d : ℝ)
+    (sample : Z.transpose * Z = d • (R.transpose * R))
+    (whiten : R * W = 1) :
+    (Z * (W * C)).transpose * (Z * (W * C)) = d • (C.transpose * C) := by
+  have gram : (Z * (W * C)).transpose * (Z * (W * C)) =
+      (W * C).transpose * (Z.transpose * Z) * (W * C) := by
+    rw [Matrix.transpose_mul]
+    simp only [Matrix.mul_assoc]
+  rw [gram, sample, Matrix.mul_smul, Matrix.smul_mul]
+  congr 1
+  calc
+    _ = (R * (W * C)).transpose * (R * (W * C)) := by
+      simp only [Matrix.transpose_mul, Matrix.mul_assoc]
+    _ = _ := by rw [← Matrix.mul_assoc R, whiten, Matrix.one_mul]
+
 end CausalEconometrics.Discovery

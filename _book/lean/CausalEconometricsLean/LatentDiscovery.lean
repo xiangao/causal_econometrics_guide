@@ -37,6 +37,26 @@ theorem seededOrientationClass :
     compatible.map (fun g => arrows.filter fun e => !(g.contains e)) =
       [[],[(1,3)],[(2,4)],[(1,3),(2,4)]] := by decide +kernel
 
+/-- On the chapter's full simulation DAG, the unshielded colliders
+orient eight edges. R2 supplies the ninth, X3 → X8, via X7. -/
+theorem seededPCForcedDirections :
+    let adjacent := fun a b => edge a b || edge b a
+    let seed := fun a b => unshieldedTriples.any fun t =>
+      (t.1 == a || t.2.2 == a) && t.2.1 == b && isCollider arrows t
+    let derived := Discovery.PCOrientation (fun a b => seed a b = true)
+      (fun a b => adjacent a b = true)
+      (fun a b c => a ≠ c ∧ adjacent a c = false ∧
+        ¬ (edge a b = true ∧ edge c b = true))
+    ∀ e ∈ arrows.filter (fun e => e != (1,3) && e != (2,4)), derived e.1 e.2 := by
+  intro adjacent seed derived
+  change ∀ e ∈ [(1,5),(1,8),(3,7),(3,8),(4,5),(4,7),(5,7),(6,7),(7,8)], derived e.1 e.2
+  simp only [List.forall_mem_cons, List.not_mem_nil, false_implies, forall_const, and_true]
+  have direct {a b} (h : seed a b = true) : derived a b := .seed h
+  have via : derived 3 8 := .r2 (direct (a := 3) (b := 7) (by decide))
+    (direct (a := 7) (b := 8) (by decide)) (by decide)
+  exact ⟨direct (by decide),direct (by decide),direct (by decide),via,
+    direct (by decide),direct (by decide),direct (by decide),direct (by decide),direct (by decide)⟩
+
 /-- A collider is active if it or a descendant is conditioned on. Following
 at most seven directed edges covers every descendant in this eight-node DAG. -/
 private def activatedIn (nodes : List Nat) (arc : Nat → Nat → Bool) (s : List Nat) : Nat → Nat → Bool

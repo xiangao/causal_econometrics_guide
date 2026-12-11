@@ -152,4 +152,20 @@ theorem signedSlopeRange {I : Type*} [Fintype I] (w : I → ℝ) (lo hi : ℝ)
   · by_cases h : w i < 0 <;> simp [low,h,ordered]
   · by_cases h : w i < 0 <;> simp [high,h,ordered]
 
+/-- When the shares sum to a constant, their centered first-stage and
+reduced-form moments sum to zero. Recentring shocks preserves the IV
+ratio but reallocates industry weights. -/
+theorem commonShockShift {K : Type*} [Fintype K] (g f r : K → ℝ) (c : ℝ)
+    (fs : ∑ k, f k = 0) (rf : ∑ k, r k = 0) :
+    let shifted := fun (v : K → ℝ) => ∑ k, (g k-c)*v k
+    let original := fun (v : K → ℝ) => ∑ k, g k*v k
+    shifted r / shifted f = original r / original f ∧
+      ∀ k, (g k-c)*f k / shifted f - g k*f k / original f = -c*f k/original f := by
+  intro shifted original
+  have same (v : K → ℝ) (h : ∑ k, v k = 0) : shifted v = original v := by
+    dsimp [shifted,original]
+    simp_rw [sub_mul,Finset.sum_sub_distrib,← Finset.mul_sum,h,mul_zero,sub_zero]
+  rw [same f fs,same r rf]
+  exact ⟨rfl,fun k => by ring⟩
+
 end CausalEconometrics.ShiftShare

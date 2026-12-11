@@ -71,6 +71,23 @@ theorem equalStrengthThreshold (b r : ℝ) (hb : 0 ≤ b) (hr : 0 ≤ r) (hu : r
       (show 0 ≤ 2*r+b+Real.sqrt (b^2+4*b) by linarith)
     nlinarith
 
+/-- The robustness value is the smallest common upper bound on the two
+partial R-squares that permits the requested squared bias. -/
+theorem robustnessCommonCap (b cap : ℝ) (hb : 0 ≤ b) (hc : 0 ≤ cap) (hu : cap < 1) :
+    (∃ d ∈ Set.Icc (0 : ℝ) cap, ∃ y ∈ Set.Icc (0 : ℝ) cap,
+      b ≤ d*y/(1-d)) ↔ (Real.sqrt (b^2+4*b)-b)/2 ≤ cap := by
+  rw [← equalStrengthThreshold b cap hb hc hu]
+  constructor
+  · rintro ⟨d,hd,y,hy,h⟩
+    have pos : 0 < 1-cap := by linarith
+    have den : 1-cap ≤ 1-d := by linarith [hd.2]
+    have num : d*y ≤ cap^2 := by
+      simpa [sq] using mul_le_mul hd.2 hy.2 hy.1 hc
+    exact h.trans ((div_le_div_of_nonneg_left (mul_nonneg hd.1 hy.1) pos den).trans
+      (div_le_div_of_nonneg_right num pos.le))
+  · intro h
+    exact ⟨cap,⟨hc,le_rfl⟩,cap,⟨hc,le_rfl⟩,by simpa [sq] using h⟩
+
 /-- Fix the confounder's treatment partial R-squared. The normalized squared bias
 can reach b precisely above this outcome partial R-squared threshold. -/
 theorem unequalPartialRSquared (b rD rY : ℝ) (pos : 0 < rD) (lt : rD < 1) :

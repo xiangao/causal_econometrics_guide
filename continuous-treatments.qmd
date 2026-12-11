@@ -587,13 +587,25 @@ a true 0.125, and their difference is 0.9921 with a standard error of 0.0347
 and a 95% interval of $[0.924, 1.060]$. The true contrast is exactly 1, and the
 interval covers it.
 
+The known generating model gives a benchmark for this standard error. In the policy difference the common baseline prediction cancels. The next contribution is $2(2A_1-1)(L_2-0.25L_1)$, with variance one. The last contribution uses the outcome residual $Y-A_2-L_2$ on histories following either policy. Conditional on the covariates its variance is $0.09[2/q_1+2/q_0]$, where $q_1$ is the chance of treatment at period two given $A_1=1$, and $q_0$ is the chance of no treatment given $A_1=0$. The outcome residual has conditional mean zero, so the two contributions have zero covariance.
+
+```{r policy-oracle-uncertainty}
+# L2 is a quarter of a uniform draw plus independent normal noise.
+mgf_L2 <- function(t) exp(0.5*(0.5*t)^2)*expm1(0.25*t)/(0.25*t)
+mean_inv_q1 <- 1 + exp(-0.3)*mgf_L2(-0.1)
+mean_inv_q0 <- 1 + exp(0.5)*mgf_L2(0.1)
+oracle_se <- sqrt((1 + 0.09*2*(mean_inv_q1 + mean_inv_q0))/N)
+```
+
+At 1,500 subjects, the population standard deviation of the mean oracle influence score is `r sprintf("%.4f",oracle_se)`. The fitted estimate of 0.0347 is close to this benchmark in this draw.
+
 ## Choosing among the three
 
 | Method | Strengths | Weaknesses |
 |---|---|---|
 | **GPS (Hirano-Imbens)** | Conceptually transparent; widely understood | Parametric assumptions on the GPS and the outcome-GPS regression; sensitive to their misspecification |
 | **Doubly-robust** (kernel AIPW) | Consistent if either nuisance is correct, and can attain nonparametric oracle rates, under the bandwidth, smoothness, and nuisance-rate conditions the formal estimator requires | More complex; the construction shown above conveys the intuition rather than establishing those guarantees; nuisance models need careful tuning; sensitive to bandwidth |
-| **LMTP** | Handles continuous + multivalued + time-varying uniformly; respects positivity | More setup; requires defining a shift function |
+| **LMTP** | Handles continuous, multivalued and time-varying treatments under policy-specific support assumptions | More setup; requires defining a shift function |
 
 In practice:
 

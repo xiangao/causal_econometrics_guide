@@ -843,20 +843,26 @@ E-values 1.732578 1.526206       NA</code></pre>
 </div>
 </div>
 <p>Matching gives 403 pairs, one per quitter, with a mean paired difference of 2.926 kg. The upper-bound <span class="math inline">\(p\)</span>-value is 0.0334 at <span class="math inline">\(\Gamma = 1.50\)</span> and 0.2905 at <span class="math inline">\(\Gamma = 1.75\)</span>, so the crossing of 0.05 falls between those two grid points.</p>
-<p>The <strong>critical <span class="math inline">\(\Gamma\)</span></strong> is the value at which the upper-bound <span class="math inline">\(p\)</span>-value crosses 0.05. If it is around 2 or higher, the result is robust to moderate hidden bias. If it is close to 1, even small unmeasured confounding could overturn the conclusion. We read it off the grid:</p>
+<p>The <strong>critical <span class="math inline">\(\Gamma\)</span></strong> is the value at which the upper-bound <span class="math inline">\(p\)</span>-value crosses 0.05. If it is around 2 or higher, the result is robust to moderate hidden bias. If it is close to 1, even small unmeasured confounding could overturn the conclusion. We can locate the crossing directly using the finite-sample distribution of the positive rank sum. Doubling the average ranks gives integers even when observations tie. Starting with all mass at zero, we add each pair’s rank with probability <span class="math inline">\(\Gamma/(1+\Gamma)\)</span> and leave the sum unchanged otherwise.</p>
 <div class="cell">
-<details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb25"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="va">sig_idx</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/which.html">which</a></span><span class="op">(</span><span class="va">result</span><span class="op">$</span><span class="va">p_value_upper</span> <span class="op">&gt;</span> <span class="fl">0.05</span><span class="op">)</span></span>
-<span><span class="va">critical_gamma</span> <span class="op">&lt;-</span> <span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/length.html">length</a></span><span class="op">(</span><span class="va">sig_idx</span><span class="op">)</span> <span class="op">&gt;</span> <span class="fl">0</span><span class="op">)</span> <span class="va">result</span><span class="op">$</span><span class="va">Gamma</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/Extremes.html">min</a></span><span class="op">(</span><span class="va">sig_idx</span><span class="op">)</span><span class="op">]</span> <span class="kw">else</span> <span class="cn">NA</span></span>
-<span><span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/NA.html">is.na</a></span><span class="op">(</span><span class="va">critical_gamma</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/base/cat.html">cat</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/sprintf.html">sprintf</a></span><span class="op">(</span><span class="st">"No Gamma up to %.2f pushed the p-value above 0.05 -- the result is robust across the whole grid tested; extend `gammas` to find the true crossing.\n"</span>, <span class="fu"><a href="https://rdrr.io/r/base/Extremes.html">max</a></span><span class="op">(</span><span class="va">result</span><span class="op">$</span><span class="va">Gamma</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="op">}</span> <span class="kw">else</span> <span class="op">{</span></span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/base/cat.html">cat</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/sprintf.html">sprintf</a></span><span class="op">(</span><span class="st">"Critical Gamma (p &gt; 0.05): %.2f\n"</span>, <span class="va">critical_gamma</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="op">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb25"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="va">diffs</span> <span class="op">&lt;-</span> <span class="va">paired_diff</span><span class="op">[</span><span class="va">paired_diff</span> <span class="op">!=</span> <span class="fl">0</span><span class="op">]</span></span>
+<span><span class="va">rank2</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/integer.html">as.integer</a></span><span class="op">(</span><span class="fl">2</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/rank.html">rank</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/MathFun.html">abs</a></span><span class="op">(</span><span class="va">diffs</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">observed</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html">sum</a></span><span class="op">(</span><span class="va">rank2</span><span class="op">[</span><span class="va">diffs</span> <span class="op">&gt;</span> <span class="fl">0</span><span class="op">]</span><span class="op">)</span></span>
+<span><span class="va">exact_tail</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">gamma</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">p</span> <span class="op">&lt;-</span> <span class="va">gamma</span> <span class="op">/</span> <span class="op">(</span><span class="fl">1</span> <span class="op">+</span> <span class="va">gamma</span><span class="op">)</span></span>
+<span>  <span class="va">mass</span> <span class="op">&lt;-</span> <span class="fl">1</span></span>
+<span>  <span class="kw">for</span> <span class="op">(</span><span class="va">r</span> <span class="kw">in</span> <span class="va">rank2</span><span class="op">)</span> <span class="op">{</span></span>
+<span>    <span class="va">zeros</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/numeric.html">numeric</a></span><span class="op">(</span><span class="va">r</span><span class="op">)</span></span>
+<span>    <span class="va">mass</span> <span class="op">&lt;-</span> <span class="op">(</span><span class="fl">1</span> <span class="op">-</span> <span class="va">p</span><span class="op">)</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html">c</a></span><span class="op">(</span><span class="va">mass</span>, <span class="va">zeros</span><span class="op">)</span> <span class="op">+</span> <span class="va">p</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html">c</a></span><span class="op">(</span><span class="va">zeros</span>, <span class="va">mass</span><span class="op">)</span></span>
+<span>  <span class="op">}</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/sum.html">sum</a></span><span class="op">(</span><span class="va">mass</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/seq.html">seq.int</a></span><span class="op">(</span><span class="va">observed</span> <span class="op">+</span> <span class="fl">1L</span>, <span class="fu"><a href="https://rdrr.io/r/base/length.html">length</a></span><span class="op">(</span><span class="va">mass</span><span class="op">)</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span>
+<span><span class="op">}</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/stats/uniroot.html">uniroot</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">g</span><span class="op">)</span> <span class="fu">exact_tail</span><span class="op">(</span><span class="va">g</span><span class="op">)</span> <span class="op">-</span> <span class="fl">0.05</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html">c</a></span><span class="op">(</span><span class="fl">1.5</span>, <span class="fl">1.75</span><span class="op">)</span>, tol <span class="op">=</span> <span class="fl">1e-8</span><span class="op">)</span><span class="op">$</span><span class="va">root</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details><div class="cell-output cell-output-stdout">
-<pre><code>Critical Gamma (p &gt; 0.05): 1.75</code></pre>
+<pre><code>[1] 1.535667</code></pre>
 </div>
 </div>
-<p>The critical <span class="math inline">\(\Gamma\)</span> is 1.75. This is the first value <em>on the 0.25 grid</em> at which significance is lost; the true crossing lies between 1.50 and 1.75, and a finer grid would locate it more precisely. The convention in applied work is often to report the largest <span class="math inline">\(\Gamma\)</span> at which significance is retained, which here is 1.50.</p>
+<p>The exact one-sided tail reaches 0.05 at <span class="math inline">\(\Gamma=1.5357\)</span>. The normal approximation crosses at 1.5343. Both give the same decision at each reported grid point: 1.50 is the last grid value that rejects and 1.75 is the first that does not.</p>
 <p>At <span class="math inline">\(\Gamma = 1.50\)</span>, one person in a pair could have 50% higher odds of quitting and the one-sided test would still reject at 5%. At <span class="math inline">\(\Gamma = 1.75\)</span>, it no longer rejects under the worst assignment allowed by the model.</p>
 </section><section id="the-marginal-sensitivity-model-weighting-estimators" class="level2" data-number="5.5"><h2 data-number="5.5" class="anchored" data-anchor-id="the-marginal-sensitivity-model-weighting-estimators">
 <span class="header-section-number">5.5</span> The marginal sensitivity model (weighting estimators)</h2>
@@ -1972,243 +1978,244 @@ Zou, Guangyong. 2004. <span>“A Modified <span>P</span>oisson Regression Approa
 <span id="cb33-360"><a href="#cb33-360" aria-hidden="true" tabindex="-1"></a>The **critical $\Gamma$** is the value at which the upper-bound $p$-value</span>
 <span id="cb33-361"><a href="#cb33-361" aria-hidden="true" tabindex="-1"></a>crosses 0.05. If it is around 2 or higher, the result is robust to moderate</span>
 <span id="cb33-362"><a href="#cb33-362" aria-hidden="true" tabindex="-1"></a>hidden bias. If it is close to 1, even small unmeasured confounding could</span>
-<span id="cb33-363"><a href="#cb33-363" aria-hidden="true" tabindex="-1"></a>overturn the conclusion. We read it off the grid:</span>
+<span id="cb33-363"><a href="#cb33-363" aria-hidden="true" tabindex="-1"></a>overturn the conclusion. We can locate the crossing directly using the finite-sample distribution of the positive rank sum. Doubling the average ranks gives integers even when observations tie. Starting with all mass at zero, we add each pair’s rank with probability $\Gamma/(1+\Gamma)$ and leave the sum unchanged otherwise.</span>
 <span id="cb33-364"><a href="#cb33-364" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb33-367"><a href="#cb33-367" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
 <span id="cb33-368"><a href="#cb33-368" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: critical-gamma</span></span>
 <span id="cb33-369"><a href="#cb33-369" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
-<span id="cb33-370"><a href="#cb33-370" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-371"><a href="#cb33-371" aria-hidden="true" tabindex="-1"></a>sig_idx <span class="ot">&lt;-</span> <span class="fu">which</span>(result<span class="sc">$</span>p_value_upper <span class="sc">&gt;</span> <span class="fl">0.05</span>)</span>
-<span id="cb33-372"><a href="#cb33-372" aria-hidden="true" tabindex="-1"></a>critical_gamma <span class="ot">&lt;-</span> <span class="cf">if</span> (<span class="fu">length</span>(sig_idx) <span class="sc">&gt;</span> <span class="dv">0</span>) result<span class="sc">$</span>Gamma[<span class="fu">min</span>(sig_idx)] <span class="cf">else</span> <span class="cn">NA</span></span>
-<span id="cb33-373"><a href="#cb33-373" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">is.na</span>(critical_gamma)) {</span>
-<span id="cb33-374"><a href="#cb33-374" aria-hidden="true" tabindex="-1"></a>  <span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"No Gamma up to %.2f pushed the p-value above 0.05 -- the result is robust across the whole grid tested; extend `gammas` to find the true crossing.</span><span class="sc">\n</span><span class="st">"</span>, <span class="fu">max</span>(result<span class="sc">$</span>Gamma)))</span>
-<span id="cb33-375"><a href="#cb33-375" aria-hidden="true" tabindex="-1"></a>} <span class="cf">else</span> {</span>
-<span id="cb33-376"><a href="#cb33-376" aria-hidden="true" tabindex="-1"></a>  <span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"Critical Gamma (p &gt; 0.05): %.2f</span><span class="sc">\n</span><span class="st">"</span>, critical_gamma))</span>
-<span id="cb33-377"><a href="#cb33-377" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb33-378"><a href="#cb33-378" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb33-379"><a href="#cb33-379" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-380"><a href="#cb33-380" aria-hidden="true" tabindex="-1"></a>The critical $\Gamma$ is 1.75. This is the first value *on the 0.25 grid* at</span>
-<span id="cb33-381"><a href="#cb33-381" aria-hidden="true" tabindex="-1"></a>which significance is lost; the true crossing lies between 1.50 and 1.75, and a</span>
-<span id="cb33-382"><a href="#cb33-382" aria-hidden="true" tabindex="-1"></a>finer grid would locate it more precisely. The convention in applied work is</span>
-<span id="cb33-383"><a href="#cb33-383" aria-hidden="true" tabindex="-1"></a>often to report the largest $\Gamma$ at which significance is retained, which</span>
-<span id="cb33-384"><a href="#cb33-384" aria-hidden="true" tabindex="-1"></a>here is 1.50.</span>
-<span id="cb33-385"><a href="#cb33-385" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-386"><a href="#cb33-386" aria-hidden="true" tabindex="-1"></a>At $\Gamma = 1.50$, one person in a pair could have 50% higher odds of quitting and the one-sided test would still reject at 5%. At $\Gamma = 1.75$, it no longer rejects under the worst assignment allowed by the model.</span>
-<span id="cb33-387"><a href="#cb33-387" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-388"><a href="#cb33-388" aria-hidden="true" tabindex="-1"></a><span class="fu">## The marginal sensitivity model (weighting estimators)</span></span>
-<span id="cb33-389"><a href="#cb33-389" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-390"><a href="#cb33-390" aria-hidden="true" tabindex="-1"></a>The model below is Tan's <span class="co">[</span><span class="ot">-@tan-2006-distributional</span><span class="co">]</span>, in the form used by</span>
-<span id="cb33-391"><a href="#cb33-391" aria-hidden="true" tabindex="-1"></a>@zhao-small-bhattacharya-2019. The sharp bounds are those of @dorn-guo-2023.</span>
-<span id="cb33-392"><a href="#cb33-392" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-393"><a href="#cb33-393" aria-hidden="true" tabindex="-1"></a>Rosenbaum's model compares the two units of a matched pair. Weighting</span>
-<span id="cb33-394"><a href="#cb33-394" aria-hidden="true" tabindex="-1"></a>estimators have no pairs. They weight each unit by the inverse of its</span>
-<span id="cb33-395"><a href="#cb33-395" aria-hidden="true" tabindex="-1"></a>estimated propensity score, so the natural bound compares each unit's true</span>
-<span id="cb33-396"><a href="#cb33-396" aria-hidden="true" tabindex="-1"></a>propensity with that score.</span>
-<span id="cb33-397"><a href="#cb33-397" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-398"><a href="#cb33-398" aria-hidden="true" tabindex="-1"></a>Let $Z$ be the treatment indicator, $X$ the observed covariates and $U$ an</span>
-<span id="cb33-399"><a href="#cb33-399" aria-hidden="true" tabindex="-1"></a>unobserved confounder. The nominal propensity score $e(x) = P(Z = 1 \mid X = x)$</span>
-<span id="cb33-400"><a href="#cb33-400" aria-hidden="true" tabindex="-1"></a>is the one we estimate. The true propensity score</span>
-<span id="cb33-401"><a href="#cb33-401" aria-hidden="true" tabindex="-1"></a>$e_0(x, u) = P(Z = 1 \mid X = x, U = u)$ also conditions on $U$. Let</span>
-<span id="cb33-402"><a href="#cb33-402" aria-hidden="true" tabindex="-1"></a>$\Lambda \ge 1$ be the sensitivity parameter. The marginal sensitivity model</span>
-<span id="cb33-403"><a href="#cb33-403" aria-hidden="true" tabindex="-1"></a>assumes, for all $x$ and $u$,</span>
-<span id="cb33-404"><a href="#cb33-404" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-405"><a href="#cb33-405" aria-hidden="true" tabindex="-1"></a>$$</span>
-<span id="cb33-406"><a href="#cb33-406" aria-hidden="true" tabindex="-1"></a>\frac{1}{\Lambda} \le \frac{e_0(x,u) / <span class="sc">\{</span>1 - e_0(x,u)<span class="sc">\}</span>}{e(x) / <span class="sc">\{</span>1 - e(x)<span class="sc">\}</span>} \le \Lambda</span>
-<span id="cb33-407"><a href="#cb33-407" aria-hidden="true" tabindex="-1"></a>$$ {#eq-sensitivity-msm}</span>
-<span id="cb33-408"><a href="#cb33-408" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-409"><a href="#cb33-409" aria-hidden="true" tabindex="-1"></a><span class="co">[</span><span class="ot">@zhao-small-bhattacharya-2019, Definition 3.1</span><span class="co">]</span>. The confounder may move a</span>
-<span id="cb33-410"><a href="#cb33-410" aria-hidden="true" tabindex="-1"></a>unit's odds of treatment at most a factor $\Lambda$ away from what the</span>
-<span id="cb33-411"><a href="#cb33-411" aria-hidden="true" tabindex="-1"></a>covariates predict. At $\Lambda = 1$ there is no hidden bias.</span>
-<span id="cb33-412"><a href="#cb33-412" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-413"><a href="#cb33-413" aria-hidden="true" tabindex="-1"></a>The bound on the odds becomes a bound on each weight. Write the odds of $e_0$</span>
-<span id="cb33-414"><a href="#cb33-414" aria-hidden="true" tabindex="-1"></a>as the odds of $e$ times a factor between $1/\Lambda$ and $\Lambda$, and solve</span>
-<span id="cb33-415"><a href="#cb33-415" aria-hidden="true" tabindex="-1"></a>for $1/e_0$. A treated unit's weight must lie in</span>
-<span id="cb33-416"><a href="#cb33-416" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-417"><a href="#cb33-417" aria-hidden="true" tabindex="-1"></a>$$</span>
-<span id="cb33-418"><a href="#cb33-418" aria-hidden="true" tabindex="-1"></a>1 + \frac{1/e(x) - 1}{\Lambda} \le \frac{1}{e_0(x,u)} \le 1 + \Lambda <span class="sc">\{</span>1/e(x) - 1<span class="sc">\}</span>.</span>
-<span id="cb33-419"><a href="#cb33-419" aria-hidden="true" tabindex="-1"></a>$$ {#eq-sensitivity-msm-weights}</span>
-<span id="cb33-420"><a href="#cb33-420" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-421"><a href="#cb33-421" aria-hidden="true" tabindex="-1"></a>A control's weight $1/<span class="sc">\{</span>1 - e_0(x,u)<span class="sc">\}</span>$ obeys the same interval with $e$</span>
-<span id="cb33-422"><a href="#cb33-422" aria-hidden="true" tabindex="-1"></a>replaced by $1 - e$. At $\Lambda = 1$ both intervals shrink to the usual</span>
-<span id="cb33-423"><a href="#cb33-423" aria-hidden="true" tabindex="-1"></a>weights.</span>
-<span id="cb33-424"><a href="#cb33-424" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-425"><a href="#cb33-425" aria-hidden="true" tabindex="-1"></a>We estimate the mean outcome in each arm by the stabilized (Hajek) IPW</span>
-<span id="cb33-426"><a href="#cb33-426" aria-hidden="true" tabindex="-1"></a>estimator, the weighted mean of $Y$ in that arm, and the ATE by the</span>
-<span id="cb33-427"><a href="#cb33-427" aria-hidden="true" tabindex="-1"></a>difference of the two means. Under the model we no longer know the weights,</span>
-<span id="cb33-428"><a href="#cb33-428" aria-hidden="true" tabindex="-1"></a>only their intervals. @zhao-small-bhattacharya-2019 <span class="co">[</span><span class="ot">eq. 4.12</span><span class="co">]</span> take the</span>
-<span id="cb33-429"><a href="#cb33-429" aria-hidden="true" tabindex="-1"></a>smallest and largest weighted means over all weights in the intervals. The</span>
-<span id="cb33-430"><a href="#cb33-430" aria-hidden="true" tabindex="-1"></a>largest mean puts the top weight on units with the largest outcomes, so it is</span>
-<span id="cb33-431"><a href="#cb33-431" aria-hidden="true" tabindex="-1"></a>found by sorting $Y$ and scanning one cutoff.</span>
-<span id="cb33-432"><a href="#cb33-432" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-433"><a href="#cb33-433" aria-hidden="true" tabindex="-1"></a>These bounds are valid but not sharp. Some weights in the intervals cannot be the true ones, because the true inverse propensities must average to the nominal ones at each value of $X$. @dorn-guo-2023 impose this. In the sharp upper bound for an arm, the weight jumps from the low to the high end of @eq-sensitivity-msm-weights at the conditional $\tau$-quantile of $Y$ given $X$, with $\tau = \Lambda / (1 + \Lambda)$, not at one cutoff for the whole sample. We estimate that cutoff with a weighted linear quantile regression of $Y$ on $X$ in the arm (Lemma 1). If the propensity model is correct and the fitted quantiles converge to the true conditional quantiles, the estimates converge to the sharp bounds. If the linear quantile model misses the cutoff, the estimated interval can stay wider even in a large sample (Theorem 3). The lower bound applies the same step to $-Y$. Subtracting the arm bounds gives bounds on the ATE, and these are sharp <span class="co">[</span><span class="ot">@dorn-guo-2023</span><span class="co">]</span>. For a confidence interval we follow @zhao-small-bhattacharya-2019. In each bootstrap sample we refit the propensity score and recompute the bounds. The interval runs from the 2.5th percentile of the lower bounds to the 97.5th percentile of the upper bounds.</span>
-<span id="cb33-434"><a href="#cb33-434" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-435"><a href="#cb33-435" aria-hidden="true" tabindex="-1"></a>The functions below implement both bounds. We checked them outside the book.</span>
-<span id="cb33-436"><a href="#cb33-436" aria-hidden="true" tabindex="-1"></a>At $\Lambda = 1$ both return the Hajek estimate. The sorting scan matches a</span>
-<span id="cb33-437"><a href="#cb33-437" aria-hidden="true" tabindex="-1"></a>search over every vertex of the weight box. Lemma 1 matches a direct linear</span>
-<span id="cb33-438"><a href="#cb33-438" aria-hidden="true" tabindex="-1"></a>programming solution of Dorn and Guo's problem. In a simulation where the</span>
-<span id="cb33-439"><a href="#cb33-439" aria-hidden="true" tabindex="-1"></a>model holds with $\Lambda = 1.5$, the interval at $\Lambda = 1.5$ covered the</span>
-<span id="cb33-440"><a href="#cb33-440" aria-hidden="true" tabindex="-1"></a>true ATE in 299 of 300 replications.</span>
-<span id="cb33-441"><a href="#cb33-441" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-444"><a href="#cb33-444" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb33-445"><a href="#cb33-445" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: msm-functions</span></span>
-<span id="cb33-446"><a href="#cb33-446" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
-<span id="cb33-447"><a href="#cb33-447" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-448"><a href="#cb33-448" aria-hidden="true" tabindex="-1"></a><span class="co"># Interval for a unit's inverse true propensity under the marginal sensitivity</span></span>
-<span id="cb33-449"><a href="#cb33-449" aria-hidden="true" tabindex="-1"></a><span class="co"># model. `e` is the nominal probability of the unit's own arm.</span></span>
-<span id="cb33-450"><a href="#cb33-450" aria-hidden="true" tabindex="-1"></a>msm_weight_box <span class="ot">&lt;-</span> <span class="cf">function</span>(e, Lambda) {</span>
-<span id="cb33-451"><a href="#cb33-451" aria-hidden="true" tabindex="-1"></a>  r <span class="ot">&lt;-</span> <span class="dv">1</span> <span class="sc">/</span> e <span class="sc">-</span> <span class="dv">1</span></span>
-<span id="cb33-452"><a href="#cb33-452" aria-hidden="true" tabindex="-1"></a>  <span class="fu">list</span>(<span class="at">lo =</span> <span class="dv">1</span> <span class="sc">+</span> r <span class="sc">/</span> Lambda, <span class="at">hi =</span> <span class="dv">1</span> <span class="sc">+</span> Lambda <span class="sc">*</span> r)</span>
-<span id="cb33-453"><a href="#cb33-453" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb33-454"><a href="#cb33-454" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-455"><a href="#cb33-455" aria-hidden="true" tabindex="-1"></a><span class="co"># Zhao, Small and Bhattacharya (2019, eq. 4.12): smallest and largest weighted</span></span>
-<span id="cb33-456"><a href="#cb33-456" aria-hidden="true" tabindex="-1"></a><span class="co"># mean of y over weights in [lo, hi]. The maximum gives weight hi to the k</span></span>
-<span id="cb33-457"><a href="#cb33-457" aria-hidden="true" tabindex="-1"></a><span class="co"># largest outcomes and lo to the rest, for some k; we scan every k.</span></span>
-<span id="cb33-458"><a href="#cb33-458" aria-hidden="true" tabindex="-1"></a>zsb_bounds <span class="ot">&lt;-</span> <span class="cf">function</span>(y, lo, hi) {</span>
-<span id="cb33-459"><a href="#cb33-459" aria-hidden="true" tabindex="-1"></a>  ext <span class="ot">&lt;-</span> <span class="cf">function</span>(y) {</span>
-<span id="cb33-460"><a href="#cb33-460" aria-hidden="true" tabindex="-1"></a>    o <span class="ot">&lt;-</span> <span class="fu">order</span>(y, <span class="at">decreasing =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb33-461"><a href="#cb33-461" aria-hidden="true" tabindex="-1"></a>    y <span class="ot">&lt;-</span> y[o]; lo <span class="ot">&lt;-</span> lo[o]; hi <span class="ot">&lt;-</span> hi[o]</span>
-<span id="cb33-462"><a href="#cb33-462" aria-hidden="true" tabindex="-1"></a>    num <span class="ot">&lt;-</span> <span class="fu">sum</span>(lo <span class="sc">*</span> y) <span class="sc">+</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="fu">cumsum</span>((hi <span class="sc">-</span> lo) <span class="sc">*</span> y))</span>
-<span id="cb33-463"><a href="#cb33-463" aria-hidden="true" tabindex="-1"></a>    den <span class="ot">&lt;-</span> <span class="fu">sum</span>(lo) <span class="sc">+</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="fu">cumsum</span>(hi <span class="sc">-</span> lo))</span>
-<span id="cb33-464"><a href="#cb33-464" aria-hidden="true" tabindex="-1"></a>    <span class="fu">max</span>(num <span class="sc">/</span> den)</span>
-<span id="cb33-465"><a href="#cb33-465" aria-hidden="true" tabindex="-1"></a>  }</span>
-<span id="cb33-466"><a href="#cb33-466" aria-hidden="true" tabindex="-1"></a>  <span class="fu">c</span>(<span class="at">lower =</span> <span class="sc">-</span><span class="fu">ext</span>(<span class="sc">-</span>y), <span class="at">upper =</span> <span class="fu">ext</span>(y))</span>
-<span id="cb33-467"><a href="#cb33-467" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb33-468"><a href="#cb33-468" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-469"><a href="#cb33-469" aria-hidden="true" tabindex="-1"></a><span class="co"># Dorn and Guo (2023, Lemma 1): sharp upper bound from one weighted linear</span></span>
-<span id="cb33-470"><a href="#cb33-470" aria-hidden="true" tabindex="-1"></a><span class="co"># quantile regression of y on (1, X) at tau = Lambda / (1 + Lambda), with</span></span>
-<span id="cb33-471"><a href="#cb33-471" aria-hidden="true" tabindex="-1"></a><span class="co"># weights (1 - e) / e. The weight is 1 + Lambda (1 - e) / e above the fitted</span></span>
-<span id="cb33-472"><a href="#cb33-472" aria-hidden="true" tabindex="-1"></a><span class="co"># quantile and 1 + (1 - e) / (e Lambda) below it.</span></span>
-<span id="cb33-473"><a href="#cb33-473" aria-hidden="true" tabindex="-1"></a>qb_upper <span class="ot">&lt;-</span> <span class="cf">function</span>(y, X, e, Lambda) {</span>
-<span id="cb33-474"><a href="#cb33-474" aria-hidden="true" tabindex="-1"></a>  tau <span class="ot">&lt;-</span> Lambda <span class="sc">/</span> (<span class="dv">1</span> <span class="sc">+</span> Lambda)</span>
-<span id="cb33-475"><a href="#cb33-475" aria-hidden="true" tabindex="-1"></a>  G   <span class="ot">&lt;-</span> <span class="fu">cbind</span>(<span class="dv">1</span>, X)</span>
-<span id="cb33-476"><a href="#cb33-476" aria-hidden="true" tabindex="-1"></a>  fit <span class="ot">&lt;-</span> <span class="fu">suppressWarnings</span>(          <span class="co"># "solution may be nonunique" is harmless here</span></span>
-<span id="cb33-477"><a href="#cb33-477" aria-hidden="true" tabindex="-1"></a>    quantreg<span class="sc">::</span><span class="fu">rq.wfit</span>(G, y, <span class="at">tau =</span> tau, <span class="at">weights =</span> (<span class="dv">1</span> <span class="sc">-</span> e) <span class="sc">/</span> e, <span class="at">method =</span> <span class="st">"br"</span>))</span>
-<span id="cb33-478"><a href="#cb33-478" aria-hidden="true" tabindex="-1"></a>  q <span class="ot">&lt;-</span> <span class="fu">drop</span>(G <span class="sc">%*%</span> fit<span class="sc">$</span>coefficients)</span>
-<span id="cb33-479"><a href="#cb33-479" aria-hidden="true" tabindex="-1"></a>  r <span class="ot">&lt;-</span> y <span class="sc">-</span> q</span>
-<span id="cb33-480"><a href="#cb33-480" aria-hidden="true" tabindex="-1"></a>  (<span class="fu">sum</span>(r <span class="sc">*</span> (<span class="dv">1</span> <span class="sc">+</span> Lambda<span class="sc">^</span><span class="fu">sign</span>(r) <span class="sc">*</span> (<span class="dv">1</span> <span class="sc">-</span> e) <span class="sc">/</span> e)) <span class="sc">+</span> <span class="fu">sum</span>(q <span class="sc">/</span> e)) <span class="sc">/</span> <span class="fu">sum</span>(<span class="dv">1</span> <span class="sc">/</span> e)</span>
-<span id="cb33-481"><a href="#cb33-481" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb33-482"><a href="#cb33-482" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-483"><a href="#cb33-483" aria-hidden="true" tabindex="-1"></a>qb_bounds <span class="ot">&lt;-</span> <span class="cf">function</span>(y, X, e, Lambda) {</span>
-<span id="cb33-484"><a href="#cb33-484" aria-hidden="true" tabindex="-1"></a>  <span class="fu">c</span>(<span class="at">lower =</span> <span class="sc">-</span><span class="fu">qb_upper</span>(<span class="sc">-</span>y, X, e, Lambda), <span class="at">upper =</span> <span class="fu">qb_upper</span>(y, X, e, Lambda))</span>
-<span id="cb33-485"><a href="#cb33-485" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb33-486"><a href="#cb33-486" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-487"><a href="#cb33-487" aria-hidden="true" tabindex="-1"></a><span class="co"># ATE bounds: treated arm with e, control arm with 1 - e, then subtract.</span></span>
-<span id="cb33-488"><a href="#cb33-488" aria-hidden="true" tabindex="-1"></a>msm_ate_bounds <span class="ot">&lt;-</span> <span class="cf">function</span>(y, z, X, e, Lambda, <span class="at">method =</span> <span class="fu">c</span>(<span class="st">"qb"</span>, <span class="st">"zsb"</span>)) {</span>
-<span id="cb33-489"><a href="#cb33-489" aria-hidden="true" tabindex="-1"></a>  method <span class="ot">&lt;-</span> <span class="fu">match.arg</span>(method)</span>
-<span id="cb33-490"><a href="#cb33-490" aria-hidden="true" tabindex="-1"></a>  arm <span class="ot">&lt;-</span> <span class="cf">function</span>(idx, p) {</span>
-<span id="cb33-491"><a href="#cb33-491" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (method <span class="sc">==</span> <span class="st">"qb"</span>) <span class="fu">return</span>(<span class="fu">qb_bounds</span>(y[idx], X[idx, , <span class="at">drop =</span> <span class="cn">FALSE</span>], p, Lambda))</span>
-<span id="cb33-492"><a href="#cb33-492" aria-hidden="true" tabindex="-1"></a>    b <span class="ot">&lt;-</span> <span class="fu">msm_weight_box</span>(p, Lambda)</span>
-<span id="cb33-493"><a href="#cb33-493" aria-hidden="true" tabindex="-1"></a>    <span class="fu">zsb_bounds</span>(y[idx], b<span class="sc">$</span>lo, b<span class="sc">$</span>hi)</span>
-<span id="cb33-494"><a href="#cb33-494" aria-hidden="true" tabindex="-1"></a>  }</span>
-<span id="cb33-495"><a href="#cb33-495" aria-hidden="true" tabindex="-1"></a>  t1 <span class="ot">&lt;-</span> <span class="fu">arm</span>(z <span class="sc">==</span> <span class="dv">1</span>, e[z <span class="sc">==</span> <span class="dv">1</span>])</span>
-<span id="cb33-496"><a href="#cb33-496" aria-hidden="true" tabindex="-1"></a>  t0 <span class="ot">&lt;-</span> <span class="fu">arm</span>(z <span class="sc">==</span> <span class="dv">0</span>, <span class="dv">1</span> <span class="sc">-</span> e[z <span class="sc">==</span> <span class="dv">0</span>])</span>
-<span id="cb33-497"><a href="#cb33-497" aria-hidden="true" tabindex="-1"></a>  <span class="fu">c</span>(<span class="at">lower =</span> <span class="fu">unname</span>(t1[<span class="st">"lower"</span>] <span class="sc">-</span> t0[<span class="st">"upper"</span>]),</span>
-<span id="cb33-498"><a href="#cb33-498" aria-hidden="true" tabindex="-1"></a>    <span class="at">upper =</span> <span class="fu">unname</span>(t1[<span class="st">"upper"</span>] <span class="sc">-</span> t0[<span class="st">"lower"</span>]))</span>
-<span id="cb33-499"><a href="#cb33-499" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb33-500"><a href="#cb33-500" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb33-501"><a href="#cb33-501" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-502"><a href="#cb33-502" aria-hidden="true" tabindex="-1"></a>We apply them to NHEFS with the propensity score fitted above, on a grid</span>
-<span id="cb33-503"><a href="#cb33-503" aria-hidden="true" tabindex="-1"></a>$\Lambda \in <span class="co">[</span><span class="ot">1, 2</span><span class="co">]</span>$ in steps of 0.1, with 1,000 bootstrap samples:</span>
-<span id="cb33-504"><a href="#cb33-504" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-507"><a href="#cb33-507" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb33-508"><a href="#cb33-508" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: msm-nhefs</span></span>
-<span id="cb33-509"><a href="#cb33-509" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
-<span id="cb33-510"><a href="#cb33-510" aria-hidden="true" tabindex="-1"></a><span class="co">#| dependson: [rosenbaum, msm-functions]</span></span>
-<span id="cb33-511"><a href="#cb33-511" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-512"><a href="#cb33-512" aria-hidden="true" tabindex="-1"></a>X <span class="ot">&lt;-</span> <span class="fu">model.matrix</span>(ps_fit)[, <span class="sc">-</span><span class="dv">1</span>]     <span class="co"># the nine covariates, factors as dummies</span></span>
-<span id="cb33-513"><a href="#cb33-513" aria-hidden="true" tabindex="-1"></a>z <span class="ot">&lt;-</span> nhefs<span class="sc">$</span>qsmk</span>
-<span id="cb33-514"><a href="#cb33-514" aria-hidden="true" tabindex="-1"></a>y <span class="ot">&lt;-</span> nhefs<span class="sc">$</span>wt82_71</span>
-<span id="cb33-515"><a href="#cb33-515" aria-hidden="true" tabindex="-1"></a>lambdas <span class="ot">&lt;-</span> <span class="fu">seq</span>(<span class="dv">1</span>, <span class="dv">2</span>, <span class="at">by =</span> <span class="fl">0.1</span>)</span>
-<span id="cb33-516"><a href="#cb33-516" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-517"><a href="#cb33-517" aria-hidden="true" tabindex="-1"></a>point <span class="ot">&lt;-</span> <span class="fu">t</span>(<span class="fu">sapply</span>(lambdas, <span class="cf">function</span>(L)</span>
-<span id="cb33-518"><a href="#cb33-518" aria-hidden="true" tabindex="-1"></a>  <span class="fu">c</span>(<span class="fu">msm_ate_bounds</span>(y, z, X, nhefs<span class="sc">$</span>ps, L, <span class="st">"zsb"</span>),</span>
-<span id="cb33-519"><a href="#cb33-519" aria-hidden="true" tabindex="-1"></a>    <span class="fu">msm_ate_bounds</span>(y, z, X, nhefs<span class="sc">$</span>ps, L, <span class="st">"qb"</span>))))</span>
-<span id="cb33-520"><a href="#cb33-520" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-521"><a href="#cb33-521" aria-hidden="true" tabindex="-1"></a><span class="co"># Percentile bootstrap: refit the propensity score in each resample and</span></span>
-<span id="cb33-522"><a href="#cb33-522" aria-hidden="true" tabindex="-1"></a><span class="co"># recompute the sharp bounds. Six worker processes, reproducible streams.</span></span>
-<span id="cb33-523"><a href="#cb33-523" aria-hidden="true" tabindex="-1"></a><span class="fu">RNGkind</span>(<span class="st">"L'Ecuyer-CMRG"</span>)</span>
-<span id="cb33-524"><a href="#cb33-524" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">2026</span>)</span>
-<span id="cb33-525"><a href="#cb33-525" aria-hidden="true" tabindex="-1"></a>B <span class="ot">&lt;-</span> <span class="dv">1000</span></span>
-<span id="cb33-526"><a href="#cb33-526" aria-hidden="true" tabindex="-1"></a>boot <span class="ot">&lt;-</span> parallel<span class="sc">::</span><span class="fu">mclapply</span>(<span class="fu">seq_len</span>(B), <span class="cf">function</span>(b) {</span>
-<span id="cb33-527"><a href="#cb33-527" aria-hidden="true" tabindex="-1"></a>  i  <span class="ot">&lt;-</span> <span class="fu">sample.int</span>(<span class="fu">nrow</span>(X), <span class="at">replace =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb33-528"><a href="#cb33-528" aria-hidden="true" tabindex="-1"></a>  eb <span class="ot">&lt;-</span> <span class="fu">fitted</span>(<span class="fu">glm.fit</span>(<span class="fu">cbind</span>(<span class="dv">1</span>, X[i, ]), z[i], <span class="at">family =</span> <span class="fu">binomial</span>()))</span>
-<span id="cb33-529"><a href="#cb33-529" aria-hidden="true" tabindex="-1"></a>  <span class="fu">sapply</span>(lambdas, <span class="cf">function</span>(L) <span class="fu">msm_ate_bounds</span>(y[i], z[i], X[i, ], eb, L, <span class="st">"qb"</span>))</span>
-<span id="cb33-530"><a href="#cb33-530" aria-hidden="true" tabindex="-1"></a>}, <span class="at">mc.cores =</span> <span class="dv">6</span>, <span class="at">mc.set.seed =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb33-531"><a href="#cb33-531" aria-hidden="true" tabindex="-1"></a>boot <span class="ot">&lt;-</span> <span class="fu">simplify2array</span>(boot)        <span class="co"># bound x Lambda x bootstrap sample</span></span>
-<span id="cb33-532"><a href="#cb33-532" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-533"><a href="#cb33-533" aria-hidden="true" tabindex="-1"></a>msm_table <span class="ot">&lt;-</span> <span class="fu">tibble</span>(</span>
-<span id="cb33-534"><a href="#cb33-534" aria-hidden="true" tabindex="-1"></a>  <span class="at">Lambda    =</span> lambdas,</span>
-<span id="cb33-535"><a href="#cb33-535" aria-hidden="true" tabindex="-1"></a>  <span class="at">zsb_lower =</span> point[, <span class="dv">1</span>], <span class="at">zsb_upper =</span> point[, <span class="dv">2</span>],</span>
-<span id="cb33-536"><a href="#cb33-536" aria-hidden="true" tabindex="-1"></a>  <span class="at">qb_lower  =</span> point[, <span class="dv">3</span>], <span class="at">qb_upper  =</span> point[, <span class="dv">4</span>],</span>
-<span id="cb33-537"><a href="#cb33-537" aria-hidden="true" tabindex="-1"></a>  <span class="at">ci_lower  =</span> <span class="fu">apply</span>(boot[<span class="dv">1</span>, , ], <span class="dv">1</span>, quantile, <span class="fl">0.025</span>),</span>
-<span id="cb33-538"><a href="#cb33-538" aria-hidden="true" tabindex="-1"></a>  <span class="at">ci_upper  =</span> <span class="fu">apply</span>(boot[<span class="dv">2</span>, , ], <span class="dv">1</span>, quantile, <span class="fl">0.975</span>))</span>
-<span id="cb33-539"><a href="#cb33-539" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(msm_table, <span class="at">digits =</span> <span class="dv">3</span>,</span>
-<span id="cb33-540"><a href="#cb33-540" aria-hidden="true" tabindex="-1"></a>             <span class="at">caption =</span> <span class="st">"ATE bounds (kg) under the marginal sensitivity model: ZSB, sharp (QB) and 95% CI for the sharp bounds"</span>)</span>
-<span id="cb33-541"><a href="#cb33-541" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-542"><a href="#cb33-542" aria-hidden="true" tabindex="-1"></a>robust_lambda <span class="ot">&lt;-</span> <span class="fu">max</span>(msm_table<span class="sc">$</span>Lambda[msm_table<span class="sc">$</span>ci_lower <span class="sc">&gt;</span> <span class="dv">0</span>])</span>
-<span id="cb33-543"><a href="#cb33-543" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"Largest Lambda on the grid with the 95%% CI above zero: %.1f</span><span class="sc">\n</span><span class="st">"</span>,</span>
-<span id="cb33-544"><a href="#cb33-544" aria-hidden="true" tabindex="-1"></a>            robust_lambda))</span>
-<span id="cb33-545"><a href="#cb33-545" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb33-546"><a href="#cb33-546" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-547"><a href="#cb33-547" aria-hidden="true" tabindex="-1"></a>At $\Lambda = 1$ both bounds equal the IPW estimate, 3.339 kg, with a bootstrap interval from 2.354 to 4.320 kg. The bounds widen quickly. At $\Lambda = 1.5$ the sharp bounds run from 1.035 to 5.725 kg and the lower end of the interval is 0.178 kg. At $\Lambda = 1.6$ the lower end is $-0.157$ kg. At $\Lambda = 1.6$, the estimated lower bound is still 0.681 kg. Its sampling uncertainty is large enough that the 95% interval includes zero. The estimated bounds themselves first include zero at $\Lambda = 1.9$ on this grid. The sharp point bounds stay above zero up to $\Lambda = 1.8$, the ZSB bounds only up to 1.7. The quantile-balancing bounds are narrower at every $\Lambda &gt; 1$ on this grid; at $\Lambda = 2$ they are 7.961 kg wide against 8.672 kg.</span>
-<span id="cb33-548"><a href="#cb33-548" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-549"><a href="#cb33-549" aria-hidden="true" tabindex="-1"></a>The reported crossing also depends on the finite number of bootstrap draws. Conditional on the NHEFS data, let $p_\Lambda$ be the probability that a resampled lower bound is at or below zero. The ideal bootstrap 2.5th percentile is positive when $p_\Lambda&lt;0.025$. We count these events and use exact binomial intervals, allocating the 5% Monte Carlo error probability across all 11 grid points because we inspected the whole grid.</span>
-<span id="cb33-550"><a href="#cb33-550" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-551"><a href="#cb33-551" aria-hidden="true" tabindex="-1"></a><span class="in">```{r bootstrap-crossing-precision}</span></span>
-<span id="cb33-552"><a href="#cb33-552" aria-hidden="true" tabindex="-1"></a>nonpositive <span class="ot">&lt;-</span> <span class="fu">rowSums</span>(boot[<span class="dv">1</span>, , ] <span class="sc">&lt;=</span> <span class="dv">0</span>)</span>
-<span id="cb33-553"><a href="#cb33-553" aria-hidden="true" tabindex="-1"></a>mc_interval <span class="ot">&lt;-</span> <span class="fu">t</span>(<span class="fu">vapply</span>(nonpositive, <span class="cf">function</span>(k) {</span>
-<span id="cb33-554"><a href="#cb33-554" aria-hidden="true" tabindex="-1"></a>  <span class="fu">as.numeric</span>(<span class="fu">binom.test</span>(k, B, <span class="at">conf.level =</span> <span class="dv">1</span> <span class="sc">-</span> <span class="fl">0.05</span> <span class="sc">/</span> <span class="fu">length</span>(lambdas))<span class="sc">$</span>conf.int)</span>
-<span id="cb33-555"><a href="#cb33-555" aria-hidden="true" tabindex="-1"></a>}, <span class="fu">numeric</span>(<span class="dv">2</span>)))</span>
-<span id="cb33-556"><a href="#cb33-556" aria-hidden="true" tabindex="-1"></a>near_crossing <span class="ot">&lt;-</span> lambdas <span class="sc">&gt;=</span> <span class="fl">1.4</span> <span class="sc">&amp;</span> lambdas <span class="sc">&lt;=</span> <span class="fl">1.6</span></span>
-<span id="cb33-557"><a href="#cb33-557" aria-hidden="true" tabindex="-1"></a><span class="fu">data.frame</span>(<span class="at">Lambda =</span> lambdas, <span class="at">count =</span> nonpositive,</span>
-<span id="cb33-558"><a href="#cb33-558" aria-hidden="true" tabindex="-1"></a>           <span class="at">mc_lower =</span> mc_interval[, <span class="dv">1</span>], <span class="at">mc_upper =</span> mc_interval[, <span class="dv">2</span>])[near_crossing, ]</span>
-<span id="cb33-559"><a href="#cb33-559" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb33-560"><a href="#cb33-560" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-561"><a href="#cb33-561" aria-hidden="true" tabindex="-1"></a>At $\Lambda=1.5$, 12 of 1,000 resampled lower bounds are nonpositive. The simultaneous Monte Carlo interval for that probability is 0.0045 to 0.0254, just crossing 0.025. The corresponding intervals place 1.4 below the probability cutoff and 1.6 above it. Thus the table reports 1.5 for these draws, while the Monte Carlo uncertainty allows an ideal-bootstrap grid threshold of 1.4 or 1.5. This calculation holds the study data fixed.</span>
-<span id="cb33-562"><a href="#cb33-562" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-563"><a href="#cb33-563" aria-hidden="true" tabindex="-1"></a>How does $\Lambda$ relate to Rosenbaum’s $\Gamma$? Each model contains the other at a different value of its parameter <span class="co">[</span><span class="ot">@zhao-small-bhattacharya-2019</span><span class="co">]</span>. Suppose @eq-sensitivity-rosenbaum holds with $\Gamma$. The nominal $e(x)$ is the average of $e_0(x, U)$ over $U$, so its odds lie between the smallest and largest true odds at $x$. Every true odds is then within a factor $\Gamma$ of the odds of $e(x)$, and @eq-sensitivity-msm holds with $\Lambda = \Gamma$. In the other direction, two units may sit a factor $\Lambda$ above and below the odds of $e(x)$, so @eq-sensitivity-msm with $\Lambda$ gives @eq-sensitivity-rosenbaum with $\Gamma = \Lambda^2$. A conclusion that survives $\Lambda = 1.5$ therefore survives every confounder Rosenbaum’s model allows at $\Gamma = 1.5$. The two analyses above are still not directly comparable. The paired test asks whether quitting had zero effect for every matched person; the weighting analysis bounds the ATE and uses the bootstrap.</span>
-<span id="cb33-564"><a href="#cb33-564" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-565"><a href="#cb33-565" aria-hidden="true" tabindex="-1"></a>The four analyses do not share a scale. $\Gamma$ and $\Lambda$ bound odds ratios of treatment, the E-value bounds a risk ratio, and the robustness value is a partial $R^2$. The paired test asks when its worst-case $p$-value reaches 0.05. For the other three methods we report both when hidden confounding could explain the point estimate and when the confidence interval first includes the null. Reporting one of them is normal practice; the numbers should not be averaged or compared directly.</span>
-<span id="cb33-566"><a href="#cb33-566" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-567"><a href="#cb33-567" aria-hidden="true" tabindex="-1"></a><span class="fu">## What about partial identification?</span></span>
-<span id="cb33-568"><a href="#cb33-568" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-569"><a href="#cb33-569" aria-hidden="true" tabindex="-1"></a>The bounding tradition here starts with Manski <span class="co">[</span><span class="ot">-@manski-1990-bounds</span><span class="co">]</span>; Lee <span class="co">[</span><span class="ot">-@lee-2009-bounds</span><span class="co">]</span> gives the treatment-selection bounds used in applied work.</span>
-<span id="cb33-570"><a href="#cb33-570" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-571"><a href="#cb33-571" aria-hidden="true" tabindex="-1"></a>When sensitivity analysis shows the point estimate is fragile, partial</span>
-<span id="cb33-572"><a href="#cb33-572" aria-hidden="true" tabindex="-1"></a>identification is often the next step. Instead of one estimate, report bounds</span>
-<span id="cb33-573"><a href="#cb33-573" aria-hidden="true" tabindex="-1"></a>under weaker assumptions.</span>
-<span id="cb33-574"><a href="#cb33-574" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-575"><a href="#cb33-575" aria-hidden="true" tabindex="-1"></a>The Manski (1990) "no-assumption" bounds say:</span>
-<span id="cb33-576"><a href="#cb33-576" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-577"><a href="#cb33-577" aria-hidden="true" tabindex="-1"></a>$$</span>
-<span id="cb33-578"><a href="#cb33-578" aria-hidden="true" tabindex="-1"></a>\begin{aligned}</span>
-<span id="cb33-579"><a href="#cb33-579" aria-hidden="true" tabindex="-1"></a>\text{ATE} &amp;\ge \mathbb{E}<span class="co">[</span><span class="ot">Y|D{=}1</span><span class="co">]</span>P(D{=}1) - \mathbb{E}<span class="co">[</span><span class="ot">Y|D{=}0</span><span class="co">]</span>P(D{=}0) - K\,P(D{=}1), <span class="sc">\\</span></span>
-<span id="cb33-580"><a href="#cb33-580" aria-hidden="true" tabindex="-1"></a>\text{ATE} &amp;\le \mathbb{E}<span class="co">[</span><span class="ot">Y|D{=}1</span><span class="co">]</span>P(D{=}1) - \mathbb{E}<span class="co">[</span><span class="ot">Y|D{=}0</span><span class="co">]</span>P(D{=}0) + K\,P(D{=}0).</span>
-<span id="cb33-581"><a href="#cb33-581" aria-hidden="true" tabindex="-1"></a>\end{aligned}</span>
-<span id="cb33-582"><a href="#cb33-582" aria-hidden="true" tabindex="-1"></a>$$ {#eq-sensitivity-analysis-1}</span>
-<span id="cb33-583"><a href="#cb33-583" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-584"><a href="#cb33-584" aria-hidden="true" tabindex="-1"></a>Each potential-outcome mean is split by the law of total expectation, filling</span>
-<span id="cb33-585"><a href="#cb33-585" aria-hidden="true" tabindex="-1"></a>in the unobserved arm with its worst/best case. With outcomes bounded in</span>
-<span id="cb33-586"><a href="#cb33-586" aria-hidden="true" tabindex="-1"></a>$Y \in <span class="co">[</span><span class="ot">0, K</span><span class="co">]</span>$, this is a single interval of width exactly $K$ — bounded, but</span>
-<span id="cb33-587"><a href="#cb33-587" aria-hidden="true" tabindex="-1"></a>often too wide to be useful. Tighter bounds come from adding structure to a</span>
-<span id="cb33-588"><a href="#cb33-588" aria-hidden="true" tabindex="-1"></a>specific problem: Lee (2009) bounds address sample selection/attrition (the</span>
-<span id="cb33-589"><a href="#cb33-589" aria-hidden="true" tabindex="-1"></a>outcome is observed only for selected units) by combining random assignment</span>
-<span id="cb33-590"><a href="#cb33-590" aria-hidden="true" tabindex="-1"></a>with monotone selection and trimming the over-selected arm. For IV settings,</span>
-<span id="cb33-591"><a href="#cb33-591" aria-hidden="true" tabindex="-1"></a>@mourifie-wan-2017 provide a test of the LATE identifying assumptions</span>
-<span id="cb33-592"><a href="#cb33-592" aria-hidden="true" tabindex="-1"></a>(instrument validity plus monotonicity).</span>
-<span id="cb33-593"><a href="#cb33-593" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-594"><a href="#cb33-594" aria-hidden="true" tabindex="-1"></a>These bounds usually complement a point estimate. They are useful when the point estimate depends too much on an untestable assumption. The marginal sensitivity model sits between the two extremes: at $\Lambda = 1$ it gives the point estimate, and increasing $\Lambda$ allows a wider range of effects. The Manski interval above uses the outcome limits $0$ and $K$. These need separate justification for the outcome at hand. In NHEFS, for example, weight change can be negative.</span>
-<span id="cb33-595"><a href="#cb33-595" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-596"><a href="#cb33-596" aria-hidden="true" tabindex="-1"></a><span class="fu">## Summary</span></span>
-<span id="cb33-597"><a href="#cb33-597" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-598"><a href="#cb33-598" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Sensitivity analysis asks how strong hidden confounding must be to change</span>
-<span id="cb33-599"><a href="#cb33-599" aria-hidden="true" tabindex="-1"></a>  the result.</span>
-<span id="cb33-600"><a href="#cb33-600" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Cinelli-Hazlett bounds are useful for regression estimates.</span>
-<span id="cb33-601"><a href="#cb33-601" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>E-values are useful for risk ratios.</span>
-<span id="cb33-602"><a href="#cb33-602" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Rosenbaum bounds are useful for matched pairs.</span>
-<span id="cb33-603"><a href="#cb33-603" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>The marginal sensitivity model is useful for weighting estimators; Dorn and Guo’s calculation fits a lower and an upper conditional quantile in each arm to estimate both endpoints of the ATE interval.</span>
-<span id="cb33-604"><a href="#cb33-604" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Observational causal estimates should usually include at least one</span>
-<span id="cb33-605"><a href="#cb33-605" aria-hidden="true" tabindex="-1"></a>  sensitivity analysis.</span>
+<span id="cb33-370"><a href="#cb33-370" aria-hidden="true" tabindex="-1"></a>diffs <span class="ot">&lt;-</span> paired_diff[paired_diff <span class="sc">!=</span> <span class="dv">0</span>]</span>
+<span id="cb33-371"><a href="#cb33-371" aria-hidden="true" tabindex="-1"></a>rank2 <span class="ot">&lt;-</span> <span class="fu">as.integer</span>(<span class="dv">2</span> <span class="sc">*</span> <span class="fu">rank</span>(<span class="fu">abs</span>(diffs)))</span>
+<span id="cb33-372"><a href="#cb33-372" aria-hidden="true" tabindex="-1"></a>observed <span class="ot">&lt;-</span> <span class="fu">sum</span>(rank2[diffs <span class="sc">&gt;</span> <span class="dv">0</span>])</span>
+<span id="cb33-373"><a href="#cb33-373" aria-hidden="true" tabindex="-1"></a>exact_tail <span class="ot">&lt;-</span> <span class="cf">function</span>(gamma) {</span>
+<span id="cb33-374"><a href="#cb33-374" aria-hidden="true" tabindex="-1"></a>  p <span class="ot">&lt;-</span> gamma <span class="sc">/</span> (<span class="dv">1</span> <span class="sc">+</span> gamma)</span>
+<span id="cb33-375"><a href="#cb33-375" aria-hidden="true" tabindex="-1"></a>  mass <span class="ot">&lt;-</span> <span class="dv">1</span></span>
+<span id="cb33-376"><a href="#cb33-376" aria-hidden="true" tabindex="-1"></a>  <span class="cf">for</span> (r <span class="cf">in</span> rank2) {</span>
+<span id="cb33-377"><a href="#cb33-377" aria-hidden="true" tabindex="-1"></a>    zeros <span class="ot">&lt;-</span> <span class="fu">numeric</span>(r)</span>
+<span id="cb33-378"><a href="#cb33-378" aria-hidden="true" tabindex="-1"></a>    mass <span class="ot">&lt;-</span> (<span class="dv">1</span> <span class="sc">-</span> p) <span class="sc">*</span> <span class="fu">c</span>(mass, zeros) <span class="sc">+</span> p <span class="sc">*</span> <span class="fu">c</span>(zeros, mass)</span>
+<span id="cb33-379"><a href="#cb33-379" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb33-380"><a href="#cb33-380" aria-hidden="true" tabindex="-1"></a>  <span class="fu">sum</span>(mass[<span class="fu">seq.int</span>(observed <span class="sc">+</span> <span class="dv">1</span>L, <span class="fu">length</span>(mass))])</span>
+<span id="cb33-381"><a href="#cb33-381" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb33-382"><a href="#cb33-382" aria-hidden="true" tabindex="-1"></a><span class="fu">uniroot</span>(<span class="cf">function</span>(g) <span class="fu">exact_tail</span>(g) <span class="sc">-</span> <span class="fl">0.05</span>, <span class="fu">c</span>(<span class="fl">1.5</span>, <span class="fl">1.75</span>), <span class="at">tol =</span> <span class="fl">1e-8</span>)<span class="sc">$</span>root</span>
+<span id="cb33-383"><a href="#cb33-383" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb33-384"><a href="#cb33-384" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-385"><a href="#cb33-385" aria-hidden="true" tabindex="-1"></a>The exact one-sided tail reaches 0.05 at $\Gamma=1.5357$. The normal approximation crosses at 1.5343. Both give the same decision at each reported grid point: 1.50 is the last grid value that rejects and 1.75 is the first that does not.</span>
+<span id="cb33-386"><a href="#cb33-386" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-387"><a href="#cb33-387" aria-hidden="true" tabindex="-1"></a>At $\Gamma = 1.50$, one person in a pair could have 50% higher odds of quitting and the one-sided test would still reject at 5%. At $\Gamma = 1.75$, it no longer rejects under the worst assignment allowed by the model.</span>
+<span id="cb33-388"><a href="#cb33-388" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-389"><a href="#cb33-389" aria-hidden="true" tabindex="-1"></a><span class="fu">## The marginal sensitivity model (weighting estimators)</span></span>
+<span id="cb33-390"><a href="#cb33-390" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-391"><a href="#cb33-391" aria-hidden="true" tabindex="-1"></a>The model below is Tan's <span class="co">[</span><span class="ot">-@tan-2006-distributional</span><span class="co">]</span>, in the form used by</span>
+<span id="cb33-392"><a href="#cb33-392" aria-hidden="true" tabindex="-1"></a>@zhao-small-bhattacharya-2019. The sharp bounds are those of @dorn-guo-2023.</span>
+<span id="cb33-393"><a href="#cb33-393" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-394"><a href="#cb33-394" aria-hidden="true" tabindex="-1"></a>Rosenbaum's model compares the two units of a matched pair. Weighting</span>
+<span id="cb33-395"><a href="#cb33-395" aria-hidden="true" tabindex="-1"></a>estimators have no pairs. They weight each unit by the inverse of its</span>
+<span id="cb33-396"><a href="#cb33-396" aria-hidden="true" tabindex="-1"></a>estimated propensity score, so the natural bound compares each unit's true</span>
+<span id="cb33-397"><a href="#cb33-397" aria-hidden="true" tabindex="-1"></a>propensity with that score.</span>
+<span id="cb33-398"><a href="#cb33-398" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-399"><a href="#cb33-399" aria-hidden="true" tabindex="-1"></a>Let $Z$ be the treatment indicator, $X$ the observed covariates and $U$ an</span>
+<span id="cb33-400"><a href="#cb33-400" aria-hidden="true" tabindex="-1"></a>unobserved confounder. The nominal propensity score $e(x) = P(Z = 1 \mid X = x)$</span>
+<span id="cb33-401"><a href="#cb33-401" aria-hidden="true" tabindex="-1"></a>is the one we estimate. The true propensity score</span>
+<span id="cb33-402"><a href="#cb33-402" aria-hidden="true" tabindex="-1"></a>$e_0(x, u) = P(Z = 1 \mid X = x, U = u)$ also conditions on $U$. Let</span>
+<span id="cb33-403"><a href="#cb33-403" aria-hidden="true" tabindex="-1"></a>$\Lambda \ge 1$ be the sensitivity parameter. The marginal sensitivity model</span>
+<span id="cb33-404"><a href="#cb33-404" aria-hidden="true" tabindex="-1"></a>assumes, for all $x$ and $u$,</span>
+<span id="cb33-405"><a href="#cb33-405" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-406"><a href="#cb33-406" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb33-407"><a href="#cb33-407" aria-hidden="true" tabindex="-1"></a>\frac{1}{\Lambda} \le \frac{e_0(x,u) / <span class="sc">\{</span>1 - e_0(x,u)<span class="sc">\}</span>}{e(x) / <span class="sc">\{</span>1 - e(x)<span class="sc">\}</span>} \le \Lambda</span>
+<span id="cb33-408"><a href="#cb33-408" aria-hidden="true" tabindex="-1"></a>$$ {#eq-sensitivity-msm}</span>
+<span id="cb33-409"><a href="#cb33-409" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-410"><a href="#cb33-410" aria-hidden="true" tabindex="-1"></a><span class="co">[</span><span class="ot">@zhao-small-bhattacharya-2019, Definition 3.1</span><span class="co">]</span>. The confounder may move a</span>
+<span id="cb33-411"><a href="#cb33-411" aria-hidden="true" tabindex="-1"></a>unit's odds of treatment at most a factor $\Lambda$ away from what the</span>
+<span id="cb33-412"><a href="#cb33-412" aria-hidden="true" tabindex="-1"></a>covariates predict. At $\Lambda = 1$ there is no hidden bias.</span>
+<span id="cb33-413"><a href="#cb33-413" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-414"><a href="#cb33-414" aria-hidden="true" tabindex="-1"></a>The bound on the odds becomes a bound on each weight. Write the odds of $e_0$</span>
+<span id="cb33-415"><a href="#cb33-415" aria-hidden="true" tabindex="-1"></a>as the odds of $e$ times a factor between $1/\Lambda$ and $\Lambda$, and solve</span>
+<span id="cb33-416"><a href="#cb33-416" aria-hidden="true" tabindex="-1"></a>for $1/e_0$. A treated unit's weight must lie in</span>
+<span id="cb33-417"><a href="#cb33-417" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-418"><a href="#cb33-418" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb33-419"><a href="#cb33-419" aria-hidden="true" tabindex="-1"></a>1 + \frac{1/e(x) - 1}{\Lambda} \le \frac{1}{e_0(x,u)} \le 1 + \Lambda <span class="sc">\{</span>1/e(x) - 1<span class="sc">\}</span>.</span>
+<span id="cb33-420"><a href="#cb33-420" aria-hidden="true" tabindex="-1"></a>$$ {#eq-sensitivity-msm-weights}</span>
+<span id="cb33-421"><a href="#cb33-421" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-422"><a href="#cb33-422" aria-hidden="true" tabindex="-1"></a>A control's weight $1/<span class="sc">\{</span>1 - e_0(x,u)<span class="sc">\}</span>$ obeys the same interval with $e$</span>
+<span id="cb33-423"><a href="#cb33-423" aria-hidden="true" tabindex="-1"></a>replaced by $1 - e$. At $\Lambda = 1$ both intervals shrink to the usual</span>
+<span id="cb33-424"><a href="#cb33-424" aria-hidden="true" tabindex="-1"></a>weights.</span>
+<span id="cb33-425"><a href="#cb33-425" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-426"><a href="#cb33-426" aria-hidden="true" tabindex="-1"></a>We estimate the mean outcome in each arm by the stabilized (Hajek) IPW</span>
+<span id="cb33-427"><a href="#cb33-427" aria-hidden="true" tabindex="-1"></a>estimator, the weighted mean of $Y$ in that arm, and the ATE by the</span>
+<span id="cb33-428"><a href="#cb33-428" aria-hidden="true" tabindex="-1"></a>difference of the two means. Under the model we no longer know the weights,</span>
+<span id="cb33-429"><a href="#cb33-429" aria-hidden="true" tabindex="-1"></a>only their intervals. @zhao-small-bhattacharya-2019 <span class="co">[</span><span class="ot">eq. 4.12</span><span class="co">]</span> take the</span>
+<span id="cb33-430"><a href="#cb33-430" aria-hidden="true" tabindex="-1"></a>smallest and largest weighted means over all weights in the intervals. The</span>
+<span id="cb33-431"><a href="#cb33-431" aria-hidden="true" tabindex="-1"></a>largest mean puts the top weight on units with the largest outcomes, so it is</span>
+<span id="cb33-432"><a href="#cb33-432" aria-hidden="true" tabindex="-1"></a>found by sorting $Y$ and scanning one cutoff.</span>
+<span id="cb33-433"><a href="#cb33-433" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-434"><a href="#cb33-434" aria-hidden="true" tabindex="-1"></a>These bounds are valid but not sharp. Some weights in the intervals cannot be the true ones, because the true inverse propensities must average to the nominal ones at each value of $X$. @dorn-guo-2023 impose this. In the sharp upper bound for an arm, the weight jumps from the low to the high end of @eq-sensitivity-msm-weights at the conditional $\tau$-quantile of $Y$ given $X$, with $\tau = \Lambda / (1 + \Lambda)$, not at one cutoff for the whole sample. We estimate that cutoff with a weighted linear quantile regression of $Y$ on $X$ in the arm (Lemma 1). If the propensity model is correct and the fitted quantiles converge to the true conditional quantiles, the estimates converge to the sharp bounds. If the linear quantile model misses the cutoff, the estimated interval can stay wider even in a large sample (Theorem 3). The lower bound applies the same step to $-Y$. Subtracting the arm bounds gives bounds on the ATE, and these are sharp <span class="co">[</span><span class="ot">@dorn-guo-2023</span><span class="co">]</span>. For a confidence interval we follow @zhao-small-bhattacharya-2019. In each bootstrap sample we refit the propensity score and recompute the bounds. The interval runs from the 2.5th percentile of the lower bounds to the 97.5th percentile of the upper bounds.</span>
+<span id="cb33-435"><a href="#cb33-435" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-436"><a href="#cb33-436" aria-hidden="true" tabindex="-1"></a>The functions below implement both bounds. We checked them outside the book.</span>
+<span id="cb33-437"><a href="#cb33-437" aria-hidden="true" tabindex="-1"></a>At $\Lambda = 1$ both return the Hajek estimate. The sorting scan matches a</span>
+<span id="cb33-438"><a href="#cb33-438" aria-hidden="true" tabindex="-1"></a>search over every vertex of the weight box. Lemma 1 matches a direct linear</span>
+<span id="cb33-439"><a href="#cb33-439" aria-hidden="true" tabindex="-1"></a>programming solution of Dorn and Guo's problem. In a simulation where the</span>
+<span id="cb33-440"><a href="#cb33-440" aria-hidden="true" tabindex="-1"></a>model holds with $\Lambda = 1.5$, the interval at $\Lambda = 1.5$ covered the</span>
+<span id="cb33-441"><a href="#cb33-441" aria-hidden="true" tabindex="-1"></a>true ATE in 299 of 300 replications.</span>
+<span id="cb33-442"><a href="#cb33-442" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-445"><a href="#cb33-445" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb33-446"><a href="#cb33-446" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: msm-functions</span></span>
+<span id="cb33-447"><a href="#cb33-447" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb33-448"><a href="#cb33-448" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-449"><a href="#cb33-449" aria-hidden="true" tabindex="-1"></a><span class="co"># Interval for a unit's inverse true propensity under the marginal sensitivity</span></span>
+<span id="cb33-450"><a href="#cb33-450" aria-hidden="true" tabindex="-1"></a><span class="co"># model. `e` is the nominal probability of the unit's own arm.</span></span>
+<span id="cb33-451"><a href="#cb33-451" aria-hidden="true" tabindex="-1"></a>msm_weight_box <span class="ot">&lt;-</span> <span class="cf">function</span>(e, Lambda) {</span>
+<span id="cb33-452"><a href="#cb33-452" aria-hidden="true" tabindex="-1"></a>  r <span class="ot">&lt;-</span> <span class="dv">1</span> <span class="sc">/</span> e <span class="sc">-</span> <span class="dv">1</span></span>
+<span id="cb33-453"><a href="#cb33-453" aria-hidden="true" tabindex="-1"></a>  <span class="fu">list</span>(<span class="at">lo =</span> <span class="dv">1</span> <span class="sc">+</span> r <span class="sc">/</span> Lambda, <span class="at">hi =</span> <span class="dv">1</span> <span class="sc">+</span> Lambda <span class="sc">*</span> r)</span>
+<span id="cb33-454"><a href="#cb33-454" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb33-455"><a href="#cb33-455" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-456"><a href="#cb33-456" aria-hidden="true" tabindex="-1"></a><span class="co"># Zhao, Small and Bhattacharya (2019, eq. 4.12): smallest and largest weighted</span></span>
+<span id="cb33-457"><a href="#cb33-457" aria-hidden="true" tabindex="-1"></a><span class="co"># mean of y over weights in [lo, hi]. The maximum gives weight hi to the k</span></span>
+<span id="cb33-458"><a href="#cb33-458" aria-hidden="true" tabindex="-1"></a><span class="co"># largest outcomes and lo to the rest, for some k; we scan every k.</span></span>
+<span id="cb33-459"><a href="#cb33-459" aria-hidden="true" tabindex="-1"></a>zsb_bounds <span class="ot">&lt;-</span> <span class="cf">function</span>(y, lo, hi) {</span>
+<span id="cb33-460"><a href="#cb33-460" aria-hidden="true" tabindex="-1"></a>  ext <span class="ot">&lt;-</span> <span class="cf">function</span>(y) {</span>
+<span id="cb33-461"><a href="#cb33-461" aria-hidden="true" tabindex="-1"></a>    o <span class="ot">&lt;-</span> <span class="fu">order</span>(y, <span class="at">decreasing =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb33-462"><a href="#cb33-462" aria-hidden="true" tabindex="-1"></a>    y <span class="ot">&lt;-</span> y[o]; lo <span class="ot">&lt;-</span> lo[o]; hi <span class="ot">&lt;-</span> hi[o]</span>
+<span id="cb33-463"><a href="#cb33-463" aria-hidden="true" tabindex="-1"></a>    num <span class="ot">&lt;-</span> <span class="fu">sum</span>(lo <span class="sc">*</span> y) <span class="sc">+</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="fu">cumsum</span>((hi <span class="sc">-</span> lo) <span class="sc">*</span> y))</span>
+<span id="cb33-464"><a href="#cb33-464" aria-hidden="true" tabindex="-1"></a>    den <span class="ot">&lt;-</span> <span class="fu">sum</span>(lo) <span class="sc">+</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="fu">cumsum</span>(hi <span class="sc">-</span> lo))</span>
+<span id="cb33-465"><a href="#cb33-465" aria-hidden="true" tabindex="-1"></a>    <span class="fu">max</span>(num <span class="sc">/</span> den)</span>
+<span id="cb33-466"><a href="#cb33-466" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb33-467"><a href="#cb33-467" aria-hidden="true" tabindex="-1"></a>  <span class="fu">c</span>(<span class="at">lower =</span> <span class="sc">-</span><span class="fu">ext</span>(<span class="sc">-</span>y), <span class="at">upper =</span> <span class="fu">ext</span>(y))</span>
+<span id="cb33-468"><a href="#cb33-468" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb33-469"><a href="#cb33-469" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-470"><a href="#cb33-470" aria-hidden="true" tabindex="-1"></a><span class="co"># Dorn and Guo (2023, Lemma 1): sharp upper bound from one weighted linear</span></span>
+<span id="cb33-471"><a href="#cb33-471" aria-hidden="true" tabindex="-1"></a><span class="co"># quantile regression of y on (1, X) at tau = Lambda / (1 + Lambda), with</span></span>
+<span id="cb33-472"><a href="#cb33-472" aria-hidden="true" tabindex="-1"></a><span class="co"># weights (1 - e) / e. The weight is 1 + Lambda (1 - e) / e above the fitted</span></span>
+<span id="cb33-473"><a href="#cb33-473" aria-hidden="true" tabindex="-1"></a><span class="co"># quantile and 1 + (1 - e) / (e Lambda) below it.</span></span>
+<span id="cb33-474"><a href="#cb33-474" aria-hidden="true" tabindex="-1"></a>qb_upper <span class="ot">&lt;-</span> <span class="cf">function</span>(y, X, e, Lambda) {</span>
+<span id="cb33-475"><a href="#cb33-475" aria-hidden="true" tabindex="-1"></a>  tau <span class="ot">&lt;-</span> Lambda <span class="sc">/</span> (<span class="dv">1</span> <span class="sc">+</span> Lambda)</span>
+<span id="cb33-476"><a href="#cb33-476" aria-hidden="true" tabindex="-1"></a>  G   <span class="ot">&lt;-</span> <span class="fu">cbind</span>(<span class="dv">1</span>, X)</span>
+<span id="cb33-477"><a href="#cb33-477" aria-hidden="true" tabindex="-1"></a>  fit <span class="ot">&lt;-</span> <span class="fu">suppressWarnings</span>(          <span class="co"># "solution may be nonunique" is harmless here</span></span>
+<span id="cb33-478"><a href="#cb33-478" aria-hidden="true" tabindex="-1"></a>    quantreg<span class="sc">::</span><span class="fu">rq.wfit</span>(G, y, <span class="at">tau =</span> tau, <span class="at">weights =</span> (<span class="dv">1</span> <span class="sc">-</span> e) <span class="sc">/</span> e, <span class="at">method =</span> <span class="st">"br"</span>))</span>
+<span id="cb33-479"><a href="#cb33-479" aria-hidden="true" tabindex="-1"></a>  q <span class="ot">&lt;-</span> <span class="fu">drop</span>(G <span class="sc">%*%</span> fit<span class="sc">$</span>coefficients)</span>
+<span id="cb33-480"><a href="#cb33-480" aria-hidden="true" tabindex="-1"></a>  r <span class="ot">&lt;-</span> y <span class="sc">-</span> q</span>
+<span id="cb33-481"><a href="#cb33-481" aria-hidden="true" tabindex="-1"></a>  (<span class="fu">sum</span>(r <span class="sc">*</span> (<span class="dv">1</span> <span class="sc">+</span> Lambda<span class="sc">^</span><span class="fu">sign</span>(r) <span class="sc">*</span> (<span class="dv">1</span> <span class="sc">-</span> e) <span class="sc">/</span> e)) <span class="sc">+</span> <span class="fu">sum</span>(q <span class="sc">/</span> e)) <span class="sc">/</span> <span class="fu">sum</span>(<span class="dv">1</span> <span class="sc">/</span> e)</span>
+<span id="cb33-482"><a href="#cb33-482" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb33-483"><a href="#cb33-483" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-484"><a href="#cb33-484" aria-hidden="true" tabindex="-1"></a>qb_bounds <span class="ot">&lt;-</span> <span class="cf">function</span>(y, X, e, Lambda) {</span>
+<span id="cb33-485"><a href="#cb33-485" aria-hidden="true" tabindex="-1"></a>  <span class="fu">c</span>(<span class="at">lower =</span> <span class="sc">-</span><span class="fu">qb_upper</span>(<span class="sc">-</span>y, X, e, Lambda), <span class="at">upper =</span> <span class="fu">qb_upper</span>(y, X, e, Lambda))</span>
+<span id="cb33-486"><a href="#cb33-486" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb33-487"><a href="#cb33-487" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-488"><a href="#cb33-488" aria-hidden="true" tabindex="-1"></a><span class="co"># ATE bounds: treated arm with e, control arm with 1 - e, then subtract.</span></span>
+<span id="cb33-489"><a href="#cb33-489" aria-hidden="true" tabindex="-1"></a>msm_ate_bounds <span class="ot">&lt;-</span> <span class="cf">function</span>(y, z, X, e, Lambda, <span class="at">method =</span> <span class="fu">c</span>(<span class="st">"qb"</span>, <span class="st">"zsb"</span>)) {</span>
+<span id="cb33-490"><a href="#cb33-490" aria-hidden="true" tabindex="-1"></a>  method <span class="ot">&lt;-</span> <span class="fu">match.arg</span>(method)</span>
+<span id="cb33-491"><a href="#cb33-491" aria-hidden="true" tabindex="-1"></a>  arm <span class="ot">&lt;-</span> <span class="cf">function</span>(idx, p) {</span>
+<span id="cb33-492"><a href="#cb33-492" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (method <span class="sc">==</span> <span class="st">"qb"</span>) <span class="fu">return</span>(<span class="fu">qb_bounds</span>(y[idx], X[idx, , <span class="at">drop =</span> <span class="cn">FALSE</span>], p, Lambda))</span>
+<span id="cb33-493"><a href="#cb33-493" aria-hidden="true" tabindex="-1"></a>    b <span class="ot">&lt;-</span> <span class="fu">msm_weight_box</span>(p, Lambda)</span>
+<span id="cb33-494"><a href="#cb33-494" aria-hidden="true" tabindex="-1"></a>    <span class="fu">zsb_bounds</span>(y[idx], b<span class="sc">$</span>lo, b<span class="sc">$</span>hi)</span>
+<span id="cb33-495"><a href="#cb33-495" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb33-496"><a href="#cb33-496" aria-hidden="true" tabindex="-1"></a>  t1 <span class="ot">&lt;-</span> <span class="fu">arm</span>(z <span class="sc">==</span> <span class="dv">1</span>, e[z <span class="sc">==</span> <span class="dv">1</span>])</span>
+<span id="cb33-497"><a href="#cb33-497" aria-hidden="true" tabindex="-1"></a>  t0 <span class="ot">&lt;-</span> <span class="fu">arm</span>(z <span class="sc">==</span> <span class="dv">0</span>, <span class="dv">1</span> <span class="sc">-</span> e[z <span class="sc">==</span> <span class="dv">0</span>])</span>
+<span id="cb33-498"><a href="#cb33-498" aria-hidden="true" tabindex="-1"></a>  <span class="fu">c</span>(<span class="at">lower =</span> <span class="fu">unname</span>(t1[<span class="st">"lower"</span>] <span class="sc">-</span> t0[<span class="st">"upper"</span>]),</span>
+<span id="cb33-499"><a href="#cb33-499" aria-hidden="true" tabindex="-1"></a>    <span class="at">upper =</span> <span class="fu">unname</span>(t1[<span class="st">"upper"</span>] <span class="sc">-</span> t0[<span class="st">"lower"</span>]))</span>
+<span id="cb33-500"><a href="#cb33-500" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb33-501"><a href="#cb33-501" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb33-502"><a href="#cb33-502" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-503"><a href="#cb33-503" aria-hidden="true" tabindex="-1"></a>We apply them to NHEFS with the propensity score fitted above, on a grid</span>
+<span id="cb33-504"><a href="#cb33-504" aria-hidden="true" tabindex="-1"></a>$\Lambda \in <span class="co">[</span><span class="ot">1, 2</span><span class="co">]</span>$ in steps of 0.1, with 1,000 bootstrap samples:</span>
+<span id="cb33-505"><a href="#cb33-505" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-508"><a href="#cb33-508" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb33-509"><a href="#cb33-509" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: msm-nhefs</span></span>
+<span id="cb33-510"><a href="#cb33-510" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb33-511"><a href="#cb33-511" aria-hidden="true" tabindex="-1"></a><span class="co">#| dependson: [rosenbaum, msm-functions]</span></span>
+<span id="cb33-512"><a href="#cb33-512" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-513"><a href="#cb33-513" aria-hidden="true" tabindex="-1"></a>X <span class="ot">&lt;-</span> <span class="fu">model.matrix</span>(ps_fit)[, <span class="sc">-</span><span class="dv">1</span>]     <span class="co"># the nine covariates, factors as dummies</span></span>
+<span id="cb33-514"><a href="#cb33-514" aria-hidden="true" tabindex="-1"></a>z <span class="ot">&lt;-</span> nhefs<span class="sc">$</span>qsmk</span>
+<span id="cb33-515"><a href="#cb33-515" aria-hidden="true" tabindex="-1"></a>y <span class="ot">&lt;-</span> nhefs<span class="sc">$</span>wt82_71</span>
+<span id="cb33-516"><a href="#cb33-516" aria-hidden="true" tabindex="-1"></a>lambdas <span class="ot">&lt;-</span> <span class="fu">seq</span>(<span class="dv">1</span>, <span class="dv">2</span>, <span class="at">by =</span> <span class="fl">0.1</span>)</span>
+<span id="cb33-517"><a href="#cb33-517" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-518"><a href="#cb33-518" aria-hidden="true" tabindex="-1"></a>point <span class="ot">&lt;-</span> <span class="fu">t</span>(<span class="fu">sapply</span>(lambdas, <span class="cf">function</span>(L)</span>
+<span id="cb33-519"><a href="#cb33-519" aria-hidden="true" tabindex="-1"></a>  <span class="fu">c</span>(<span class="fu">msm_ate_bounds</span>(y, z, X, nhefs<span class="sc">$</span>ps, L, <span class="st">"zsb"</span>),</span>
+<span id="cb33-520"><a href="#cb33-520" aria-hidden="true" tabindex="-1"></a>    <span class="fu">msm_ate_bounds</span>(y, z, X, nhefs<span class="sc">$</span>ps, L, <span class="st">"qb"</span>))))</span>
+<span id="cb33-521"><a href="#cb33-521" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-522"><a href="#cb33-522" aria-hidden="true" tabindex="-1"></a><span class="co"># Percentile bootstrap: refit the propensity score in each resample and</span></span>
+<span id="cb33-523"><a href="#cb33-523" aria-hidden="true" tabindex="-1"></a><span class="co"># recompute the sharp bounds. Six worker processes, reproducible streams.</span></span>
+<span id="cb33-524"><a href="#cb33-524" aria-hidden="true" tabindex="-1"></a><span class="fu">RNGkind</span>(<span class="st">"L'Ecuyer-CMRG"</span>)</span>
+<span id="cb33-525"><a href="#cb33-525" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">2026</span>)</span>
+<span id="cb33-526"><a href="#cb33-526" aria-hidden="true" tabindex="-1"></a>B <span class="ot">&lt;-</span> <span class="dv">1000</span></span>
+<span id="cb33-527"><a href="#cb33-527" aria-hidden="true" tabindex="-1"></a>boot <span class="ot">&lt;-</span> parallel<span class="sc">::</span><span class="fu">mclapply</span>(<span class="fu">seq_len</span>(B), <span class="cf">function</span>(b) {</span>
+<span id="cb33-528"><a href="#cb33-528" aria-hidden="true" tabindex="-1"></a>  i  <span class="ot">&lt;-</span> <span class="fu">sample.int</span>(<span class="fu">nrow</span>(X), <span class="at">replace =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb33-529"><a href="#cb33-529" aria-hidden="true" tabindex="-1"></a>  eb <span class="ot">&lt;-</span> <span class="fu">fitted</span>(<span class="fu">glm.fit</span>(<span class="fu">cbind</span>(<span class="dv">1</span>, X[i, ]), z[i], <span class="at">family =</span> <span class="fu">binomial</span>()))</span>
+<span id="cb33-530"><a href="#cb33-530" aria-hidden="true" tabindex="-1"></a>  <span class="fu">sapply</span>(lambdas, <span class="cf">function</span>(L) <span class="fu">msm_ate_bounds</span>(y[i], z[i], X[i, ], eb, L, <span class="st">"qb"</span>))</span>
+<span id="cb33-531"><a href="#cb33-531" aria-hidden="true" tabindex="-1"></a>}, <span class="at">mc.cores =</span> <span class="dv">6</span>, <span class="at">mc.set.seed =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb33-532"><a href="#cb33-532" aria-hidden="true" tabindex="-1"></a>boot <span class="ot">&lt;-</span> <span class="fu">simplify2array</span>(boot)        <span class="co"># bound x Lambda x bootstrap sample</span></span>
+<span id="cb33-533"><a href="#cb33-533" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-534"><a href="#cb33-534" aria-hidden="true" tabindex="-1"></a>msm_table <span class="ot">&lt;-</span> <span class="fu">tibble</span>(</span>
+<span id="cb33-535"><a href="#cb33-535" aria-hidden="true" tabindex="-1"></a>  <span class="at">Lambda    =</span> lambdas,</span>
+<span id="cb33-536"><a href="#cb33-536" aria-hidden="true" tabindex="-1"></a>  <span class="at">zsb_lower =</span> point[, <span class="dv">1</span>], <span class="at">zsb_upper =</span> point[, <span class="dv">2</span>],</span>
+<span id="cb33-537"><a href="#cb33-537" aria-hidden="true" tabindex="-1"></a>  <span class="at">qb_lower  =</span> point[, <span class="dv">3</span>], <span class="at">qb_upper  =</span> point[, <span class="dv">4</span>],</span>
+<span id="cb33-538"><a href="#cb33-538" aria-hidden="true" tabindex="-1"></a>  <span class="at">ci_lower  =</span> <span class="fu">apply</span>(boot[<span class="dv">1</span>, , ], <span class="dv">1</span>, quantile, <span class="fl">0.025</span>),</span>
+<span id="cb33-539"><a href="#cb33-539" aria-hidden="true" tabindex="-1"></a>  <span class="at">ci_upper  =</span> <span class="fu">apply</span>(boot[<span class="dv">2</span>, , ], <span class="dv">1</span>, quantile, <span class="fl">0.975</span>))</span>
+<span id="cb33-540"><a href="#cb33-540" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(msm_table, <span class="at">digits =</span> <span class="dv">3</span>,</span>
+<span id="cb33-541"><a href="#cb33-541" aria-hidden="true" tabindex="-1"></a>             <span class="at">caption =</span> <span class="st">"ATE bounds (kg) under the marginal sensitivity model: ZSB, sharp (QB) and 95% CI for the sharp bounds"</span>)</span>
+<span id="cb33-542"><a href="#cb33-542" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-543"><a href="#cb33-543" aria-hidden="true" tabindex="-1"></a>robust_lambda <span class="ot">&lt;-</span> <span class="fu">max</span>(msm_table<span class="sc">$</span>Lambda[msm_table<span class="sc">$</span>ci_lower <span class="sc">&gt;</span> <span class="dv">0</span>])</span>
+<span id="cb33-544"><a href="#cb33-544" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"Largest Lambda on the grid with the 95%% CI above zero: %.1f</span><span class="sc">\n</span><span class="st">"</span>,</span>
+<span id="cb33-545"><a href="#cb33-545" aria-hidden="true" tabindex="-1"></a>            robust_lambda))</span>
+<span id="cb33-546"><a href="#cb33-546" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb33-547"><a href="#cb33-547" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-548"><a href="#cb33-548" aria-hidden="true" tabindex="-1"></a>At $\Lambda = 1$ both bounds equal the IPW estimate, 3.339 kg, with a bootstrap interval from 2.354 to 4.320 kg. The bounds widen quickly. At $\Lambda = 1.5$ the sharp bounds run from 1.035 to 5.725 kg and the lower end of the interval is 0.178 kg. At $\Lambda = 1.6$ the lower end is $-0.157$ kg. At $\Lambda = 1.6$, the estimated lower bound is still 0.681 kg. Its sampling uncertainty is large enough that the 95% interval includes zero. The estimated bounds themselves first include zero at $\Lambda = 1.9$ on this grid. The sharp point bounds stay above zero up to $\Lambda = 1.8$, the ZSB bounds only up to 1.7. The quantile-balancing bounds are narrower at every $\Lambda &gt; 1$ on this grid; at $\Lambda = 2$ they are 7.961 kg wide against 8.672 kg.</span>
+<span id="cb33-549"><a href="#cb33-549" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-550"><a href="#cb33-550" aria-hidden="true" tabindex="-1"></a>The reported crossing also depends on the finite number of bootstrap draws. Conditional on the NHEFS data, let $p_\Lambda$ be the probability that a resampled lower bound is at or below zero. The ideal bootstrap 2.5th percentile is positive when $p_\Lambda&lt;0.025$. We count these events and use exact binomial intervals, allocating the 5% Monte Carlo error probability across all 11 grid points because we inspected the whole grid.</span>
+<span id="cb33-551"><a href="#cb33-551" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-552"><a href="#cb33-552" aria-hidden="true" tabindex="-1"></a><span class="in">```{r bootstrap-crossing-precision}</span></span>
+<span id="cb33-553"><a href="#cb33-553" aria-hidden="true" tabindex="-1"></a>nonpositive <span class="ot">&lt;-</span> <span class="fu">rowSums</span>(boot[<span class="dv">1</span>, , ] <span class="sc">&lt;=</span> <span class="dv">0</span>)</span>
+<span id="cb33-554"><a href="#cb33-554" aria-hidden="true" tabindex="-1"></a>mc_interval <span class="ot">&lt;-</span> <span class="fu">t</span>(<span class="fu">vapply</span>(nonpositive, <span class="cf">function</span>(k) {</span>
+<span id="cb33-555"><a href="#cb33-555" aria-hidden="true" tabindex="-1"></a>  <span class="fu">as.numeric</span>(<span class="fu">binom.test</span>(k, B, <span class="at">conf.level =</span> <span class="dv">1</span> <span class="sc">-</span> <span class="fl">0.05</span> <span class="sc">/</span> <span class="fu">length</span>(lambdas))<span class="sc">$</span>conf.int)</span>
+<span id="cb33-556"><a href="#cb33-556" aria-hidden="true" tabindex="-1"></a>}, <span class="fu">numeric</span>(<span class="dv">2</span>)))</span>
+<span id="cb33-557"><a href="#cb33-557" aria-hidden="true" tabindex="-1"></a>near_crossing <span class="ot">&lt;-</span> lambdas <span class="sc">&gt;=</span> <span class="fl">1.4</span> <span class="sc">&amp;</span> lambdas <span class="sc">&lt;=</span> <span class="fl">1.6</span></span>
+<span id="cb33-558"><a href="#cb33-558" aria-hidden="true" tabindex="-1"></a><span class="fu">data.frame</span>(<span class="at">Lambda =</span> lambdas, <span class="at">count =</span> nonpositive,</span>
+<span id="cb33-559"><a href="#cb33-559" aria-hidden="true" tabindex="-1"></a>           <span class="at">mc_lower =</span> mc_interval[, <span class="dv">1</span>], <span class="at">mc_upper =</span> mc_interval[, <span class="dv">2</span>])[near_crossing, ]</span>
+<span id="cb33-560"><a href="#cb33-560" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb33-561"><a href="#cb33-561" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-562"><a href="#cb33-562" aria-hidden="true" tabindex="-1"></a>At $\Lambda=1.5$, 12 of 1,000 resampled lower bounds are nonpositive. The simultaneous Monte Carlo interval for that probability is 0.0045 to 0.0254, just crossing 0.025. The corresponding intervals place 1.4 below the probability cutoff and 1.6 above it. Thus the table reports 1.5 for these draws, while the Monte Carlo uncertainty allows an ideal-bootstrap grid threshold of 1.4 or 1.5. This calculation holds the study data fixed.</span>
+<span id="cb33-563"><a href="#cb33-563" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-564"><a href="#cb33-564" aria-hidden="true" tabindex="-1"></a>How does $\Lambda$ relate to Rosenbaum’s $\Gamma$? Each model contains the other at a different value of its parameter <span class="co">[</span><span class="ot">@zhao-small-bhattacharya-2019</span><span class="co">]</span>. Suppose @eq-sensitivity-rosenbaum holds with $\Gamma$. The nominal $e(x)$ is the average of $e_0(x, U)$ over $U$, so its odds lie between the smallest and largest true odds at $x$. Every true odds is then within a factor $\Gamma$ of the odds of $e(x)$, and @eq-sensitivity-msm holds with $\Lambda = \Gamma$. In the other direction, two units may sit a factor $\Lambda$ above and below the odds of $e(x)$, so @eq-sensitivity-msm with $\Lambda$ gives @eq-sensitivity-rosenbaum with $\Gamma = \Lambda^2$. A conclusion that survives $\Lambda = 1.5$ therefore survives every confounder Rosenbaum’s model allows at $\Gamma = 1.5$. The two analyses above are still not directly comparable. The paired test asks whether quitting had zero effect for every matched person; the weighting analysis bounds the ATE and uses the bootstrap.</span>
+<span id="cb33-565"><a href="#cb33-565" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-566"><a href="#cb33-566" aria-hidden="true" tabindex="-1"></a>The four analyses do not share a scale. $\Gamma$ and $\Lambda$ bound odds ratios of treatment, the E-value bounds a risk ratio, and the robustness value is a partial $R^2$. The paired test asks when its worst-case $p$-value reaches 0.05. For the other three methods we report both when hidden confounding could explain the point estimate and when the confidence interval first includes the null. Reporting one of them is normal practice; the numbers should not be averaged or compared directly.</span>
+<span id="cb33-567"><a href="#cb33-567" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-568"><a href="#cb33-568" aria-hidden="true" tabindex="-1"></a><span class="fu">## What about partial identification?</span></span>
+<span id="cb33-569"><a href="#cb33-569" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-570"><a href="#cb33-570" aria-hidden="true" tabindex="-1"></a>The bounding tradition here starts with Manski <span class="co">[</span><span class="ot">-@manski-1990-bounds</span><span class="co">]</span>; Lee <span class="co">[</span><span class="ot">-@lee-2009-bounds</span><span class="co">]</span> gives the treatment-selection bounds used in applied work.</span>
+<span id="cb33-571"><a href="#cb33-571" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-572"><a href="#cb33-572" aria-hidden="true" tabindex="-1"></a>When sensitivity analysis shows the point estimate is fragile, partial</span>
+<span id="cb33-573"><a href="#cb33-573" aria-hidden="true" tabindex="-1"></a>identification is often the next step. Instead of one estimate, report bounds</span>
+<span id="cb33-574"><a href="#cb33-574" aria-hidden="true" tabindex="-1"></a>under weaker assumptions.</span>
+<span id="cb33-575"><a href="#cb33-575" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-576"><a href="#cb33-576" aria-hidden="true" tabindex="-1"></a>The Manski (1990) "no-assumption" bounds say:</span>
+<span id="cb33-577"><a href="#cb33-577" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-578"><a href="#cb33-578" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb33-579"><a href="#cb33-579" aria-hidden="true" tabindex="-1"></a>\begin{aligned}</span>
+<span id="cb33-580"><a href="#cb33-580" aria-hidden="true" tabindex="-1"></a>\text{ATE} &amp;\ge \mathbb{E}<span class="co">[</span><span class="ot">Y|D{=}1</span><span class="co">]</span>P(D{=}1) - \mathbb{E}<span class="co">[</span><span class="ot">Y|D{=}0</span><span class="co">]</span>P(D{=}0) - K\,P(D{=}1), <span class="sc">\\</span></span>
+<span id="cb33-581"><a href="#cb33-581" aria-hidden="true" tabindex="-1"></a>\text{ATE} &amp;\le \mathbb{E}<span class="co">[</span><span class="ot">Y|D{=}1</span><span class="co">]</span>P(D{=}1) - \mathbb{E}<span class="co">[</span><span class="ot">Y|D{=}0</span><span class="co">]</span>P(D{=}0) + K\,P(D{=}0).</span>
+<span id="cb33-582"><a href="#cb33-582" aria-hidden="true" tabindex="-1"></a>\end{aligned}</span>
+<span id="cb33-583"><a href="#cb33-583" aria-hidden="true" tabindex="-1"></a>$$ {#eq-sensitivity-analysis-1}</span>
+<span id="cb33-584"><a href="#cb33-584" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-585"><a href="#cb33-585" aria-hidden="true" tabindex="-1"></a>Each potential-outcome mean is split by the law of total expectation, filling</span>
+<span id="cb33-586"><a href="#cb33-586" aria-hidden="true" tabindex="-1"></a>in the unobserved arm with its worst/best case. With outcomes bounded in</span>
+<span id="cb33-587"><a href="#cb33-587" aria-hidden="true" tabindex="-1"></a>$Y \in <span class="co">[</span><span class="ot">0, K</span><span class="co">]</span>$, this is a single interval of width exactly $K$ — bounded, but</span>
+<span id="cb33-588"><a href="#cb33-588" aria-hidden="true" tabindex="-1"></a>often too wide to be useful. Tighter bounds come from adding structure to a</span>
+<span id="cb33-589"><a href="#cb33-589" aria-hidden="true" tabindex="-1"></a>specific problem: Lee (2009) bounds address sample selection/attrition (the</span>
+<span id="cb33-590"><a href="#cb33-590" aria-hidden="true" tabindex="-1"></a>outcome is observed only for selected units) by combining random assignment</span>
+<span id="cb33-591"><a href="#cb33-591" aria-hidden="true" tabindex="-1"></a>with monotone selection and trimming the over-selected arm. For IV settings,</span>
+<span id="cb33-592"><a href="#cb33-592" aria-hidden="true" tabindex="-1"></a>@mourifie-wan-2017 provide a test of the LATE identifying assumptions</span>
+<span id="cb33-593"><a href="#cb33-593" aria-hidden="true" tabindex="-1"></a>(instrument validity plus monotonicity).</span>
+<span id="cb33-594"><a href="#cb33-594" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-595"><a href="#cb33-595" aria-hidden="true" tabindex="-1"></a>These bounds usually complement a point estimate. They are useful when the point estimate depends too much on an untestable assumption. The marginal sensitivity model sits between the two extremes: at $\Lambda = 1$ it gives the point estimate, and increasing $\Lambda$ allows a wider range of effects. The Manski interval above uses the outcome limits $0$ and $K$. These need separate justification for the outcome at hand. In NHEFS, for example, weight change can be negative.</span>
+<span id="cb33-596"><a href="#cb33-596" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-597"><a href="#cb33-597" aria-hidden="true" tabindex="-1"></a><span class="fu">## Summary</span></span>
+<span id="cb33-598"><a href="#cb33-598" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-599"><a href="#cb33-599" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Sensitivity analysis asks how strong hidden confounding must be to change</span>
+<span id="cb33-600"><a href="#cb33-600" aria-hidden="true" tabindex="-1"></a>  the result.</span>
+<span id="cb33-601"><a href="#cb33-601" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Cinelli-Hazlett bounds are useful for regression estimates.</span>
+<span id="cb33-602"><a href="#cb33-602" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>E-values are useful for risk ratios.</span>
+<span id="cb33-603"><a href="#cb33-603" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Rosenbaum bounds are useful for matched pairs.</span>
+<span id="cb33-604"><a href="#cb33-604" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>The marginal sensitivity model is useful for weighting estimators; Dorn and Guo’s calculation fits a lower and an upper conditional quantile in each arm to estimate both endpoints of the ATE interval.</span>
+<span id="cb33-605"><a href="#cb33-605" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Observational causal estimates should usually include at least one</span>
+<span id="cb33-606"><a href="#cb33-606" aria-hidden="true" tabindex="-1"></a>  sensitivity analysis.</span>
 </code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
 </div></div></div></div></div>
 </div> <!-- /content -->

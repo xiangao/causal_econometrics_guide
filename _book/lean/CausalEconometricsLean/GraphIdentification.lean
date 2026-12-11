@@ -52,6 +52,34 @@ theorem frontDoorLatentLaw {U A M : Type*} [MeasurableSpace U] [Fintype A] [Fint
   rw [← integral_finset_sum _ (fun a _ => mom a m)]
   simp_rw [← Finset.sum_mul, total, one_mul]
 
+/-- For one intervention, the observed cell means are needed only at
+mediator values that receive positive mass under that intervention. -/
+theorem frontDoorTargetSupport {U A M : Type*} [MeasurableSpace U] [Fintype A] [Fintype M]
+    (μ : Measure U) [IsProbabilityMeasure μ] (q : A → U → ℝ)
+    (med mean : A → M → ℝ) (y : M → U → ℝ) (target : A)
+    (total : ∀ u, ∑ a, q a u = 1) (mom : ∀ a m, Integrable (fun u => q a u * y m u) μ)
+    (nonneg : ∀ m, 0 ≤ med target m)
+    (support : ∀ m, 0 < med target m → ∀ a, 0 < med a m)
+    (cells : ∀ a m, mean a m * (∫ u, med a m * q a u ∂μ) =
+      ∫ u, med a m * (q a u * y m u) ∂μ) :
+    (∑ m, med target m * ∑ a, (∫ u, q a u ∂μ) * mean a m) =
+      ∑ m, med target m * ∫ u, y m u ∂μ := by
+  apply Finset.sum_congr rfl
+  intro m _
+  rcases (nonneg m).eq_or_lt with zero | pos
+  · simp [zero.symm]
+  congr 1
+  have cancel (a : A) : (∫ u, q a u ∂μ) * mean a m = ∫ u, q a u * y m u ∂μ := by
+    have eq := cells a m
+    simp only [integral_const_mul] at eq
+    apply mul_left_cancel₀ (support m pos a).ne'
+    calc
+      _ = mean a m * (med a m * ∫ u, q a u ∂μ) := by ring
+      _ = _ := eq
+  simp_rw [cancel]
+  rw [← integral_finset_sum _ (fun a _ => mom a m)]
+  simp_rw [← Finset.sum_mul, total, one_mul]
+
 /-- Binary bow model. U is fair, A = U observationally. Conditional on
 the assigned A and U, Y is Bernoulli with the given success probability. -/
 def bowRisk (t : ℚ) (a u : Bool) : ℚ :=

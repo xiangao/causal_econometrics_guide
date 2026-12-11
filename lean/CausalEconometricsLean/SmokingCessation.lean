@@ -313,6 +313,38 @@ theorem clippedObservedScoreDerivative (a y d₁ d₀ dη t lower upper : ℝ)
   · exact lt_min (lo.trans_le (le_max_right _ _)) (lo.trans bounds)
   · exact (min_le_right _ _).trans_lt hi
 
+/-- At either clipping boundary, the inward derivative in the raw probability
+is the ordinary score derivative and the outward derivative is zero. -/
+theorem scoreAtClipBoundary (a y m₁ m₀ lower upper : ℝ)
+    (lo : 0 < lower) (bounds : lower < upper) (hi : upper < 1) :
+    let f := fun p => observedScore a y (min (max p lower) upper) m₁ m₀
+    let slope := fun p => -(a*(y-m₁))/p^2 - (1-a)*(y-m₀)/(1-p)^2
+    (∀ p ∈ Set.Icc lower upper, HasDerivWithinAt f (slope p) (Set.Icc lower upper) p) ∧
+    HasDerivWithinAt f 0 (Set.Iic lower) lower ∧
+    HasDerivWithinAt f 0 (Set.Ici upper) upper := by
+  intro f slope
+  have inside (p : ℝ) (h : p ∈ Set.Icc lower upper) :
+      f p = observedScore a y p m₁ m₀ := by simp [f,max_eq_left h.1,min_eq_left h.2]
+  refine ⟨?_,?_,?_⟩
+  · intro p hp
+    have den := (lo.trans_le hp.1).ne'
+    have other := (sub_pos.mpr (hp.2.trans_lt hi)).ne'
+    have pos := (hasDerivAt_const p (a*(y-m₁))).div (hasDerivAt_id p) den
+    have neg := (hasDerivAt_const p ((1-a)*(y-m₀))).div
+      ((hasDerivAt_const p (1 : ℝ)).sub (hasDerivAt_id p)) other
+    have raw : HasDerivAt (fun z => observedScore a y z m₁ m₀) (slope p) p := by
+      convert (((hasDerivAt_const p (m₁-m₀)).add pos).sub neg) using 1
+      simp [slope,id]
+    exact raw.hasDerivWithinAt.congr inside (inside p hp)
+  · have eq (p : ℝ) (h : p ∈ Set.Iic lower) : f p = observedScore a y lower m₁ m₀ := by
+      change p ≤ lower at h
+      simp [f,max_eq_right h,min_eq_left bounds.le]
+    exact (hasDerivWithinAt_const lower _ _).congr eq (eq lower (by simp))
+  · have eq (p : ℝ) (h : p ∈ Set.Ici upper) : f p = observedScore a y upper m₁ m₀ := by
+      change upper ≤ p at h
+      simp [f,min_eq_right (h.trans (le_max_left _ _))]
+    exact (hasDerivWithinAt_const upper _ _).congr eq (eq upper (by simp))
+
 /-- The sample variance of the pseudovalues divided by n equals the
 usual delete-one jackknife variance, for arbitrary leave-one-out refits. -/
 theorem jackknifeRefitVariance {n : Nat} (hn : 1 < n) (estimate : ℝ)

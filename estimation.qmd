@@ -225,6 +225,27 @@ kable(balance, digits = 0, caption = "Mean income in dollars before and after we
 
 The income gap falls from about \$16,477 to about \$1,063 in absolute value, and its sign reverses. The fitted weights bring the income means closer. The remaining difference shows why we check balance in the realized sample.
 
+The same logistic fit also gives *overlap weights*. A participant receives weight $1-\hat p_i$ and a nonparticipant receives $\hat p_i$. For each regressor $x_i$, the fitted score equation is $\sum_i (W_i-\hat p_i)x_i=0$. Expanding it gives
+
+$$
+\sum_i W_i(1-\hat p_i)x_i = \sum_i (1-W_i)\hat p_i x_i.
+$$
+
+Taking $x_i=1$ gives equal total weight in the two groups because the fit includes an intercept. Dividing by that total gives equal weighted means for income and age, up to numerical precision.
+
+```{r overlap-balance}
+overlap <- ifelse(joined, 1 - prob, prob)
+by_group <- function(x) {
+  c(weighted.mean(x[joined], overlap[joined]),
+    weighted.mean(x[!joined], overlap[!joined]))
+}
+kable(data.frame(Group = balance$Group, Income = by_group(income),
+                 Age = by_group(pension$age)), digits = 2,
+      caption = "Overlap-weighted mean income in dollars and age in years.")
+```
+
+These weights change the target population. At a profile with true participation probability $p$, the expected weight contributed by participants is $p(1-p)$, and nonparticipants contribute the same amount. Profiles near $p=1/2$ receive the most weight. An outcome contrast using these weights targets the average effect in that overlap population under the same causal assumptions and a correctly specified propensity.
+
 ## Doubly Robust Estimators
 
 We can model both outcome and treatment assignment, and use both models to estimate the treatment effect. The estimator is called doubly robust because it is consistent if *either* the outcome regression *or* the propensity/treatment model is correctly specified -- we only need one of the two to be right, not both.

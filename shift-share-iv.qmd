@@ -209,17 +209,21 @@ cov_sk_X <- sapply(1:n_industry, function(k) cov(shares[, k], df$X))
 cov_sk_Y <- sapply(1:n_industry, function(k) cov(shares[, k], df$Y))
 denom    <- sum(shocks * cov_sk_X)
 
-alpha  <- shocks * cov_sk_X / denom
-beta_k <- cov_sk_Y / cov_sk_X
+stopifnot(is.finite(denom), denom != 0)
+alpha <- shocks * cov_sk_X / denom
+contribution <- shocks * cov_sk_Y / denom
+beta_k <- ifelse(cov_sk_X == 0, NA_real_, cov_sk_Y / cov_sk_X)
+stopifnot(isTRUE(all.equal(sum(contribution), unname(coef(ivss)["fit_X"]))))
 
 rotemberg <- tibble(industry = 1:n_industry,
                     shock    = shocks,
                     weight   = alpha,
-                    beta_k   = beta_k)
+                    beta_k   = beta_k,
+                    contribution = contribution)
 
 kable(rotemberg, digits = 3,
-      caption = paste0("Rotemberg decomposition. Sum of alpha*beta_k = ",
-                       round(sum(alpha * beta_k), 3),
+      caption = paste0("Rotemberg decomposition. Sum of industry contributions = ",
+                       round(sum(contribution), 3),
                        " (= shift-share IV estimate of ",
                        round(coef(ivss)["fit_X"], 3), ")."))
 ```
@@ -254,7 +258,7 @@ $$
 = \frac{g_k \text{Cov}(s_{\cdot k}, Y)}{\sum_j g_j \text{Cov}(s_{\cdot j}, X)},
 $$ {#eq-shift-share-iv-6}
 
-the industry first stage cancels. A small weight alone therefore tells us little about the contribution: it multiplies a potentially large ratio. Industry 18 contributes `r sprintf("%.4f", shocks[18]*cov_sk_Y[18]/denom)` to the overall coefficient, and industry 4 contributes `r sprintf("%.4f", shocks[4]*cov_sk_Y[4]/denom)`. If an industry's first stage is exactly zero, its individual IV ratio is undefined. The reduced-form expression on the right still gives its contribution whenever the aggregate first stage is nonzero. A weak aggregate first stage remains a concern for the overall estimate.
+the industry first stage cancels. A small weight alone therefore tells us little about the contribution: it multiplies a potentially large ratio. Industry 18 contributes `r sprintf("%.4f", contribution[18])` to the overall coefficient, and industry 4 contributes `r sprintf("%.4f", contribution[4])`. If an industry's first stage is exactly zero, its individual IV ratio is undefined. The reduced-form expression on the right still gives its contribution whenever the aggregate first stage is nonzero. A weak aggregate first stage remains a concern for the overall estimate.
 
 The six estimates attached to the larger weights range from 0.469 to 1.025. In this simulation the structural effect is 0.5 throughout, so their dispersion occurs even with a common effect. In an application we would examine the first stages, uncertainty and exclusion arguments before interpreting differences as effect heterogeneity.
 

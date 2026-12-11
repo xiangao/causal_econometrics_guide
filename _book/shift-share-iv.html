@@ -583,27 +583,32 @@ Signif. codes: 0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1</code></pre>
 <span><span class="va">cov_sk_Y</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html">sapply</a></span><span class="op">(</span><span class="fl">1</span><span class="op">:</span><span class="va">n_industry</span>, <span class="kw">function</span><span class="op">(</span><span class="va">k</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/stats/cor.html">cov</a></span><span class="op">(</span><span class="va">shares</span><span class="op">[</span>, <span class="va">k</span><span class="op">]</span>, <span class="va">df</span><span class="op">$</span><span class="va">Y</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">denom</span>    <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html">sum</a></span><span class="op">(</span><span class="va">shocks</span> <span class="op">*</span> <span class="va">cov_sk_X</span><span class="op">)</span></span>
 <span></span>
-<span><span class="va">alpha</span>  <span class="op">&lt;-</span> <span class="va">shocks</span> <span class="op">*</span> <span class="va">cov_sk_X</span> <span class="op">/</span> <span class="va">denom</span></span>
-<span><span class="va">beta_k</span> <span class="op">&lt;-</span> <span class="va">cov_sk_Y</span> <span class="op">/</span> <span class="va">cov_sk_X</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/stopifnot.html">stopifnot</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/is.finite.html">is.finite</a></span><span class="op">(</span><span class="va">denom</span><span class="op">)</span>, <span class="va">denom</span> <span class="op">!=</span> <span class="fl">0</span><span class="op">)</span></span>
+<span><span class="va">alpha</span> <span class="op">&lt;-</span> <span class="va">shocks</span> <span class="op">*</span> <span class="va">cov_sk_X</span> <span class="op">/</span> <span class="va">denom</span></span>
+<span><span class="va">contribution</span> <span class="op">&lt;-</span> <span class="va">shocks</span> <span class="op">*</span> <span class="va">cov_sk_Y</span> <span class="op">/</span> <span class="va">denom</span></span>
+<span><span class="va">beta_k</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/ifelse.html">ifelse</a></span><span class="op">(</span><span class="va">cov_sk_X</span> <span class="op">==</span> <span class="fl">0</span>, <span class="cn">NA_real_</span>, <span class="va">cov_sk_Y</span> <span class="op">/</span> <span class="va">cov_sk_X</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/stopifnot.html">stopifnot</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Logic.html">isTRUE</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/all.equal.html">all.equal</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/sum.html">sum</a></span><span class="op">(</span><span class="va">contribution</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/unname.html">unname</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/coef.html">coef</a></span><span class="op">(</span><span class="va">ivss</span><span class="op">)</span><span class="op">[</span><span class="st">"fit_X"</span><span class="op">]</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">rotemberg</span> <span class="op">&lt;-</span> <span class="fu">tibble</span><span class="op">(</span>industry <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="va">n_industry</span>,</span>
 <span>                    shock    <span class="op">=</span> <span class="va">shocks</span>,</span>
 <span>                    weight   <span class="op">=</span> <span class="va">alpha</span>,</span>
-<span>                    beta_k   <span class="op">=</span> <span class="va">beta_k</span><span class="op">)</span></span>
+<span>                    beta_k   <span class="op">=</span> <span class="va">beta_k</span>,</span>
+<span>                    contribution <span class="op">=</span> <span class="va">contribution</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu">kable</span><span class="op">(</span><span class="va">rotemberg</span>, digits <span class="op">=</span> <span class="fl">3</span>,</span>
-<span>      caption <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html">paste0</a></span><span class="op">(</span><span class="st">"Rotemberg decomposition. Sum of alpha*beta_k = "</span>,</span>
-<span>                       <span class="fu"><a href="https://rdrr.io/r/base/Round.html">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/sum.html">sum</a></span><span class="op">(</span><span class="va">alpha</span> <span class="op">*</span> <span class="va">beta_k</span><span class="op">)</span>, <span class="fl">3</span><span class="op">)</span>,</span>
+<span>      caption <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html">paste0</a></span><span class="op">(</span><span class="st">"Rotemberg decomposition. Sum of industry contributions = "</span>,</span>
+<span>                       <span class="fu"><a href="https://rdrr.io/r/base/Round.html">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/sum.html">sum</a></span><span class="op">(</span><span class="va">contribution</span><span class="op">)</span>, <span class="fl">3</span><span class="op">)</span>,</span>
 <span>                       <span class="st">" (= shift-share IV estimate of "</span>,</span>
 <span>                       <span class="fu"><a href="https://rdrr.io/r/base/Round.html">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/coef.html">coef</a></span><span class="op">(</span><span class="va">ivss</span><span class="op">)</span><span class="op">[</span><span class="st">"fit_X"</span><span class="op">]</span>, <span class="fl">3</span><span class="op">)</span>, <span class="st">")."</span><span class="op">)</span><span class="op">)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details><div class="cell-output-display">
 <table class="caption-top table table-sm table-striped small">
-<caption>Rotemberg decomposition. Sum of alpha*beta_k = 0.531 (= shift-share IV estimate of 0.531).</caption>
+<caption>Rotemberg decomposition. Sum of industry contributions = 0.531 (= shift-share IV estimate of 0.531).</caption>
 <thead><tr class="header">
 <th style="text-align: right;">industry</th>
 <th style="text-align: right;">shock</th>
 <th style="text-align: right;">weight</th>
 <th style="text-align: right;">beta_k</th>
+<th style="text-align: right;">contribution</th>
 </tr></thead>
 <tbody>
 <tr class="odd">
@@ -611,120 +616,140 @@ Signif. codes: 0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1</code></pre>
 <td style="text-align: right;">1.250</td>
 <td style="text-align: right;">0.054</td>
 <td style="text-align: right;">0.604</td>
+<td style="text-align: right;">0.033</td>
 </tr>
 <tr class="even">
 <td style="text-align: right;">2</td>
 <td style="text-align: right;">-0.959</td>
 <td style="text-align: right;">0.048</td>
 <td style="text-align: right;">0.244</td>
+<td style="text-align: right;">0.012</td>
 </tr>
 <tr class="odd">
 <td style="text-align: right;">3</td>
 <td style="text-align: right;">-0.212</td>
 <td style="text-align: right;">0.005</td>
 <td style="text-align: right;">2.576</td>
+<td style="text-align: right;">0.012</td>
 </tr>
 <tr class="even">
 <td style="text-align: right;">4</td>
 <td style="text-align: right;">0.745</td>
 <td style="text-align: right;">0.002</td>
 <td style="text-align: right;">-10.225</td>
+<td style="text-align: right;">-0.021</td>
 </tr>
 <tr class="odd">
 <td style="text-align: right;">5</td>
 <td style="text-align: right;">2.663</td>
 <td style="text-align: right;">0.387</td>
 <td style="text-align: right;">0.469</td>
+<td style="text-align: right;">0.181</td>
 </tr>
 <tr class="even">
 <td style="text-align: right;">6</td>
 <td style="text-align: right;">-1.068</td>
 <td style="text-align: right;">0.082</td>
 <td style="text-align: right;">1.025</td>
+<td style="text-align: right;">0.084</td>
 </tr>
 <tr class="odd">
 <td style="text-align: right;">7</td>
 <td style="text-align: right;">0.100</td>
 <td style="text-align: right;">-0.001</td>
 <td style="text-align: right;">-1.627</td>
+<td style="text-align: right;">0.002</td>
 </tr>
 <tr class="even">
 <td style="text-align: right;">8</td>
 <td style="text-align: right;">-0.718</td>
 <td style="text-align: right;">0.025</td>
 <td style="text-align: right;">-0.689</td>
+<td style="text-align: right;">-0.017</td>
 </tr>
 <tr class="odd">
 <td style="text-align: right;">9</td>
 <td style="text-align: right;">1.181</td>
 <td style="text-align: right;">0.058</td>
 <td style="text-align: right;">0.853</td>
+<td style="text-align: right;">0.049</td>
 </tr>
 <tr class="even">
 <td style="text-align: right;">10</td>
 <td style="text-align: right;">-0.197</td>
 <td style="text-align: right;">0.004</td>
 <td style="text-align: right;">1.188</td>
+<td style="text-align: right;">0.005</td>
 </tr>
 <tr class="odd">
 <td style="text-align: right;">11</td>
 <td style="text-align: right;">0.741</td>
 <td style="text-align: right;">0.023</td>
 <td style="text-align: right;">-0.112</td>
+<td style="text-align: right;">-0.003</td>
 </tr>
 <tr class="even">
 <td style="text-align: right;">12</td>
 <td style="text-align: right;">0.051</td>
 <td style="text-align: right;">-0.001</td>
 <td style="text-align: right;">-0.055</td>
+<td style="text-align: right;">0.000</td>
 </tr>
 <tr class="odd">
 <td style="text-align: right;">13</td>
 <td style="text-align: right;">-0.442</td>
 <td style="text-align: right;">0.014</td>
 <td style="text-align: right;">0.611</td>
+<td style="text-align: right;">0.009</td>
 </tr>
 <tr class="even">
 <td style="text-align: right;">14</td>
 <td style="text-align: right;">0.270</td>
 <td style="text-align: right;">0.003</td>
 <td style="text-align: right;">-0.013</td>
+<td style="text-align: right;">0.000</td>
 </tr>
 <tr class="odd">
 <td style="text-align: right;">15</td>
 <td style="text-align: right;">0.631</td>
 <td style="text-align: right;">0.003</td>
 <td style="text-align: right;">-3.240</td>
+<td style="text-align: right;">-0.011</td>
 </tr>
 <tr class="even">
 <td style="text-align: right;">16</td>
 <td style="text-align: right;">2.271</td>
 <td style="text-align: right;">0.204</td>
 <td style="text-align: right;">0.746</td>
+<td style="text-align: right;">0.152</td>
 </tr>
 <tr class="odd">
 <td style="text-align: right;">17</td>
 <td style="text-align: right;">-0.212</td>
 <td style="text-align: right;">0.001</td>
 <td style="text-align: right;">0.174</td>
+<td style="text-align: right;">0.000</td>
 </tr>
 <tr class="even">
 <td style="text-align: right;">18</td>
 <td style="text-align: right;">-0.115</td>
 <td style="text-align: right;">0.000</td>
 <td style="text-align: right;">-39.532</td>
+<td style="text-align: right;">-0.007</td>
 </tr>
 <tr class="odd">
 <td style="text-align: right;">19</td>
 <td style="text-align: right;">0.020</td>
 <td style="text-align: right;">0.000</td>
 <td style="text-align: right;">1.234</td>
+<td style="text-align: right;">-0.001</td>
 </tr>
 <tr class="even">
 <td style="text-align: right;">20</td>
 <td style="text-align: right;">-1.183</td>
 <td style="text-align: right;">0.089</td>
 <td style="text-align: right;">0.554</td>
+<td style="text-align: right;">0.050</td>
 </tr>
 </tbody>
 </table>
@@ -1569,214 +1594,218 @@ Goldsmith-Pinkham, Paul, Isaac Sorkin, and Henry Swift. 2020. <span>“Bartik In
 <span id="cb17-217"><a href="#cb17-217" aria-hidden="true" tabindex="-1"></a>cov_sk_Y <span class="ot">&lt;-</span> <span class="fu">sapply</span>(<span class="dv">1</span><span class="sc">:</span>n_industry, <span class="cf">function</span>(k) <span class="fu">cov</span>(shares[, k], df<span class="sc">$</span>Y))</span>
 <span id="cb17-218"><a href="#cb17-218" aria-hidden="true" tabindex="-1"></a>denom    <span class="ot">&lt;-</span> <span class="fu">sum</span>(shocks <span class="sc">*</span> cov_sk_X)</span>
 <span id="cb17-219"><a href="#cb17-219" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-220"><a href="#cb17-220" aria-hidden="true" tabindex="-1"></a>alpha  <span class="ot">&lt;-</span> shocks <span class="sc">*</span> cov_sk_X <span class="sc">/</span> denom</span>
-<span id="cb17-221"><a href="#cb17-221" aria-hidden="true" tabindex="-1"></a>beta_k <span class="ot">&lt;-</span> cov_sk_Y <span class="sc">/</span> cov_sk_X</span>
-<span id="cb17-222"><a href="#cb17-222" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-223"><a href="#cb17-223" aria-hidden="true" tabindex="-1"></a>rotemberg <span class="ot">&lt;-</span> <span class="fu">tibble</span>(<span class="at">industry =</span> <span class="dv">1</span><span class="sc">:</span>n_industry,</span>
-<span id="cb17-224"><a href="#cb17-224" aria-hidden="true" tabindex="-1"></a>                    <span class="at">shock    =</span> shocks,</span>
-<span id="cb17-225"><a href="#cb17-225" aria-hidden="true" tabindex="-1"></a>                    <span class="at">weight   =</span> alpha,</span>
-<span id="cb17-226"><a href="#cb17-226" aria-hidden="true" tabindex="-1"></a>                    <span class="at">beta_k   =</span> beta_k)</span>
-<span id="cb17-227"><a href="#cb17-227" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-228"><a href="#cb17-228" aria-hidden="true" tabindex="-1"></a><span class="fu">kable</span>(rotemberg, <span class="at">digits =</span> <span class="dv">3</span>,</span>
-<span id="cb17-229"><a href="#cb17-229" aria-hidden="true" tabindex="-1"></a>      <span class="at">caption =</span> <span class="fu">paste0</span>(<span class="st">"Rotemberg decomposition. Sum of alpha*beta_k = "</span>,</span>
-<span id="cb17-230"><a href="#cb17-230" aria-hidden="true" tabindex="-1"></a>                       <span class="fu">round</span>(<span class="fu">sum</span>(alpha <span class="sc">*</span> beta_k), <span class="dv">3</span>),</span>
-<span id="cb17-231"><a href="#cb17-231" aria-hidden="true" tabindex="-1"></a>                       <span class="st">" (= shift-share IV estimate of "</span>,</span>
-<span id="cb17-232"><a href="#cb17-232" aria-hidden="true" tabindex="-1"></a>                       <span class="fu">round</span>(<span class="fu">coef</span>(ivss)[<span class="st">"fit_X"</span>], <span class="dv">3</span>), <span class="st">")."</span>))</span>
-<span id="cb17-233"><a href="#cb17-233" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb17-234"><a href="#cb17-234" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-235"><a href="#cb17-235" aria-hidden="true" tabindex="-1"></a>The weighted sum reproduces the 2SLS estimate exactly: $\sum_k \alpha_k</span>
-<span id="cb17-236"><a href="#cb17-236" aria-hidden="true" tabindex="-1"></a>\hat\beta_k = 0.531$, which is the shift-share IV coefficient. That is the GPSS</span>
-<span id="cb17-237"><a href="#cb17-237" aria-hidden="true" tabindex="-1"></a>equivalence, and it holds numerically, not approximately.</span>
+<span id="cb17-220"><a href="#cb17-220" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="fu">is.finite</span>(denom), denom <span class="sc">!=</span> <span class="dv">0</span>)</span>
+<span id="cb17-221"><a href="#cb17-221" aria-hidden="true" tabindex="-1"></a>alpha <span class="ot">&lt;-</span> shocks <span class="sc">*</span> cov_sk_X <span class="sc">/</span> denom</span>
+<span id="cb17-222"><a href="#cb17-222" aria-hidden="true" tabindex="-1"></a>contribution <span class="ot">&lt;-</span> shocks <span class="sc">*</span> cov_sk_Y <span class="sc">/</span> denom</span>
+<span id="cb17-223"><a href="#cb17-223" aria-hidden="true" tabindex="-1"></a>beta_k <span class="ot">&lt;-</span> <span class="fu">ifelse</span>(cov_sk_X <span class="sc">==</span> <span class="dv">0</span>, <span class="cn">NA_real_</span>, cov_sk_Y <span class="sc">/</span> cov_sk_X)</span>
+<span id="cb17-224"><a href="#cb17-224" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="fu">isTRUE</span>(<span class="fu">all.equal</span>(<span class="fu">sum</span>(contribution), <span class="fu">unname</span>(<span class="fu">coef</span>(ivss)[<span class="st">"fit_X"</span>]))))</span>
+<span id="cb17-225"><a href="#cb17-225" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-226"><a href="#cb17-226" aria-hidden="true" tabindex="-1"></a>rotemberg <span class="ot">&lt;-</span> <span class="fu">tibble</span>(<span class="at">industry =</span> <span class="dv">1</span><span class="sc">:</span>n_industry,</span>
+<span id="cb17-227"><a href="#cb17-227" aria-hidden="true" tabindex="-1"></a>                    <span class="at">shock    =</span> shocks,</span>
+<span id="cb17-228"><a href="#cb17-228" aria-hidden="true" tabindex="-1"></a>                    <span class="at">weight   =</span> alpha,</span>
+<span id="cb17-229"><a href="#cb17-229" aria-hidden="true" tabindex="-1"></a>                    <span class="at">beta_k   =</span> beta_k,</span>
+<span id="cb17-230"><a href="#cb17-230" aria-hidden="true" tabindex="-1"></a>                    <span class="at">contribution =</span> contribution)</span>
+<span id="cb17-231"><a href="#cb17-231" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-232"><a href="#cb17-232" aria-hidden="true" tabindex="-1"></a><span class="fu">kable</span>(rotemberg, <span class="at">digits =</span> <span class="dv">3</span>,</span>
+<span id="cb17-233"><a href="#cb17-233" aria-hidden="true" tabindex="-1"></a>      <span class="at">caption =</span> <span class="fu">paste0</span>(<span class="st">"Rotemberg decomposition. Sum of industry contributions = "</span>,</span>
+<span id="cb17-234"><a href="#cb17-234" aria-hidden="true" tabindex="-1"></a>                       <span class="fu">round</span>(<span class="fu">sum</span>(contribution), <span class="dv">3</span>),</span>
+<span id="cb17-235"><a href="#cb17-235" aria-hidden="true" tabindex="-1"></a>                       <span class="st">" (= shift-share IV estimate of "</span>,</span>
+<span id="cb17-236"><a href="#cb17-236" aria-hidden="true" tabindex="-1"></a>                       <span class="fu">round</span>(<span class="fu">coef</span>(ivss)[<span class="st">"fit_X"</span>], <span class="dv">3</span>), <span class="st">")."</span>))</span>
+<span id="cb17-237"><a href="#cb17-237" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb17-238"><a href="#cb17-238" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-239"><a href="#cb17-239" aria-hidden="true" tabindex="-1"></a>The weights are concentrated. Industry 5 carries 0.387 and industry 16 carries</span>
-<span id="cb17-240"><a href="#cb17-240" aria-hidden="true" tabindex="-1"></a>0.204, so those two supply nearly 60% of the identifying variation, and the</span>
-<span id="cb17-241"><a href="#cb17-241" aria-hidden="true" tabindex="-1"></a>next three (industries 20, 6 and 9) bring the total past 80%. Under the share</span>
-<span id="cb17-242"><a href="#cb17-242" aria-hidden="true" tabindex="-1"></a>view, the exogeneity of those few industries' shares is the assumption the</span>
-<span id="cb17-243"><a href="#cb17-243" aria-hidden="true" tabindex="-1"></a>estimate rests on. Notice that the two dominant industries are also the two</span>
-<span id="cb17-244"><a href="#cb17-244" aria-hidden="true" tabindex="-1"></a>with the largest shocks, 2.66 and 2.27: $\alpha_k$ is proportional to $g_k</span>
-<span id="cb17-245"><a href="#cb17-245" aria-hidden="true" tabindex="-1"></a>\text{Cov}(s_{\cdot k}, X)$, so a large shock gives an industry a large weight.</span>
-<span id="cb17-246"><a href="#cb17-246" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-247"><a href="#cb17-247" aria-hidden="true" tabindex="-1"></a>The $\hat\beta_k$ column is more surprising and worth reading carefully.</span>
-<span id="cb17-248"><a href="#cb17-248" aria-hidden="true" tabindex="-1"></a>Industry 18 gives $-39.5$, industry 4 gives $-10.2$, industry 15 gives $-3.2$.</span>
-<span id="cb17-249"><a href="#cb17-249" aria-hidden="true" tabindex="-1"></a>These are not near the true 0.5, and it would be easy to read them as evidence</span>
-<span id="cb17-250"><a href="#cb17-250" aria-hidden="true" tabindex="-1"></a>of severe treatment-effect heterogeneity. They are not. Each $\hat\beta_k =</span>
-<span id="cb17-251"><a href="#cb17-251" aria-hidden="true" tabindex="-1"></a>\text{Cov}(s_{\cdot k}, Y)/\text{Cov}(s_{\cdot k}, X)$ is a just-identified IV</span>
-<span id="cb17-252"><a href="#cb17-252" aria-hidden="true" tabindex="-1"></a>using one share as the instrument, and when $\text{Cov}(s_{\cdot k}, X)$ is</span>
-<span id="cb17-253"><a href="#cb17-253" aria-hidden="true" tabindex="-1"></a>near zero that ratio explodes. It is a weak-instrument artefact, one industry</span>
-<span id="cb17-254"><a href="#cb17-254" aria-hidden="true" tabindex="-1"></a>at a time.</span>
-<span id="cb17-255"><a href="#cb17-255" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-256"><a href="#cb17-256" aria-hidden="true" tabindex="-1"></a>We can compute each industry’s contribution directly from its reduced form. When the industry first stage is nonzero,</span>
-<span id="cb17-257"><a href="#cb17-257" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-258"><a href="#cb17-258" aria-hidden="true" tabindex="-1"></a>$$</span>
-<span id="cb17-259"><a href="#cb17-259" aria-hidden="true" tabindex="-1"></a>\alpha_k \hat\beta_k</span>
-<span id="cb17-260"><a href="#cb17-260" aria-hidden="true" tabindex="-1"></a>= \frac{g_k \text{Cov}(s_{\cdot k}, X)}{\sum_j g_j \text{Cov}(s_{\cdot j}, X)}</span>
-<span id="cb17-261"><a href="#cb17-261" aria-hidden="true" tabindex="-1"></a>  \cdot \frac{\text{Cov}(s_{\cdot k}, Y)}{\text{Cov}(s_{\cdot k}, X)}</span>
-<span id="cb17-262"><a href="#cb17-262" aria-hidden="true" tabindex="-1"></a>= \frac{g_k \text{Cov}(s_{\cdot k}, Y)}{\sum_j g_j \text{Cov}(s_{\cdot j}, X)},</span>
-<span id="cb17-263"><a href="#cb17-263" aria-hidden="true" tabindex="-1"></a>$$ {#eq-shift-share-iv-6}</span>
-<span id="cb17-264"><a href="#cb17-264" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-265"><a href="#cb17-265" aria-hidden="true" tabindex="-1"></a>the industry first stage cancels. A small weight alone therefore tells us little about the contribution: it multiplies a potentially large ratio. Industry 18 contributes <span class="in">`r sprintf("%.4f", shocks[18]*cov_sk_Y[18]/denom)`</span> to the overall coefficient, and industry 4 contributes <span class="in">`r sprintf("%.4f", shocks[4]*cov_sk_Y[4]/denom)`</span>. If an industry's first stage is exactly zero, its individual IV ratio is undefined. The reduced-form expression on the right still gives its contribution whenever the aggregate first stage is nonzero. A weak aggregate first stage remains a concern for the overall estimate.</span>
-<span id="cb17-266"><a href="#cb17-266" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-267"><a href="#cb17-267" aria-hidden="true" tabindex="-1"></a>The six estimates attached to the larger weights range from 0.469 to 1.025. In this simulation the structural effect is 0.5 throughout, so their dispersion occurs even with a common effect. In an application we would examine the first stages, uncertainty and exclusion arguments before interpreting differences as effect heterogeneity.</span>
+<span id="cb17-239"><a href="#cb17-239" aria-hidden="true" tabindex="-1"></a>The weighted sum reproduces the 2SLS estimate exactly: $\sum_k \alpha_k</span>
+<span id="cb17-240"><a href="#cb17-240" aria-hidden="true" tabindex="-1"></a>\hat\beta_k = 0.531$, which is the shift-share IV coefficient. That is the GPSS</span>
+<span id="cb17-241"><a href="#cb17-241" aria-hidden="true" tabindex="-1"></a>equivalence, and it holds numerically, not approximately.</span>
+<span id="cb17-242"><a href="#cb17-242" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-243"><a href="#cb17-243" aria-hidden="true" tabindex="-1"></a>The weights are concentrated. Industry 5 carries 0.387 and industry 16 carries</span>
+<span id="cb17-244"><a href="#cb17-244" aria-hidden="true" tabindex="-1"></a>0.204, so those two supply nearly 60% of the identifying variation, and the</span>
+<span id="cb17-245"><a href="#cb17-245" aria-hidden="true" tabindex="-1"></a>next three (industries 20, 6 and 9) bring the total past 80%. Under the share</span>
+<span id="cb17-246"><a href="#cb17-246" aria-hidden="true" tabindex="-1"></a>view, the exogeneity of those few industries' shares is the assumption the</span>
+<span id="cb17-247"><a href="#cb17-247" aria-hidden="true" tabindex="-1"></a>estimate rests on. Notice that the two dominant industries are also the two</span>
+<span id="cb17-248"><a href="#cb17-248" aria-hidden="true" tabindex="-1"></a>with the largest shocks, 2.66 and 2.27: $\alpha_k$ is proportional to $g_k</span>
+<span id="cb17-249"><a href="#cb17-249" aria-hidden="true" tabindex="-1"></a>\text{Cov}(s_{\cdot k}, X)$, so a large shock gives an industry a large weight.</span>
+<span id="cb17-250"><a href="#cb17-250" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-251"><a href="#cb17-251" aria-hidden="true" tabindex="-1"></a>The $\hat\beta_k$ column is more surprising and worth reading carefully.</span>
+<span id="cb17-252"><a href="#cb17-252" aria-hidden="true" tabindex="-1"></a>Industry 18 gives $-39.5$, industry 4 gives $-10.2$, industry 15 gives $-3.2$.</span>
+<span id="cb17-253"><a href="#cb17-253" aria-hidden="true" tabindex="-1"></a>These are not near the true 0.5, and it would be easy to read them as evidence</span>
+<span id="cb17-254"><a href="#cb17-254" aria-hidden="true" tabindex="-1"></a>of severe treatment-effect heterogeneity. They are not. Each $\hat\beta_k =</span>
+<span id="cb17-255"><a href="#cb17-255" aria-hidden="true" tabindex="-1"></a>\text{Cov}(s_{\cdot k}, Y)/\text{Cov}(s_{\cdot k}, X)$ is a just-identified IV</span>
+<span id="cb17-256"><a href="#cb17-256" aria-hidden="true" tabindex="-1"></a>using one share as the instrument, and when $\text{Cov}(s_{\cdot k}, X)$ is</span>
+<span id="cb17-257"><a href="#cb17-257" aria-hidden="true" tabindex="-1"></a>near zero that ratio explodes. It is a weak-instrument artefact, one industry</span>
+<span id="cb17-258"><a href="#cb17-258" aria-hidden="true" tabindex="-1"></a>at a time.</span>
+<span id="cb17-259"><a href="#cb17-259" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-260"><a href="#cb17-260" aria-hidden="true" tabindex="-1"></a>We can compute each industry’s contribution directly from its reduced form. When the industry first stage is nonzero,</span>
+<span id="cb17-261"><a href="#cb17-261" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-262"><a href="#cb17-262" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb17-263"><a href="#cb17-263" aria-hidden="true" tabindex="-1"></a>\alpha_k \hat\beta_k</span>
+<span id="cb17-264"><a href="#cb17-264" aria-hidden="true" tabindex="-1"></a>= \frac{g_k \text{Cov}(s_{\cdot k}, X)}{\sum_j g_j \text{Cov}(s_{\cdot j}, X)}</span>
+<span id="cb17-265"><a href="#cb17-265" aria-hidden="true" tabindex="-1"></a>  \cdot \frac{\text{Cov}(s_{\cdot k}, Y)}{\text{Cov}(s_{\cdot k}, X)}</span>
+<span id="cb17-266"><a href="#cb17-266" aria-hidden="true" tabindex="-1"></a>= \frac{g_k \text{Cov}(s_{\cdot k}, Y)}{\sum_j g_j \text{Cov}(s_{\cdot j}, X)},</span>
+<span id="cb17-267"><a href="#cb17-267" aria-hidden="true" tabindex="-1"></a>$$ {#eq-shift-share-iv-6}</span>
 <span id="cb17-268"><a href="#cb17-268" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-269"><a href="#cb17-269" aria-hidden="true" tabindex="-1"></a>The plot below makes the pairing visible: each industry's just-identified IV</span>
-<span id="cb17-270"><a href="#cb17-270" aria-hidden="true" tabindex="-1"></a>estimate on the vertical axis, with point size proportional to its Rotemberg</span>
-<span id="cb17-271"><a href="#cb17-271" aria-hidden="true" tabindex="-1"></a>weight. The outlying estimates are the smallest points.</span>
+<span id="cb17-269"><a href="#cb17-269" aria-hidden="true" tabindex="-1"></a>the industry first stage cancels. A small weight alone therefore tells us little about the contribution: it multiplies a potentially large ratio. Industry 18 contributes <span class="in">`r sprintf("%.4f", contribution[18])`</span> to the overall coefficient, and industry 4 contributes <span class="in">`r sprintf("%.4f", contribution[4])`</span>. If an industry's first stage is exactly zero, its individual IV ratio is undefined. The reduced-form expression on the right still gives its contribution whenever the aggregate first stage is nonzero. A weak aggregate first stage remains a concern for the overall estimate.</span>
+<span id="cb17-270"><a href="#cb17-270" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-271"><a href="#cb17-271" aria-hidden="true" tabindex="-1"></a>The six estimates attached to the larger weights range from 0.469 to 1.025. In this simulation the structural effect is 0.5 throughout, so their dispersion occurs even with a common effect. In an application we would examine the first stages, uncertainty and exclusion arguments before interpreting differences as effect heterogeneity.</span>
 <span id="cb17-272"><a href="#cb17-272" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-275"><a href="#cb17-275" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb17-276"><a href="#cb17-276" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: rotemberg-plot</span></span>
-<span id="cb17-277"><a href="#cb17-277" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
-<span id="cb17-278"><a href="#cb17-278" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-height: 4</span></span>
-<span id="cb17-279"><a href="#cb17-279" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-width: 7</span></span>
-<span id="cb17-280"><a href="#cb17-280" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-281"><a href="#cb17-281" aria-hidden="true" tabindex="-1"></a><span class="fu">ggplot</span>(rotemberg, <span class="fu">aes</span>(<span class="at">x =</span> <span class="fu">factor</span>(industry), <span class="at">y =</span> beta_k, <span class="at">size =</span> <span class="fu">abs</span>(weight))) <span class="sc">+</span></span>
-<span id="cb17-282"><a href="#cb17-282" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_hline</span>(<span class="at">yintercept =</span> beta_true, <span class="at">linetype =</span> <span class="st">"dashed"</span>, <span class="at">color =</span> <span class="st">"red"</span>) <span class="sc">+</span></span>
-<span id="cb17-283"><a href="#cb17-283" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_point</span>(<span class="at">alpha =</span> <span class="fl">0.7</span>) <span class="sc">+</span></span>
-<span id="cb17-284"><a href="#cb17-284" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_size_continuous</span>(<span class="at">name =</span> <span class="st">"|Rotemberg weight|"</span>) <span class="sc">+</span></span>
-<span id="cb17-285"><a href="#cb17-285" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">x =</span> <span class="st">"Industry"</span>, <span class="at">y =</span> <span class="st">"Just-identified IV estimate"</span>,</span>
-<span id="cb17-286"><a href="#cb17-286" aria-hidden="true" tabindex="-1"></a>       <span class="at">title =</span> <span class="st">"Industry-level IV estimates and weights"</span>,</span>
-<span id="cb17-287"><a href="#cb17-287" aria-hidden="true" tabindex="-1"></a>       <span class="at">subtitle =</span> <span class="fu">paste</span>(<span class="st">"Red line = true effect ="</span>, beta_true)) <span class="sc">+</span></span>
-<span id="cb17-288"><a href="#cb17-288" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_minimal</span>()</span>
-<span id="cb17-289"><a href="#cb17-289" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb17-290"><a href="#cb17-290" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-291"><a href="#cb17-291" aria-hidden="true" tabindex="-1"></a><span class="fu">### What goes wrong when shares are endogenous</span></span>
-<span id="cb17-292"><a href="#cb17-292" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-293"><a href="#cb17-293" aria-hidden="true" tabindex="-1"></a>Now break the share-exogeneity assumption on purpose. We introduce a second</span>
-<span id="cb17-294"><a href="#cb17-294" aria-hidden="true" tabindex="-1"></a>region-level confounder $v_\ell$, add $0.15 v_\ell$ to industry 1's share</span>
-<span id="cb17-295"><a href="#cb17-295" aria-hidden="true" tabindex="-1"></a>(renormalising the rows to sum to one), and let $v$ enter the outcome with</span>
-<span id="cb17-296"><a href="#cb17-296" aria-hidden="true" tabindex="-1"></a>coefficient 0.6:</span>
-<span id="cb17-297"><a href="#cb17-297" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-298"><a href="#cb17-298" aria-hidden="true" tabindex="-1"></a>$$</span>
-<span id="cb17-299"><a href="#cb17-299" aria-hidden="true" tabindex="-1"></a>Y_\ell = 0.5 X_\ell + u_\ell + 0.6 v_\ell + \eta_\ell .</span>
-<span id="cb17-300"><a href="#cb17-300" aria-hidden="true" tabindex="-1"></a>$$ {#eq-shift-share-iv-7}</span>
+<span id="cb17-273"><a href="#cb17-273" aria-hidden="true" tabindex="-1"></a>The plot below makes the pairing visible: each industry's just-identified IV</span>
+<span id="cb17-274"><a href="#cb17-274" aria-hidden="true" tabindex="-1"></a>estimate on the vertical axis, with point size proportional to its Rotemberg</span>
+<span id="cb17-275"><a href="#cb17-275" aria-hidden="true" tabindex="-1"></a>weight. The outlying estimates are the smallest points.</span>
+<span id="cb17-276"><a href="#cb17-276" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-279"><a href="#cb17-279" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb17-280"><a href="#cb17-280" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: rotemberg-plot</span></span>
+<span id="cb17-281"><a href="#cb17-281" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb17-282"><a href="#cb17-282" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-height: 4</span></span>
+<span id="cb17-283"><a href="#cb17-283" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-width: 7</span></span>
+<span id="cb17-284"><a href="#cb17-284" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-285"><a href="#cb17-285" aria-hidden="true" tabindex="-1"></a><span class="fu">ggplot</span>(rotemberg, <span class="fu">aes</span>(<span class="at">x =</span> <span class="fu">factor</span>(industry), <span class="at">y =</span> beta_k, <span class="at">size =</span> <span class="fu">abs</span>(weight))) <span class="sc">+</span></span>
+<span id="cb17-286"><a href="#cb17-286" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_hline</span>(<span class="at">yintercept =</span> beta_true, <span class="at">linetype =</span> <span class="st">"dashed"</span>, <span class="at">color =</span> <span class="st">"red"</span>) <span class="sc">+</span></span>
+<span id="cb17-287"><a href="#cb17-287" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_point</span>(<span class="at">alpha =</span> <span class="fl">0.7</span>) <span class="sc">+</span></span>
+<span id="cb17-288"><a href="#cb17-288" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_size_continuous</span>(<span class="at">name =</span> <span class="st">"|Rotemberg weight|"</span>) <span class="sc">+</span></span>
+<span id="cb17-289"><a href="#cb17-289" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">x =</span> <span class="st">"Industry"</span>, <span class="at">y =</span> <span class="st">"Just-identified IV estimate"</span>,</span>
+<span id="cb17-290"><a href="#cb17-290" aria-hidden="true" tabindex="-1"></a>       <span class="at">title =</span> <span class="st">"Industry-level IV estimates and weights"</span>,</span>
+<span id="cb17-291"><a href="#cb17-291" aria-hidden="true" tabindex="-1"></a>       <span class="at">subtitle =</span> <span class="fu">paste</span>(<span class="st">"Red line = true effect ="</span>, beta_true)) <span class="sc">+</span></span>
+<span id="cb17-292"><a href="#cb17-292" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_minimal</span>()</span>
+<span id="cb17-293"><a href="#cb17-293" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb17-294"><a href="#cb17-294" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-295"><a href="#cb17-295" aria-hidden="true" tabindex="-1"></a><span class="fu">### What goes wrong when shares are endogenous</span></span>
+<span id="cb17-296"><a href="#cb17-296" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-297"><a href="#cb17-297" aria-hidden="true" tabindex="-1"></a>Now break the share-exogeneity assumption on purpose. We introduce a second</span>
+<span id="cb17-298"><a href="#cb17-298" aria-hidden="true" tabindex="-1"></a>region-level confounder $v_\ell$, add $0.15 v_\ell$ to industry 1's share</span>
+<span id="cb17-299"><a href="#cb17-299" aria-hidden="true" tabindex="-1"></a>(renormalising the rows to sum to one), and let $v$ enter the outcome with</span>
+<span id="cb17-300"><a href="#cb17-300" aria-hidden="true" tabindex="-1"></a>coefficient 0.6:</span>
 <span id="cb17-301"><a href="#cb17-301" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-302"><a href="#cb17-302" aria-hidden="true" tabindex="-1"></a>Industry 1’s modified share now depends on the outcome confounder. Renormalizing the shares also changes the other nineteen. This threatens the share-based identification argument. Under shock-based identification, validity instead depends on the shock design, and precision depends in part on how concentrated exposure is across shocks. We examine how sensitive this realization is to dropping industry 1.</span>
-<span id="cb17-303"><a href="#cb17-303" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-306"><a href="#cb17-306" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb17-307"><a href="#cb17-307" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: bad-shares</span></span>
-<span id="cb17-308"><a href="#cb17-308" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
-<span id="cb17-309"><a href="#cb17-309" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-310"><a href="#cb17-310" aria-hidden="true" tabindex="-1"></a><span class="co"># Re-do shares so industry 1's share covaries with a new confounder v</span></span>
-<span id="cb17-311"><a href="#cb17-311" aria-hidden="true" tabindex="-1"></a>v <span class="ot">&lt;-</span> <span class="fu">read_csv</span>(<span class="st">"data/shift_share_bad_v.csv"</span>, <span class="at">show_col_types =</span> <span class="cn">FALSE</span>)<span class="sc">$</span>v</span>
-<span id="cb17-312"><a href="#cb17-312" aria-hidden="true" tabindex="-1"></a>shares_bad <span class="ot">&lt;-</span> shares</span>
-<span id="cb17-313"><a href="#cb17-313" aria-hidden="true" tabindex="-1"></a>shares_bad[, <span class="dv">1</span>] <span class="ot">&lt;-</span> <span class="fu">pmax</span>(<span class="fl">0.01</span>, shares[, <span class="dv">1</span>] <span class="sc">+</span> <span class="fl">0.15</span> <span class="sc">*</span> v)</span>
-<span id="cb17-314"><a href="#cb17-314" aria-hidden="true" tabindex="-1"></a>shares_bad <span class="ot">&lt;-</span> shares_bad <span class="sc">/</span> <span class="fu">rowSums</span>(shares_bad)   <span class="co"># renormalise to sum to 1</span></span>
-<span id="cb17-315"><a href="#cb17-315" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-316"><a href="#cb17-316" aria-hidden="true" tabindex="-1"></a>bad_noise <span class="ot">&lt;-</span> <span class="fu">read_csv</span>(<span class="st">"data/shift_share_bad_noise.csv"</span>, <span class="at">show_col_types =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb17-317"><a href="#cb17-317" aria-hidden="true" tabindex="-1"></a>B_bad <span class="ot">&lt;-</span> <span class="fu">as.numeric</span>(shares_bad <span class="sc">%*%</span> shocks)</span>
-<span id="cb17-318"><a href="#cb17-318" aria-hidden="true" tabindex="-1"></a>X_bad <span class="ot">&lt;-</span> B_bad <span class="sc">+</span> <span class="fl">0.3</span> <span class="sc">*</span> u <span class="sc">+</span> bad_noise<span class="sc">$</span>noise_x</span>
-<span id="cb17-319"><a href="#cb17-319" aria-hidden="true" tabindex="-1"></a>Y_bad <span class="ot">&lt;-</span> beta_true <span class="sc">*</span> X_bad <span class="sc">+</span> u <span class="sc">+</span> <span class="fl">0.6</span> <span class="sc">*</span> v <span class="sc">+</span> bad_noise<span class="sc">$</span>noise_y</span>
-<span id="cb17-320"><a href="#cb17-320" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-321"><a href="#cb17-321" aria-hidden="true" tabindex="-1"></a>df_bad <span class="ot">&lt;-</span> <span class="fu">tibble</span>(<span class="at">X =</span> X_bad, <span class="at">Y =</span> Y_bad, <span class="at">B =</span> B_bad)</span>
-<span id="cb17-322"><a href="#cb17-322" aria-hidden="true" tabindex="-1"></a>ivss_bad <span class="ot">&lt;-</span> <span class="fu">feols</span>(Y <span class="sc">~</span> <span class="dv">1</span> <span class="sc">|</span> X <span class="sc">~</span> B, <span class="at">data =</span> df_bad)</span>
-<span id="cb17-323"><a href="#cb17-323" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">"True beta:"</span>, beta_true, <span class="st">"</span><span class="sc">\n</span><span class="st">"</span>)</span>
-<span id="cb17-324"><a href="#cb17-324" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">"Shift-share IV with bad share 1:"</span>, <span class="fu">round</span>(<span class="fu">coef</span>(ivss_bad)[<span class="st">"fit_X"</span>], <span class="dv">3</span>), <span class="st">"</span><span class="sc">\n</span><span class="st">"</span>)</span>
-<span id="cb17-325"><a href="#cb17-325" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-326"><a href="#cb17-326" aria-hidden="true" tabindex="-1"></a><span class="co"># Rotemberg weights recomputed under the bad shares</span></span>
-<span id="cb17-327"><a href="#cb17-327" aria-hidden="true" tabindex="-1"></a>cov_sk_X_bad <span class="ot">&lt;-</span> <span class="fu">sapply</span>(<span class="dv">1</span><span class="sc">:</span>n_industry, <span class="cf">function</span>(k) <span class="fu">cov</span>(shares_bad[, k], X_bad))</span>
-<span id="cb17-328"><a href="#cb17-328" aria-hidden="true" tabindex="-1"></a>alpha_bad    <span class="ot">&lt;-</span> shocks <span class="sc">*</span> cov_sk_X_bad <span class="sc">/</span> <span class="fu">sum</span>(shocks <span class="sc">*</span> cov_sk_X_bad)</span>
-<span id="cb17-329"><a href="#cb17-329" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">"Rotemberg weight of industry 1:"</span>, <span class="fu">round</span>(alpha_bad[<span class="dv">1</span>], <span class="dv">3</span>),</span>
-<span id="cb17-330"><a href="#cb17-330" aria-hidden="true" tabindex="-1"></a>    <span class="st">"-- rank"</span>, <span class="fu">rank</span>(<span class="sc">-</span><span class="fu">abs</span>(alpha_bad))[<span class="dv">1</span>], <span class="st">"of"</span>, n_industry, <span class="st">"</span><span class="sc">\n</span><span class="st">"</span>)</span>
-<span id="cb17-331"><a href="#cb17-331" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-332"><a href="#cb17-332" aria-hidden="true" tabindex="-1"></a><span class="co"># Leave-one-industry-out: rebuild the instrument without industry 1</span></span>
-<span id="cb17-333"><a href="#cb17-333" aria-hidden="true" tabindex="-1"></a>B_loo    <span class="ot">&lt;-</span> <span class="fu">as.numeric</span>(shares_bad[, <span class="sc">-</span><span class="dv">1</span>] <span class="sc">%*%</span> shocks[<span class="sc">-</span><span class="dv">1</span>])</span>
-<span id="cb17-334"><a href="#cb17-334" aria-hidden="true" tabindex="-1"></a>ivss_loo <span class="ot">&lt;-</span> <span class="fu">feols</span>(Y <span class="sc">~</span> <span class="dv">1</span> <span class="sc">|</span> X <span class="sc">~</span> B, <span class="at">data =</span> <span class="fu">tibble</span>(<span class="at">X =</span> X_bad, <span class="at">Y =</span> Y_bad, <span class="at">B =</span> B_loo))</span>
-<span id="cb17-335"><a href="#cb17-335" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">"Shift-share IV without industry 1:"</span>, <span class="fu">round</span>(<span class="fu">coef</span>(ivss_loo)[<span class="st">"fit_X"</span>], <span class="dv">3</span>), <span class="st">"</span><span class="sc">\n</span><span class="st">"</span>)</span>
-<span id="cb17-336"><a href="#cb17-336" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb17-337"><a href="#cb17-337" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-338"><a href="#cb17-338" aria-hidden="true" tabindex="-1"></a>The original and modified examples give 0.531 and 0.798. To isolate the change in shares, we can use the modified example’s treatment noise, outcome noise and confounder in both runs. The estimate is then 0.512 with the original shares and 0.798 with the modified shares. Industry 1 has Rotemberg weight 0.11. Dropping it gives 0.48 in this draw, although the remaining shares still depend on the confounder through renormalization.</span>
-<span id="cb17-339"><a href="#cb17-339" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-340"><a href="#cb17-340" aria-hidden="true" tabindex="-1"></a><span class="fu">## Empirical: the China shock (Autor, Dorn, Hanson 2013)</span></span>
+<span id="cb17-302"><a href="#cb17-302" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb17-303"><a href="#cb17-303" aria-hidden="true" tabindex="-1"></a>Y_\ell = 0.5 X_\ell + u_\ell + 0.6 v_\ell + \eta_\ell .</span>
+<span id="cb17-304"><a href="#cb17-304" aria-hidden="true" tabindex="-1"></a>$$ {#eq-shift-share-iv-7}</span>
+<span id="cb17-305"><a href="#cb17-305" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-306"><a href="#cb17-306" aria-hidden="true" tabindex="-1"></a>Industry 1’s modified share now depends on the outcome confounder. Renormalizing the shares also changes the other nineteen. This threatens the share-based identification argument. Under shock-based identification, validity instead depends on the shock design, and precision depends in part on how concentrated exposure is across shocks. We examine how sensitive this realization is to dropping industry 1.</span>
+<span id="cb17-307"><a href="#cb17-307" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-310"><a href="#cb17-310" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb17-311"><a href="#cb17-311" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: bad-shares</span></span>
+<span id="cb17-312"><a href="#cb17-312" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb17-313"><a href="#cb17-313" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-314"><a href="#cb17-314" aria-hidden="true" tabindex="-1"></a><span class="co"># Re-do shares so industry 1's share covaries with a new confounder v</span></span>
+<span id="cb17-315"><a href="#cb17-315" aria-hidden="true" tabindex="-1"></a>v <span class="ot">&lt;-</span> <span class="fu">read_csv</span>(<span class="st">"data/shift_share_bad_v.csv"</span>, <span class="at">show_col_types =</span> <span class="cn">FALSE</span>)<span class="sc">$</span>v</span>
+<span id="cb17-316"><a href="#cb17-316" aria-hidden="true" tabindex="-1"></a>shares_bad <span class="ot">&lt;-</span> shares</span>
+<span id="cb17-317"><a href="#cb17-317" aria-hidden="true" tabindex="-1"></a>shares_bad[, <span class="dv">1</span>] <span class="ot">&lt;-</span> <span class="fu">pmax</span>(<span class="fl">0.01</span>, shares[, <span class="dv">1</span>] <span class="sc">+</span> <span class="fl">0.15</span> <span class="sc">*</span> v)</span>
+<span id="cb17-318"><a href="#cb17-318" aria-hidden="true" tabindex="-1"></a>shares_bad <span class="ot">&lt;-</span> shares_bad <span class="sc">/</span> <span class="fu">rowSums</span>(shares_bad)   <span class="co"># renormalise to sum to 1</span></span>
+<span id="cb17-319"><a href="#cb17-319" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-320"><a href="#cb17-320" aria-hidden="true" tabindex="-1"></a>bad_noise <span class="ot">&lt;-</span> <span class="fu">read_csv</span>(<span class="st">"data/shift_share_bad_noise.csv"</span>, <span class="at">show_col_types =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb17-321"><a href="#cb17-321" aria-hidden="true" tabindex="-1"></a>B_bad <span class="ot">&lt;-</span> <span class="fu">as.numeric</span>(shares_bad <span class="sc">%*%</span> shocks)</span>
+<span id="cb17-322"><a href="#cb17-322" aria-hidden="true" tabindex="-1"></a>X_bad <span class="ot">&lt;-</span> B_bad <span class="sc">+</span> <span class="fl">0.3</span> <span class="sc">*</span> u <span class="sc">+</span> bad_noise<span class="sc">$</span>noise_x</span>
+<span id="cb17-323"><a href="#cb17-323" aria-hidden="true" tabindex="-1"></a>Y_bad <span class="ot">&lt;-</span> beta_true <span class="sc">*</span> X_bad <span class="sc">+</span> u <span class="sc">+</span> <span class="fl">0.6</span> <span class="sc">*</span> v <span class="sc">+</span> bad_noise<span class="sc">$</span>noise_y</span>
+<span id="cb17-324"><a href="#cb17-324" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-325"><a href="#cb17-325" aria-hidden="true" tabindex="-1"></a>df_bad <span class="ot">&lt;-</span> <span class="fu">tibble</span>(<span class="at">X =</span> X_bad, <span class="at">Y =</span> Y_bad, <span class="at">B =</span> B_bad)</span>
+<span id="cb17-326"><a href="#cb17-326" aria-hidden="true" tabindex="-1"></a>ivss_bad <span class="ot">&lt;-</span> <span class="fu">feols</span>(Y <span class="sc">~</span> <span class="dv">1</span> <span class="sc">|</span> X <span class="sc">~</span> B, <span class="at">data =</span> df_bad)</span>
+<span id="cb17-327"><a href="#cb17-327" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">"True beta:"</span>, beta_true, <span class="st">"</span><span class="sc">\n</span><span class="st">"</span>)</span>
+<span id="cb17-328"><a href="#cb17-328" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">"Shift-share IV with bad share 1:"</span>, <span class="fu">round</span>(<span class="fu">coef</span>(ivss_bad)[<span class="st">"fit_X"</span>], <span class="dv">3</span>), <span class="st">"</span><span class="sc">\n</span><span class="st">"</span>)</span>
+<span id="cb17-329"><a href="#cb17-329" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-330"><a href="#cb17-330" aria-hidden="true" tabindex="-1"></a><span class="co"># Rotemberg weights recomputed under the bad shares</span></span>
+<span id="cb17-331"><a href="#cb17-331" aria-hidden="true" tabindex="-1"></a>cov_sk_X_bad <span class="ot">&lt;-</span> <span class="fu">sapply</span>(<span class="dv">1</span><span class="sc">:</span>n_industry, <span class="cf">function</span>(k) <span class="fu">cov</span>(shares_bad[, k], X_bad))</span>
+<span id="cb17-332"><a href="#cb17-332" aria-hidden="true" tabindex="-1"></a>alpha_bad    <span class="ot">&lt;-</span> shocks <span class="sc">*</span> cov_sk_X_bad <span class="sc">/</span> <span class="fu">sum</span>(shocks <span class="sc">*</span> cov_sk_X_bad)</span>
+<span id="cb17-333"><a href="#cb17-333" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">"Rotemberg weight of industry 1:"</span>, <span class="fu">round</span>(alpha_bad[<span class="dv">1</span>], <span class="dv">3</span>),</span>
+<span id="cb17-334"><a href="#cb17-334" aria-hidden="true" tabindex="-1"></a>    <span class="st">"-- rank"</span>, <span class="fu">rank</span>(<span class="sc">-</span><span class="fu">abs</span>(alpha_bad))[<span class="dv">1</span>], <span class="st">"of"</span>, n_industry, <span class="st">"</span><span class="sc">\n</span><span class="st">"</span>)</span>
+<span id="cb17-335"><a href="#cb17-335" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-336"><a href="#cb17-336" aria-hidden="true" tabindex="-1"></a><span class="co"># Leave-one-industry-out: rebuild the instrument without industry 1</span></span>
+<span id="cb17-337"><a href="#cb17-337" aria-hidden="true" tabindex="-1"></a>B_loo    <span class="ot">&lt;-</span> <span class="fu">as.numeric</span>(shares_bad[, <span class="sc">-</span><span class="dv">1</span>] <span class="sc">%*%</span> shocks[<span class="sc">-</span><span class="dv">1</span>])</span>
+<span id="cb17-338"><a href="#cb17-338" aria-hidden="true" tabindex="-1"></a>ivss_loo <span class="ot">&lt;-</span> <span class="fu">feols</span>(Y <span class="sc">~</span> <span class="dv">1</span> <span class="sc">|</span> X <span class="sc">~</span> B, <span class="at">data =</span> <span class="fu">tibble</span>(<span class="at">X =</span> X_bad, <span class="at">Y =</span> Y_bad, <span class="at">B =</span> B_loo))</span>
+<span id="cb17-339"><a href="#cb17-339" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">"Shift-share IV without industry 1:"</span>, <span class="fu">round</span>(<span class="fu">coef</span>(ivss_loo)[<span class="st">"fit_X"</span>], <span class="dv">3</span>), <span class="st">"</span><span class="sc">\n</span><span class="st">"</span>)</span>
+<span id="cb17-340"><a href="#cb17-340" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb17-341"><a href="#cb17-341" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-342"><a href="#cb17-342" aria-hidden="true" tabindex="-1"></a>The standard shift-share application is the China-shock study of</span>
-<span id="cb17-343"><a href="#cb17-343" aria-hidden="true" tabindex="-1"></a>@autor-dorn-hanson-2013 (henceforth ADH). Commuting zones are exposed</span>
-<span id="cb17-344"><a href="#cb17-344" aria-hidden="true" tabindex="-1"></a>differently to Chinese import competition because their baseline industry</span>
-<span id="cb17-345"><a href="#cb17-345" aria-hidden="true" tabindex="-1"></a>mixes differ. The instrument is</span>
-<span id="cb17-346"><a href="#cb17-346" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-347"><a href="#cb17-347" aria-hidden="true" tabindex="-1"></a>$$</span>
-<span id="cb17-348"><a href="#cb17-348" aria-hidden="true" tabindex="-1"></a>\text{IV}_\ell \;=\; \sum_k \frac{L_{\ell k,\,1990}}{L_{\ell,\,1990}}\,</span>
-<span id="cb17-349"><a href="#cb17-349" aria-hidden="true" tabindex="-1"></a>                   \frac{\Delta M^{other}_{k}}{L_{k,\,1990}},</span>
-<span id="cb17-350"><a href="#cb17-350" aria-hidden="true" tabindex="-1"></a>$$ {#eq-shift-share-iv-4}</span>
-<span id="cb17-351"><a href="#cb17-351" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-352"><a href="#cb17-352" aria-hidden="true" tabindex="-1"></a>where the shocks $\Delta M^{other}_k$ are growth in Chinese imports into other high-income countries. Using imports into other destinations excludes US imports from the shock measure. A causal interpretation still requires that shared industry demand shocks do not drive both the instrument and US employment. In the actual ADH design the employment shares are lagged one census behind the outcome period (e.g.&nbsp;1980 employment for the 1990–2000 stack), precisely to mitigate share endogeneity; we date everything to 1990 here to keep the notation light.</span>
-<span id="cb17-353"><a href="#cb17-353" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-356"><a href="#cb17-356" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb17-357"><a href="#cb17-357" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: adh-skeleton</span></span>
-<span id="cb17-358"><a href="#cb17-358" aria-hidden="true" tabindex="-1"></a><span class="co">#| eval: false</span></span>
-<span id="cb17-359"><a href="#cb17-359" aria-hidden="true" tabindex="-1"></a><span class="co">#| echo: true</span></span>
-<span id="cb17-360"><a href="#cb17-360" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-361"><a href="#cb17-361" aria-hidden="true" tabindex="-1"></a><span class="co"># David Dorn distributes the replication data at</span></span>
-<span id="cb17-362"><a href="#cb17-362" aria-hidden="true" tabindex="-1"></a><span class="co"># https://www.ddorn.net/data.htm — files needed:</span></span>
-<span id="cb17-363"><a href="#cb17-363" aria-hidden="true" tabindex="-1"></a><span class="co">#   workfile_china.dta  (commuting zone data, 1990-2007)</span></span>
-<span id="cb17-364"><a href="#cb17-364" aria-hidden="true" tabindex="-1"></a><span class="co">#   industry_shares.csv (czone-industry shares)</span></span>
-<span id="cb17-365"><a href="#cb17-365" aria-hidden="true" tabindex="-1"></a><span class="co">#   industry_imports.csv (industry-level imports)</span></span>
-<span id="cb17-366"><a href="#cb17-366" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-367"><a href="#cb17-367" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(haven)</span>
-<span id="cb17-368"><a href="#cb17-368" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(fixest)</span>
-<span id="cb17-369"><a href="#cb17-369" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-370"><a href="#cb17-370" aria-hidden="true" tabindex="-1"></a>cz   <span class="ot">&lt;-</span> <span class="fu">read_dta</span>(<span class="st">"workfile_china.dta"</span>)</span>
-<span id="cb17-371"><a href="#cb17-371" aria-hidden="true" tabindex="-1"></a>fit  <span class="ot">&lt;-</span> <span class="fu">feols</span>(d_sh_empl_mfg <span class="sc">~</span> <span class="dv">1</span> <span class="sc">|</span> d_tradeusch_pw <span class="sc">~</span> d_tradeotch_pw_lag,</span>
-<span id="cb17-372"><a href="#cb17-372" aria-hidden="true" tabindex="-1"></a>              <span class="at">data =</span> cz,</span>
-<span id="cb17-373"><a href="#cb17-373" aria-hidden="true" tabindex="-1"></a>              <span class="at">cluster =</span> <span class="sc">~</span> statefip)</span>
-<span id="cb17-374"><a href="#cb17-374" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(fit)</span>
-<span id="cb17-375"><a href="#cb17-375" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb17-376"><a href="#cb17-376" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-377"><a href="#cb17-377" aria-hidden="true" tabindex="-1"></a>Modern best-practice extensions of the basic ADH regression. These blocks are</span>
-<span id="cb17-378"><a href="#cb17-378" aria-hidden="true" tabindex="-1"></a>schematic --- they do not run here, so check argument names against the</span>
-<span id="cb17-379"><a href="#cb17-379" aria-hidden="true" tabindex="-1"></a>current package documentation before adapting them:</span>
+<span id="cb17-342"><a href="#cb17-342" aria-hidden="true" tabindex="-1"></a>The original and modified examples give 0.531 and 0.798. To isolate the change in shares, we can use the modified example’s treatment noise, outcome noise and confounder in both runs. The estimate is then 0.512 with the original shares and 0.798 with the modified shares. Industry 1 has Rotemberg weight 0.11. Dropping it gives 0.48 in this draw, although the remaining shares still depend on the confounder through renormalization.</span>
+<span id="cb17-343"><a href="#cb17-343" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-344"><a href="#cb17-344" aria-hidden="true" tabindex="-1"></a><span class="fu">## Empirical: the China shock (Autor, Dorn, Hanson 2013)</span></span>
+<span id="cb17-345"><a href="#cb17-345" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-346"><a href="#cb17-346" aria-hidden="true" tabindex="-1"></a>The standard shift-share application is the China-shock study of</span>
+<span id="cb17-347"><a href="#cb17-347" aria-hidden="true" tabindex="-1"></a>@autor-dorn-hanson-2013 (henceforth ADH). Commuting zones are exposed</span>
+<span id="cb17-348"><a href="#cb17-348" aria-hidden="true" tabindex="-1"></a>differently to Chinese import competition because their baseline industry</span>
+<span id="cb17-349"><a href="#cb17-349" aria-hidden="true" tabindex="-1"></a>mixes differ. The instrument is</span>
+<span id="cb17-350"><a href="#cb17-350" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-351"><a href="#cb17-351" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb17-352"><a href="#cb17-352" aria-hidden="true" tabindex="-1"></a>\text{IV}_\ell \;=\; \sum_k \frac{L_{\ell k,\,1990}}{L_{\ell,\,1990}}\,</span>
+<span id="cb17-353"><a href="#cb17-353" aria-hidden="true" tabindex="-1"></a>                   \frac{\Delta M^{other}_{k}}{L_{k,\,1990}},</span>
+<span id="cb17-354"><a href="#cb17-354" aria-hidden="true" tabindex="-1"></a>$$ {#eq-shift-share-iv-4}</span>
+<span id="cb17-355"><a href="#cb17-355" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-356"><a href="#cb17-356" aria-hidden="true" tabindex="-1"></a>where the shocks $\Delta M^{other}_k$ are growth in Chinese imports into other high-income countries. Using imports into other destinations excludes US imports from the shock measure. A causal interpretation still requires that shared industry demand shocks do not drive both the instrument and US employment. In the actual ADH design the employment shares are lagged one census behind the outcome period (e.g.&nbsp;1980 employment for the 1990–2000 stack), precisely to mitigate share endogeneity; we date everything to 1990 here to keep the notation light.</span>
+<span id="cb17-357"><a href="#cb17-357" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-360"><a href="#cb17-360" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb17-361"><a href="#cb17-361" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: adh-skeleton</span></span>
+<span id="cb17-362"><a href="#cb17-362" aria-hidden="true" tabindex="-1"></a><span class="co">#| eval: false</span></span>
+<span id="cb17-363"><a href="#cb17-363" aria-hidden="true" tabindex="-1"></a><span class="co">#| echo: true</span></span>
+<span id="cb17-364"><a href="#cb17-364" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-365"><a href="#cb17-365" aria-hidden="true" tabindex="-1"></a><span class="co"># David Dorn distributes the replication data at</span></span>
+<span id="cb17-366"><a href="#cb17-366" aria-hidden="true" tabindex="-1"></a><span class="co"># https://www.ddorn.net/data.htm — files needed:</span></span>
+<span id="cb17-367"><a href="#cb17-367" aria-hidden="true" tabindex="-1"></a><span class="co">#   workfile_china.dta  (commuting zone data, 1990-2007)</span></span>
+<span id="cb17-368"><a href="#cb17-368" aria-hidden="true" tabindex="-1"></a><span class="co">#   industry_shares.csv (czone-industry shares)</span></span>
+<span id="cb17-369"><a href="#cb17-369" aria-hidden="true" tabindex="-1"></a><span class="co">#   industry_imports.csv (industry-level imports)</span></span>
+<span id="cb17-370"><a href="#cb17-370" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-371"><a href="#cb17-371" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(haven)</span>
+<span id="cb17-372"><a href="#cb17-372" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(fixest)</span>
+<span id="cb17-373"><a href="#cb17-373" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-374"><a href="#cb17-374" aria-hidden="true" tabindex="-1"></a>cz   <span class="ot">&lt;-</span> <span class="fu">read_dta</span>(<span class="st">"workfile_china.dta"</span>)</span>
+<span id="cb17-375"><a href="#cb17-375" aria-hidden="true" tabindex="-1"></a>fit  <span class="ot">&lt;-</span> <span class="fu">feols</span>(d_sh_empl_mfg <span class="sc">~</span> <span class="dv">1</span> <span class="sc">|</span> d_tradeusch_pw <span class="sc">~</span> d_tradeotch_pw_lag,</span>
+<span id="cb17-376"><a href="#cb17-376" aria-hidden="true" tabindex="-1"></a>              <span class="at">data =</span> cz,</span>
+<span id="cb17-377"><a href="#cb17-377" aria-hidden="true" tabindex="-1"></a>              <span class="at">cluster =</span> <span class="sc">~</span> statefip)</span>
+<span id="cb17-378"><a href="#cb17-378" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(fit)</span>
+<span id="cb17-379"><a href="#cb17-379" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb17-380"><a href="#cb17-380" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-383"><a href="#cb17-383" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb17-384"><a href="#cb17-384" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: adh-modern</span></span>
-<span id="cb17-385"><a href="#cb17-385" aria-hidden="true" tabindex="-1"></a><span class="co">#| eval: false</span></span>
-<span id="cb17-386"><a href="#cb17-386" aria-hidden="true" tabindex="-1"></a><span class="co">#| echo: true</span></span>
-<span id="cb17-387"><a href="#cb17-387" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-388"><a href="#cb17-388" aria-hidden="true" tabindex="-1"></a><span class="co"># 1. Rotemberg weights via the bartik.weight package (Goldsmith-Pinkham)</span></span>
-<span id="cb17-389"><a href="#cb17-389" aria-hidden="true" tabindex="-1"></a><span class="co"># devtools::install_github("paulgp/bartik-weight")</span></span>
-<span id="cb17-390"><a href="#cb17-390" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(bartik.weight)</span>
-<span id="cb17-391"><a href="#cb17-391" aria-hidden="true" tabindex="-1"></a>rw <span class="ot">&lt;-</span> <span class="fu">bw</span>(cz, <span class="at">master =</span> master_spec, <span class="at">y =</span> <span class="st">"d_sh_empl_mfg"</span>,</span>
-<span id="cb17-392"><a href="#cb17-392" aria-hidden="true" tabindex="-1"></a>         <span class="at">x =</span> <span class="st">"d_tradeusch_pw"</span>, <span class="at">weight =</span> <span class="st">"timepwt48"</span>,</span>
-<span id="cb17-393"><a href="#cb17-393" aria-hidden="true" tabindex="-1"></a>         <span class="at">G =</span> G_growth, <span class="at">Z =</span> Z_shares)</span>
-<span id="cb17-394"><a href="#cb17-394" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-395"><a href="#cb17-395" aria-hidden="true" tabindex="-1"></a><span class="co"># Plot the Rotemberg weights to see which industries drive the estimate</span></span>
-<span id="cb17-396"><a href="#cb17-396" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(rw)</span>
-<span id="cb17-397"><a href="#cb17-397" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-398"><a href="#cb17-398" aria-hidden="true" tabindex="-1"></a><span class="co"># 2. Adão-Kolesár-Morales standard errors</span></span>
-<span id="cb17-399"><a href="#cb17-399" aria-hidden="true" tabindex="-1"></a><span class="co"># devtools::install_github("kolesarm/ShiftShareSE")</span></span>
-<span id="cb17-400"><a href="#cb17-400" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(ShiftShareSE)</span>
-<span id="cb17-401"><a href="#cb17-401" aria-hidden="true" tabindex="-1"></a><span class="fu">ivreg_ss</span>(d_sh_empl_mfg <span class="sc">~</span> d_tradeusch_pw <span class="sc">+</span> controls,</span>
-<span id="cb17-402"><a href="#cb17-402" aria-hidden="true" tabindex="-1"></a>         <span class="at">X =</span> <span class="st">"d_tradeotch_pw_lag"</span>,</span>
-<span id="cb17-403"><a href="#cb17-403" aria-hidden="true" tabindex="-1"></a>         <span class="at">data =</span> cz, <span class="at">W =</span> shock_weights, <span class="at">region_cvar =</span> <span class="st">"czone"</span>,</span>
-<span id="cb17-404"><a href="#cb17-404" aria-hidden="true" tabindex="-1"></a>         <span class="at">method =</span> <span class="st">"akm0"</span>)</span>
-<span id="cb17-405"><a href="#cb17-405" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-406"><a href="#cb17-406" aria-hidden="true" tabindex="-1"></a><span class="co"># 3. BHJ shock-level inference: collapse to shock (industry-period) level</span></span>
-<span id="cb17-407"><a href="#cb17-407" aria-hidden="true" tabindex="-1"></a><span class="co"># devtools::install_github("borusyak/shift-share")</span></span>
-<span id="cb17-408"><a href="#cb17-408" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(ssaggregate)</span>
-<span id="cb17-409"><a href="#cb17-409" aria-hidden="true" tabindex="-1"></a>shocks_data <span class="ot">&lt;-</span> <span class="fu">ssaggregate</span>(<span class="at">data =</span> cz, <span class="at">vars =</span> <span class="fu">c</span>(<span class="st">"d_sh_empl_mfg"</span>,</span>
-<span id="cb17-410"><a href="#cb17-410" aria-hidden="true" tabindex="-1"></a>                                                <span class="st">"d_tradeusch_pw"</span>),</span>
-<span id="cb17-411"><a href="#cb17-411" aria-hidden="true" tabindex="-1"></a>                            <span class="at">shock =</span> <span class="st">"d_tradeotch_pw_lag"</span>, <span class="at">weights =</span> <span class="st">"timepwt48"</span>,</span>
-<span id="cb17-412"><a href="#cb17-412" aria-hidden="true" tabindex="-1"></a>                            <span class="at">l =</span> <span class="st">"czone"</span>, <span class="at">n =</span> <span class="st">"industry"</span>, <span class="at">t =</span> <span class="st">"year"</span>,</span>
-<span id="cb17-413"><a href="#cb17-413" aria-hidden="true" tabindex="-1"></a>                            <span class="at">s =</span> <span class="st">"share"</span>)</span>
-<span id="cb17-414"><a href="#cb17-414" aria-hidden="true" tabindex="-1"></a><span class="co"># Now regress at shock level — interpretation: shock-level IV</span></span>
-<span id="cb17-415"><a href="#cb17-415" aria-hidden="true" tabindex="-1"></a><span class="fu">feols</span>(d_sh_empl_mfg <span class="sc">~</span> <span class="dv">1</span> <span class="sc">|</span> d_tradeusch_pw <span class="sc">~</span> shock, <span class="at">data =</span> shocks_data)</span>
-<span id="cb17-416"><a href="#cb17-416" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb17-417"><a href="#cb17-417" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-418"><a href="#cb17-418" aria-hidden="true" tabindex="-1"></a>For a new shift-share paper, I would expect Rotemberg weights, AKM standard</span>
-<span id="cb17-419"><a href="#cb17-419" aria-hidden="true" tabindex="-1"></a>errors, and a BHJ shock-level version or an explanation for why it is not</span>
-<span id="cb17-420"><a href="#cb17-420" aria-hidden="true" tabindex="-1"></a>appropriate.</span>
+<span id="cb17-381"><a href="#cb17-381" aria-hidden="true" tabindex="-1"></a>Modern best-practice extensions of the basic ADH regression. These blocks are</span>
+<span id="cb17-382"><a href="#cb17-382" aria-hidden="true" tabindex="-1"></a>schematic --- they do not run here, so check argument names against the</span>
+<span id="cb17-383"><a href="#cb17-383" aria-hidden="true" tabindex="-1"></a>current package documentation before adapting them:</span>
+<span id="cb17-384"><a href="#cb17-384" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-387"><a href="#cb17-387" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb17-388"><a href="#cb17-388" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: adh-modern</span></span>
+<span id="cb17-389"><a href="#cb17-389" aria-hidden="true" tabindex="-1"></a><span class="co">#| eval: false</span></span>
+<span id="cb17-390"><a href="#cb17-390" aria-hidden="true" tabindex="-1"></a><span class="co">#| echo: true</span></span>
+<span id="cb17-391"><a href="#cb17-391" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-392"><a href="#cb17-392" aria-hidden="true" tabindex="-1"></a><span class="co"># 1. Rotemberg weights via the bartik.weight package (Goldsmith-Pinkham)</span></span>
+<span id="cb17-393"><a href="#cb17-393" aria-hidden="true" tabindex="-1"></a><span class="co"># devtools::install_github("paulgp/bartik-weight")</span></span>
+<span id="cb17-394"><a href="#cb17-394" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(bartik.weight)</span>
+<span id="cb17-395"><a href="#cb17-395" aria-hidden="true" tabindex="-1"></a>rw <span class="ot">&lt;-</span> <span class="fu">bw</span>(cz, <span class="at">master =</span> master_spec, <span class="at">y =</span> <span class="st">"d_sh_empl_mfg"</span>,</span>
+<span id="cb17-396"><a href="#cb17-396" aria-hidden="true" tabindex="-1"></a>         <span class="at">x =</span> <span class="st">"d_tradeusch_pw"</span>, <span class="at">weight =</span> <span class="st">"timepwt48"</span>,</span>
+<span id="cb17-397"><a href="#cb17-397" aria-hidden="true" tabindex="-1"></a>         <span class="at">G =</span> G_growth, <span class="at">Z =</span> Z_shares)</span>
+<span id="cb17-398"><a href="#cb17-398" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-399"><a href="#cb17-399" aria-hidden="true" tabindex="-1"></a><span class="co"># Plot the Rotemberg weights to see which industries drive the estimate</span></span>
+<span id="cb17-400"><a href="#cb17-400" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(rw)</span>
+<span id="cb17-401"><a href="#cb17-401" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-402"><a href="#cb17-402" aria-hidden="true" tabindex="-1"></a><span class="co"># 2. Adão-Kolesár-Morales standard errors</span></span>
+<span id="cb17-403"><a href="#cb17-403" aria-hidden="true" tabindex="-1"></a><span class="co"># devtools::install_github("kolesarm/ShiftShareSE")</span></span>
+<span id="cb17-404"><a href="#cb17-404" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(ShiftShareSE)</span>
+<span id="cb17-405"><a href="#cb17-405" aria-hidden="true" tabindex="-1"></a><span class="fu">ivreg_ss</span>(d_sh_empl_mfg <span class="sc">~</span> d_tradeusch_pw <span class="sc">+</span> controls,</span>
+<span id="cb17-406"><a href="#cb17-406" aria-hidden="true" tabindex="-1"></a>         <span class="at">X =</span> <span class="st">"d_tradeotch_pw_lag"</span>,</span>
+<span id="cb17-407"><a href="#cb17-407" aria-hidden="true" tabindex="-1"></a>         <span class="at">data =</span> cz, <span class="at">W =</span> shock_weights, <span class="at">region_cvar =</span> <span class="st">"czone"</span>,</span>
+<span id="cb17-408"><a href="#cb17-408" aria-hidden="true" tabindex="-1"></a>         <span class="at">method =</span> <span class="st">"akm0"</span>)</span>
+<span id="cb17-409"><a href="#cb17-409" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-410"><a href="#cb17-410" aria-hidden="true" tabindex="-1"></a><span class="co"># 3. BHJ shock-level inference: collapse to shock (industry-period) level</span></span>
+<span id="cb17-411"><a href="#cb17-411" aria-hidden="true" tabindex="-1"></a><span class="co"># devtools::install_github("borusyak/shift-share")</span></span>
+<span id="cb17-412"><a href="#cb17-412" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(ssaggregate)</span>
+<span id="cb17-413"><a href="#cb17-413" aria-hidden="true" tabindex="-1"></a>shocks_data <span class="ot">&lt;-</span> <span class="fu">ssaggregate</span>(<span class="at">data =</span> cz, <span class="at">vars =</span> <span class="fu">c</span>(<span class="st">"d_sh_empl_mfg"</span>,</span>
+<span id="cb17-414"><a href="#cb17-414" aria-hidden="true" tabindex="-1"></a>                                                <span class="st">"d_tradeusch_pw"</span>),</span>
+<span id="cb17-415"><a href="#cb17-415" aria-hidden="true" tabindex="-1"></a>                            <span class="at">shock =</span> <span class="st">"d_tradeotch_pw_lag"</span>, <span class="at">weights =</span> <span class="st">"timepwt48"</span>,</span>
+<span id="cb17-416"><a href="#cb17-416" aria-hidden="true" tabindex="-1"></a>                            <span class="at">l =</span> <span class="st">"czone"</span>, <span class="at">n =</span> <span class="st">"industry"</span>, <span class="at">t =</span> <span class="st">"year"</span>,</span>
+<span id="cb17-417"><a href="#cb17-417" aria-hidden="true" tabindex="-1"></a>                            <span class="at">s =</span> <span class="st">"share"</span>)</span>
+<span id="cb17-418"><a href="#cb17-418" aria-hidden="true" tabindex="-1"></a><span class="co"># Now regress at shock level — interpretation: shock-level IV</span></span>
+<span id="cb17-419"><a href="#cb17-419" aria-hidden="true" tabindex="-1"></a><span class="fu">feols</span>(d_sh_empl_mfg <span class="sc">~</span> <span class="dv">1</span> <span class="sc">|</span> d_tradeusch_pw <span class="sc">~</span> shock, <span class="at">data =</span> shocks_data)</span>
+<span id="cb17-420"><a href="#cb17-420" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb17-421"><a href="#cb17-421" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-422"><a href="#cb17-422" aria-hidden="true" tabindex="-1"></a><span class="fu">## Summary</span></span>
-<span id="cb17-423"><a href="#cb17-423" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-424"><a href="#cb17-424" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Shift-share IV combines local shares and industry shocks.</span>
-<span id="cb17-425"><a href="#cb17-425" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>The GPSS view puts exogeneity on shares; the BHJ view puts it on shocks.</span>
-<span id="cb17-426"><a href="#cb17-426" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Rotemberg weights show which industry shares drive the 2SLS estimate.</span>
-<span id="cb17-427"><a href="#cb17-427" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Region-level clustering is usually too optimistic. Use AKM standard errors</span>
-<span id="cb17-428"><a href="#cb17-428" aria-hidden="true" tabindex="-1"></a>  or shock-level inference when possible.</span>
-<span id="cb17-429"><a href="#cb17-429" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>In R, <span class="in">`fixest`</span>, <span class="in">`bartik.weight`</span>, <span class="in">`ShiftShareSE`</span>, and <span class="in">`ssaggregate`</span> cover</span>
-<span id="cb17-430"><a href="#cb17-430" aria-hidden="true" tabindex="-1"></a>  most of the workflow.</span>
-<span id="cb17-431"><a href="#cb17-431" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-432"><a href="#cb17-432" aria-hidden="true" tabindex="-1"></a>For a longer treatment --- more on the GPSS decomposition, the Rotemberg weights,</span>
-<span id="cb17-433"><a href="#cb17-433" aria-hidden="true" tabindex="-1"></a>and the inference options --- see</span>
-<span id="cb17-434"><a href="#cb17-434" aria-hidden="true" tabindex="-1"></a><span class="co">[</span><span class="ot">The Bartik instrument</span><span class="co">](https://xiangao.github.io/blog_book/bartik-instrument.html)</span></span>
-<span id="cb17-435"><a href="#cb17-435" aria-hidden="true" tabindex="-1"></a>in *Topics on Econometrics and Causal Inference*.</span>
+<span id="cb17-422"><a href="#cb17-422" aria-hidden="true" tabindex="-1"></a>For a new shift-share paper, I would expect Rotemberg weights, AKM standard</span>
+<span id="cb17-423"><a href="#cb17-423" aria-hidden="true" tabindex="-1"></a>errors, and a BHJ shock-level version or an explanation for why it is not</span>
+<span id="cb17-424"><a href="#cb17-424" aria-hidden="true" tabindex="-1"></a>appropriate.</span>
+<span id="cb17-425"><a href="#cb17-425" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-426"><a href="#cb17-426" aria-hidden="true" tabindex="-1"></a><span class="fu">## Summary</span></span>
+<span id="cb17-427"><a href="#cb17-427" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-428"><a href="#cb17-428" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Shift-share IV combines local shares and industry shocks.</span>
+<span id="cb17-429"><a href="#cb17-429" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>The GPSS view puts exogeneity on shares; the BHJ view puts it on shocks.</span>
+<span id="cb17-430"><a href="#cb17-430" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Rotemberg weights show which industry shares drive the 2SLS estimate.</span>
+<span id="cb17-431"><a href="#cb17-431" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Region-level clustering is usually too optimistic. Use AKM standard errors</span>
+<span id="cb17-432"><a href="#cb17-432" aria-hidden="true" tabindex="-1"></a>  or shock-level inference when possible.</span>
+<span id="cb17-433"><a href="#cb17-433" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>In R, <span class="in">`fixest`</span>, <span class="in">`bartik.weight`</span>, <span class="in">`ShiftShareSE`</span>, and <span class="in">`ssaggregate`</span> cover</span>
+<span id="cb17-434"><a href="#cb17-434" aria-hidden="true" tabindex="-1"></a>  most of the workflow.</span>
+<span id="cb17-435"><a href="#cb17-435" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-436"><a href="#cb17-436" aria-hidden="true" tabindex="-1"></a>For a longer treatment --- more on the GPSS decomposition, the Rotemberg weights,</span>
+<span id="cb17-437"><a href="#cb17-437" aria-hidden="true" tabindex="-1"></a>and the inference options --- see</span>
+<span id="cb17-438"><a href="#cb17-438" aria-hidden="true" tabindex="-1"></a><span class="co">[</span><span class="ot">The Bartik instrument</span><span class="co">](https://xiangao.github.io/blog_book/bartik-instrument.html)</span></span>
+<span id="cb17-439"><a href="#cb17-439" aria-hidden="true" tabindex="-1"></a>in *Topics on Econometrics and Causal Inference*.</span>
 </code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
 </div></div></div></div></div>
 </div> <!-- /content -->

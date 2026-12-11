@@ -3230,7 +3230,7 @@ theorem districtDoRange {vs : List Nat} {g : ADMG}
   intro v
   by_cases fixed : v.val ∈ x <;> simp [Option.filter_eq_some,fixed]
 
-theorem reportedRootIntervention (g : ADMG) (fuel : Nat) (vs y x : List Nat) (p : Expr)
+theorem reportedRootInterventionWithSinks (g : ADMG) (fuel : Nat) (vs y x : List Nat) (p : Expr)
     (inside : x ⊆ vs) (enough : recursionRank vs x < fuel)
     (outcome : y ≠ []) (untreated : y ⊆ minus vs x) (big small : List Nat)
     (reported : identify g fuel vs y x p = .error (.hedge big small))
@@ -3238,6 +3238,8 @@ theorem reportedRootIntervention (g : ADMG) (fuel : Nat) (vs y x : List Nat) (p 
     ∃ roots : List Nat, roots ≠ [] ∧ roots ⊆ small ∧ PathsToOriginal g (minus vs x) y roots ∧
       ∃ (outer : GraphIdentification.BinaryDistrict (DistrictVertex big) (DistrictEdge g big))
         (inner : GraphIdentification.BinaryDistrict (DistrictVertex small) (DistrictEdge g small)),
+        (∀ v, outer.next v = none ↔ v.val ∈ roots) ∧
+        (∀ v, inner.next v = none ↔ v.val ∈ roots) ∧
         Set.range outer.observe = {z | (∑ v, if v.val ∈ roots then z v else 0) = 0} ∧
         Set.range inner.observe = {z | (∑ v, if v.val ∈ roots then z v else 0) = 0} ∧
         ∀ assigned : Nat → ZMod 2,
@@ -3246,8 +3248,8 @@ theorem reportedRootIntervention (g : ADMG) (fuel : Nat) (vs y x : List Nat) (p 
           (∀ val, DistrictInterventionFits inner x assigned val →
             (∑ v, if v.val ∈ roots then val v else 0) = 0) := by
   classical
-  obtain ⟨roots,hn,sub,paths,outer,inner,ho,hi⟩ :=
-    reportedBinarySupports g fuel vs y x p inside enough outcome untreated big small reported rank ordered
+  obtain ⟨roots,hn,sub,paths,outer,inner,so,si,ho,hi⟩ :=
+    reportedBinaryRootModels g fuel vs y x p inside enough outcome untreated big small reported rank ordered
   obtain ⟨_,a,ha,hx⟩ := reportedOuterTreated g fuel vs y x p big small inside enough outcome untreated reported
   have free := reportedInnerUntreated g fuel vs y x p inside enough outcome untreated big small reported
   have nested := (reportedHedgeStage g fuel vs y x p inside enough big small reported).nested
@@ -3255,7 +3257,7 @@ theorem reportedRootIntervention (g : ADMG) (fuel : Nat) (vs y x : List Nat) (p 
   let root : DistrictVertex big := ⟨r,List.mem_toFinset.mpr (nested (sub hr))⟩
   let fixed : Set (DistrictVertex big) := {v | v.val ∈ x}
   have hit : fixed.Nonempty := ⟨⟨a,List.mem_toFinset.mpr ha⟩,hx⟩
-  refine ⟨roots,hn,sub,paths,outer,inner,ho,hi,fun assigned => ?_⟩
+  refine ⟨roots,hn,sub,paths,outer,inner,so,si,ho,hi,fun assigned => ?_⟩
   constructor
   · let val := fun v : DistrictVertex big => if v.val ∈ x then assigned v.val else
         if v = root then (1 : ZMod 2) else 0
@@ -3275,6 +3277,25 @@ theorem reportedRootIntervention (g : ADMG) (fuel : Nat) (vs y x : List Nat) (p 
       intro v
       simpa [(free _ (List.mem_toFinset.mp v.property)).2] using fit v
     rwa [hi] at mem
+
+theorem reportedRootIntervention (g : ADMG) (fuel : Nat) (vs y x : List Nat) (p : Expr)
+    (inside : x ⊆ vs) (enough : recursionRank vs x < fuel)
+    (outcome : y ≠ []) (untreated : y ⊆ minus vs x) (big small : List Nat)
+    (reported : identify g fuel vs y x p = .error (.hedge big small))
+    (rank : Nat → Nat) (ordered : ∀ u v, (u,v) ∈ g.directed → rank u < rank v) :
+    ∃ roots : List Nat, roots ≠ [] ∧ roots ⊆ small ∧ PathsToOriginal g (minus vs x) y roots ∧
+      ∃ (outer : GraphIdentification.BinaryDistrict (DistrictVertex big) (DistrictEdge g big))
+        (inner : GraphIdentification.BinaryDistrict (DistrictVertex small) (DistrictEdge g small)),
+        Set.range outer.observe = {z | (∑ v, if v.val ∈ roots then z v else 0) = 0} ∧
+        Set.range inner.observe = {z | (∑ v, if v.val ∈ roots then z v else 0) = 0} ∧
+        ∀ assigned : Nat → ZMod 2,
+          (∃ val, DistrictInterventionFits outer x assigned val ∧
+            (∑ v, if v.val ∈ roots then val v else 0) = 1) ∧
+          (∀ val, DistrictInterventionFits inner x assigned val →
+            (∑ v, if v.val ∈ roots then val v else 0) = 0) := by
+  obtain ⟨roots,hn,sub,paths,outer,inner,_,_,ho,hi,contrast⟩ :=
+    reportedRootInterventionWithSinks g fuel vs y x p inside enough outcome untreated big small reported rank ordered
+  exact ⟨roots,hn,sub,paths,outer,inner,ho,hi,contrast⟩
 
 /-- Evaluate a parity channel on the actual untreated ancestors of the
 queried outcomes. Its sources can include every reported root. -/
@@ -3955,31 +3976,52 @@ noncomputable def districtCellMass {vs forest : List Nat} {g : ADMG}
   (Nat.card {z // fullDistrictObservation model z = w} : ℚ) /
     Nat.card ((DistrictEdge g forest → ZMod 2) × (DistrictVertex vs → ZMod 2))
 
-theorem reportedPositiveRootTable (g : ADMG) (fuel : Nat) (vs y x : List Nat) (p : Expr)
+theorem reportedPositiveRootContrast (g : ADMG) (fuel : Nat) (vs y x : List Nat) (p : Expr)
     (inside : x ⊆ vs) (enough : recursionRank vs x < fuel)
     (outcome : y ≠ []) (untreated : y ⊆ vs.filter (fun v => !x.contains v)) (big small : List Nat)
     (reported : identify g fuel vs y x p = .error (.hedge big small))
     (rank : Nat → Nat) (ordered : ∀ u v, (u,v) ∈ g.directed → rank u < rank v) :
-    ∃ (r : DistrictVertex vs)
+    ∃ (roots : List Nat) (r : DistrictVertex vs)
       (outer : GraphIdentification.BinaryDistrict (DistrictVertex big) (DistrictEdge g big))
       (inner : GraphIdentification.BinaryDistrict (DistrictVertex small) (DistrictEdge g small)),
       r.val ∉ x ∧ (∃ v, v.val = r.val ∧ outer.next v = none) ∧
       (∃ v, v.val = r.val ∧ inner.next v = none) ∧
+      r.val ∈ roots ∧
+      (∀ assigned : Nat → ZMod 2,
+        let risk := fun {domain : List Nat}
+          (m : GraphIdentification.BinaryDistrict (DistrictVertex domain) (DistrictEdge g domain)) =>
+          (Nat.card {z // (∑ v, if v.val ∈ roots then districtDoResponse m x assigned z v else 0) = 1} : ℚ) /
+            Nat.card (DistrictEdge g domain → ZMod 2)
+        risk outer = 1/2 ∧ risk inner = 0) ∧
       ∀ (flip : ZMod 2 → ℚ), (∀ b, 0 < flip b) →
       let table := fun (mass : (DistrictVertex vs → ZMod 2) → ℚ) (w : DistrictVertex vs → ZMod 2) =>
         ∑ b, flip b * mass (fun i => w i - if i = r then b else 0)
       table (districtCellMass outer) = table (districtCellMass inner) ∧
         ∀ w, 0 < table (districtCellMass outer) w := by
   classical
-  obtain ⟨roots,hn,sub,_,outer,inner,so,si,ho,hi⟩ :=
-    reportedBinaryRootModels g fuel vs y x p inside enough outcome untreated big small reported rank ordered
+  obtain ⟨roots,hn,sub,_,outer,inner,so,si,ho,hi,contrast⟩ :=
+    reportedRootInterventionWithSinks g fuel vs y x p inside enough outcome untreated big small reported rank ordered
   obtain ⟨a,ha⟩ := List.exists_mem_of_ne_nil roots hn
   have nested := (reportedHedgeStage g fuel vs y x p inside enough big small reported).nested
   have whole := (reportedOuterTreated g fuel vs y x p big small inside enough outcome untreated reported).1
   let r : DistrictVertex vs := ⟨a,List.mem_toFinset.mpr (whole (nested (sub ha)))⟩
-  refine ⟨r,outer,inner,(reportedInnerUntreated g fuel vs y x p inside enough outcome untreated big small reported _ (sub ha)).2,
+  refine ⟨roots,r,outer,inner,(reportedInnerUntreated g fuel vs y x p inside enough outcome untreated big small reported _ (sub ha)).2,
     ⟨⟨a,List.mem_toFinset.mpr (nested (sub ha))⟩,rfl,(so _).mpr ha⟩,
-    ⟨⟨a,List.mem_toFinset.mpr (sub ha)⟩,rfl,(si _).mpr ha⟩,?_⟩
+    ⟨⟨a,List.mem_toFinset.mpr (sub ha)⟩,rfl,(si _).mpr ha⟩,ha,?_,?_⟩
+  · intro assigned risk
+    obtain ⟨v,fit,odd⟩ := (contrast 0).1
+    obtain ⟨z,rfl⟩ := (districtDoRange outer x 0 v).mp fit
+    let q : (DistrictVertex big → ZMod 2) →+ ZMod 2 := AddMonoidHom.mk'
+      (fun b => ∑ v, if v.val ∈ roots then b v else 0) (by
+        intro b c
+        simp [Pi.add_apply,ite_add_zero,Finset.sum_add_distrib])
+    refine ⟨parityMassOfZeroWitness outer x q ⟨z,odd⟩ assigned,?_⟩
+    haveI : IsEmpty {z // (∑ v, if v.val ∈ roots then districtDoResponse inner x assigned z v else 0) = 1} :=
+      ⟨fun z => zero_ne_one (((contrast assigned).2 _ ((districtDoRange inner x assigned _).mpr
+        ⟨z.val,rfl⟩)).symm.trans z.property)⟩
+    dsimp only [risk]
+    rw [Nat.card_of_isEmpty]
+    simp
   intro flip pos table
   have same : districtCellMass (vs := vs) outer = districtCellMass inner := by
     funext w
@@ -4009,5 +4051,24 @@ theorem reportedPositiveRootTable (g : ADMG) (fuel : Nat) (vs y x : List Nat) (p
     change 0 < districtCellMass outer even
     unfold districtCellMass
     apply div_pos <;> exact_mod_cast Nat.card_pos
+
+theorem reportedPositiveRootTable (g : ADMG) (fuel : Nat) (vs y x : List Nat) (p : Expr)
+    (inside : x ⊆ vs) (enough : recursionRank vs x < fuel)
+    (outcome : y ≠ []) (untreated : y ⊆ vs.filter (fun v => !x.contains v)) (big small : List Nat)
+    (reported : identify g fuel vs y x p = .error (.hedge big small))
+    (rank : Nat → Nat) (ordered : ∀ u v, (u,v) ∈ g.directed → rank u < rank v) :
+    ∃ (r : DistrictVertex vs)
+      (outer : GraphIdentification.BinaryDistrict (DistrictVertex big) (DistrictEdge g big))
+      (inner : GraphIdentification.BinaryDistrict (DistrictVertex small) (DistrictEdge g small)),
+      r.val ∉ x ∧ (∃ v, v.val = r.val ∧ outer.next v = none) ∧
+      (∃ v, v.val = r.val ∧ inner.next v = none) ∧
+      ∀ (flip : ZMod 2 → ℚ), (∀ b, 0 < flip b) →
+      let table := fun (mass : (DistrictVertex vs → ZMod 2) → ℚ) (w : DistrictVertex vs → ZMod 2) =>
+        ∑ b, flip b * mass (fun i => w i - if i = r then b else 0)
+      table (districtCellMass outer) = table (districtCellMass inner) ∧
+        ∀ w, 0 < table (districtCellMass outer) w := by
+  obtain ⟨_,r,outer,inner,free,so,si,_,_,tables⟩ :=
+    reportedPositiveRootContrast g fuel vs y x p inside enough outcome untreated big small reported rank ordered
+  exact ⟨r,outer,inner,free,so,si,tables⟩
 
 end CausalEconometrics.GraphID

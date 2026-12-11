@@ -217,6 +217,35 @@ bootstrap_se <- sd(unlist(bootstrap_estimates))
 
 Across 999 resamples the standard deviation of the adjusted estimates was `r sprintf("%.3f", bootstrap_se)` kg. This compares two ways of quantifying sampling uncertainty within the complete-case analysis. Interpreting the estimated difference causally still requires the assumptions about confounding and selection described above.
 
+### Missing follow-up weights
+
+How much could the 63 missing follow-up weights change a comparison standardized to all 1,629 baseline profiles? Within each quitting group, we model mean weight change among participants with follow-up and the probability of missing follow-up. We predict both quantities under quitting and under continued smoking for every participant.
+
+```{r}
+#| code-summary: "Calculate the missing-outcome sensitivity range"
+cohort <- causaldata::nhefs
+cohort$missing_weight <- is.na(cohort$wt82_71)
+terms_by_arm <- paste0("qsmk * (", paste(baseline_vars, collapse = " + "), ")")
+weight_fit <- lm(reformulate(terms_by_arm, "wt82_71"), data = cohort)
+missing_fit <- glm(reformulate(terms_by_arm, "missing_weight"),
+                   data = cohort, family = binomial())
+
+under <- function(a) {
+  profiles <- cohort
+  profiles$qsmk <- a
+  c(gain = mean(predict(weight_fit, profiles)),
+    missing = mean(predict(missing_fit, profiles, type = "response")))
+}
+quit <- under(1)
+continue_smoking <- under(0)
+contrast <- unname(quit["gain"] - continue_smoking["gain"])
+missing_sum <- unname(quit["missing"] + continue_smoking["missing"])
+B <- 10  # maximum within-profile difference in mean weight change, kg
+c(lower = contrast - B * missing_sum, upper = contrast + B * missing_sum)
+```
+
+If the missing and observed mean weight changes agree within each group and baseline profile, the fitted difference is `r sprintf("%.2f", contrast)` kg. Now allow those means to differ by up to $B$ kg in either direction. The smallest contrast occurs when missing quitters gain $B$ kg less than predicted and missing continuing smokers gain $B$ kg more. Reversing those shifts gives the largest contrast. At $B=10$ kg the range is `r sprintf("[%.2f, %.2f]", contrast - 10 * missing_sum, contrast + 10 * missing_sum)` kg. It first includes zero at $B=$ `r sprintf("%.2f", contrast / missing_sum)` kg. These limits describe sensitivity to the missing outcomes with the fitted regressions held fixed. Sampling uncertainty is additional.
+
 ## Sensitivity Graph
 
 Here we only add the edge and check what it does to adjustment. The [sensitivity analysis](sensitivity-analysis.qmd) chapter then gives it a size, with the partial-$R^2$ parameters of Cinelli and Hazlett [-@cinelli-hazlett-2020].

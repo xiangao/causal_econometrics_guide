@@ -139,4 +139,27 @@ theorem bowUnrestrictedEffect {U : Type*} (a : U → Bool) (y : U → ℝ) (c : 
     simp only [code, if_true, Bool.false_eq_true, if_false]
     ring
 
+/-- Sharp bounds for the bow with outcomes in [lo,hi]. The factual
+contribution f is E[A Y - (1-A) Y]. The two missing conditional means
+can be chosen freely, including as constants in the two factual arms. -/
+theorem bowBoundedEffect (f p lo hi c : ℝ)
+    (hp : 0 ≤ p) (hq : p ≤ 1) :
+    (∃ u ∈ Set.Icc lo hi, ∃ v ∈ Set.Icc lo hi,
+      c = f + (1-p)*u - p*v) ↔
+    c ∈ Set.Icc (f+(1-p)*lo-p*hi) (f+(1-p)*hi-p*lo) := by
+  constructor
+  · rintro ⟨u, hu, v, hv, rfl⟩
+    obtain ⟨ul, uh⟩ := hu
+    obtain ⟨vl, vh⟩ := hv
+    constructor <;> nlinarith [mul_nonneg (sub_nonneg.mpr hq) (sub_nonneg.mpr ul),
+      mul_nonneg (sub_nonneg.mpr hq) (sub_nonneg.mpr uh),
+      mul_nonneg hp (sub_nonneg.mpr vl), mul_nonneg hp (sub_nonneg.mpr vh)]
+  · rintro ⟨lower, upper⟩
+    let d := c - (f+(1-p)*lo-p*hi)
+    have dl : 0 ≤ d := sub_nonneg.mpr lower
+    have dh : d ≤ hi-lo := by dsimp [d]; linarith
+    refine ⟨lo+d, ⟨by linarith, by linarith⟩, hi-d, ⟨by linarith, by linarith⟩, ?_⟩
+    dsimp [d]
+    ring
+
 end CausalEconometrics.GraphToEstimate

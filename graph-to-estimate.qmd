@@ -107,6 +107,23 @@ the true 2. The AIPW estimator is consistent if either the outcome model or the
 propensity score is correctly specified; here both are, since the DGP is linear
 in the outcome and logistic in the treatment.
 
+How large is the bias if we omit $X$? In this simulation, $X$ raises both the chance of treatment and the untreated mean outcome. Since the treatment effect is constant at 2, the crude difference in means is 2 plus the difference in mean $X$ between the treated and untreated groups. Write $e(X)=P(A=1\mid X)$ and $p=P(A=1)$. In the population that extra term is
+
+$$
+E[X\mid A=1]-E[X\mid A=0]
+=\frac{\operatorname{Cov}(X,e(X))}{p(1-p)}.
+$$
+
+Here $p=1/2$ by symmetry and $E[X]=0$, so we can compute the covariance directly under the standard normal law.
+
+```{r backdoor-crude}
+cov_x_e <- integrate(function(x) x * plogis(x) * dnorm(x), -Inf, Inf)$value
+crude_population <- 2 + cov_x_e / 0.25
+crude_sample <- with(data_bd, mean(Y[A == 1]) - mean(Y[A == 0]))
+```
+
+The unadjusted difference is `r sprintf("%.3f", crude_population)` in the population and `r sprintf("%.3f", crude_sample)` in the simulated sample. Adjusting for $X$ removes the systematic difference in baseline outcomes.
+
 ## Front-door: p-fixable effects
 
 The measured mediator $M$ intercepts every directed path from $A$ to $Y$. There is no open backdoor path from $A$ to $M$, and conditioning on $A$ blocks every backdoor path from $M$ to $Y$. Under these conditions and the required support, the front-door formula identifies the effect despite the hidden common cause of $A$ and $Y$.

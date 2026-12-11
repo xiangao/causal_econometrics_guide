@@ -517,12 +517,25 @@ window.Quarto = {
 </div>
 </div>
 <p>AIPW returns 1.990 with a 95% bootstrap interval of <span class="math inline">\([1.942, 2.043]\)</span>, covering the true 2. The AIPW estimator is consistent if either the outcome model or the propensity score is correctly specified; here both are, since the DGP is linear in the outcome and logistic in the treatment.</p>
+<p>How large is the bias if we omit <span class="math inline">\(X\)</span>? In this simulation, <span class="math inline">\(X\)</span> raises both the chance of treatment and the untreated mean outcome. Since the treatment effect is constant at 2, the crude difference in means is 2 plus the difference in mean <span class="math inline">\(X\)</span> between the treated and untreated groups. Write <span class="math inline">\(e(X)=P(A=1\mid X)\)</span> and <span class="math inline">\(p=P(A=1)\)</span>. In the population that extra term is</p>
+<p><span class="math display">\[
+E[X\mid A=1]-E[X\mid A=0]
+=\frac{\operatorname{Cov}(X,e(X))}{p(1-p)}.
+\]</span></p>
+<p>Here <span class="math inline">\(p=1/2\)</span> by symmetry and <span class="math inline">\(E[X]=0\)</span>, so we can compute the covariance directly under the standard normal law.</p>
+<div class="cell">
+<details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="va">cov_x_e</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/integrate.html">integrate</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">x</span><span class="op">)</span> <span class="va">x</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/stats/Logistic.html">plogis</a></span><span class="op">(</span><span class="va">x</span><span class="op">)</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html">dnorm</a></span><span class="op">(</span><span class="va">x</span><span class="op">)</span>, <span class="op">-</span><span class="cn">Inf</span>, <span class="cn">Inf</span><span class="op">)</span><span class="op">$</span><span class="va">value</span></span>
+<span><span class="va">crude_population</span> <span class="op">&lt;-</span> <span class="fl">2</span> <span class="op">+</span> <span class="va">cov_x_e</span> <span class="op">/</span> <span class="fl">0.25</span></span>
+<span><span class="va">crude_sample</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/with.html">with</a></span><span class="op">(</span><span class="va">data_bd</span>, <span class="fu"><a href="https://rdrr.io/r/base/mean.html">mean</a></span><span class="op">(</span><span class="va">Y</span><span class="op">[</span><span class="va">A</span> <span class="op">==</span> <span class="fl">1</span><span class="op">]</span><span class="op">)</span> <span class="op">-</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html">mean</a></span><span class="op">(</span><span class="va">Y</span><span class="op">[</span><span class="va">A</span> <span class="op">==</span> <span class="fl">0</span><span class="op">]</span><span class="op">)</span><span class="op">)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+</div>
+<p>The unadjusted difference is 2.826 in the population and 2.825 in the simulated sample. Adjusting for <span class="math inline">\(X\)</span> removes the systematic difference in baseline outcomes.</p>
 </section><section id="front-door-p-fixable-effects" class="level2" data-number="23.2"><h2 data-number="23.2" class="anchored" data-anchor-id="front-door-p-fixable-effects">
 <span class="header-section-number">23.2</span> Front-door: p-fixable effects</h2>
 <p>The measured mediator <span class="math inline">\(M\)</span> intercepts every directed path from <span class="math inline">\(A\)</span> to <span class="math inline">\(Y\)</span>. There is no open backdoor path from <span class="math inline">\(A\)</span> to <span class="math inline">\(M\)</span>, and conditioning on <span class="math inline">\(A\)</span> blocks every backdoor path from <span class="math inline">\(M\)</span> to <span class="math inline">\(Y\)</span>. Under these conditions and the required support, the front-door formula identifies the effect despite the hidden common cause of <span class="math inline">\(A\)</span> and <span class="math inline">\(Y\)</span>.</p>
 <p>In <code>dagitty</code>, the bidirected edge <span class="math inline">\(A \leftrightarrow Y\)</span> (representing the latent <span class="math inline">\(U\)</span>) appears as <code>A &lt;-&gt; Y</code>. For <code>causaleffect</code>, the same edge is encoded as two directed edges <code>A -&gt; Y</code> and <code>Y -&gt; A</code> both marked with <code>description = "U"</code> in the igraph object.</p>
 <div class="cell">
-<details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="co"># dagitty for display and adjustment-set check</span></span>
+<details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="co"># dagitty for display and adjustment-set check</span></span>
 <span><span class="va">g_fd</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/dagitty/man/dagitty.html">dagitty</a></span><span class="op">(</span><span class="st">"dag { A -&gt; M; M -&gt; Y; A &lt;-&gt; Y }"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/pkg/dagitty/man/VariableStatus.html">exposures</a></span><span class="op">(</span><span class="va">g_fd</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="st">"A"</span></span>
 <span><span class="fu"><a href="https://rdrr.io/pkg/dagitty/man/VariableStatus.html">outcomes</a></span><span class="op">(</span><span class="va">g_fd</span><span class="op">)</span>  <span class="op">&lt;-</span> <span class="st">"Y"</span></span>
@@ -534,7 +547,7 @@ window.Quarto = {
 </details><div class="cell-output cell-output-stdout">
 <pre><code>Valid backdoor adjustment sets: 0 </code></pre>
 </div>
-<details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="co"># causaleffect for ID algorithm: bidirected A &lt;-&gt; Y = two directed edges + description "U"</span></span>
+<details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="co"># causaleffect for ID algorithm: bidirected A &lt;-&gt; Y = two directed edges + description "U"</span></span>
 <span><span class="va">g_fd_ig</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://r.igraph.org/reference/graph_from_literal.html">graph_from_literal</a></span><span class="op">(</span><span class="va">A</span> <span class="op">-</span><span class="op">+</span> <span class="va">M</span>, <span class="va">M</span> <span class="op">-</span><span class="op">+</span> <span class="va">Y</span>, <span class="va">A</span> <span class="op">-</span><span class="op">+</span> <span class="va">Y</span>, <span class="va">Y</span> <span class="op">-</span><span class="op">+</span> <span class="va">A</span><span class="op">)</span></span>
 <span><span class="co"># Mark the A&lt;-&gt;Y bidirected edge by endpoint name rather than a hardcoded</span></span>
 <span><span class="co"># edge index: igraph happens to sort edges by source vertex today (giving</span></span>
@@ -552,7 +565,7 @@ window.Quarto = {
 <pre><code>
 Identifying expression:</code></pre>
 </div>
-<details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/cat.html">cat</a></span><span class="op">(</span><span class="va">expr_fd</span>, <span class="st">"\n"</span><span class="op">)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/cat.html">cat</a></span><span class="op">(</span><span class="va">expr_fd</span>, <span class="st">"\n"</span><span class="op">)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details><div class="cell-output cell-output-stdout">
 <pre><code>\sum_{M}P(M|A)\left(\sum_{A}P(Y|A,M)P(A)\right) </code></pre>
 </div>
@@ -562,7 +575,7 @@ Identifying expression:</code></pre>
 <p>The truth follows from the DGP. Intervening on <span class="math inline">\(A\)</span> changes <span class="math inline">\(Y\)</span> only through <span class="math inline">\(M\)</span>, so the ACE is <span class="math inline">\(1.5 \times [P(M=1 \mid A=1) - P(M=1 \mid A=0)]
 = 1.5 \times [\Lambda(2.5) - \Lambda(0.5)] = 1.5 \times 0.302 = 0.453\)</span>.</p>
 <div class="cell">
-<details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html">set.seed</a></span><span class="op">(</span><span class="fl">2</span><span class="op">)</span></span>
+<details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb17"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html">set.seed</a></span><span class="op">(</span><span class="fl">2</span><span class="op">)</span></span>
 <span><span class="va">n</span>     <span class="op">&lt;-</span> <span class="fl">3000</span></span>
 <span><span class="va">U</span>     <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html">rnorm</a></span><span class="op">(</span><span class="va">n</span><span class="op">)</span>                                     <span class="co"># unmeasured confounder</span></span>
 <span><span class="va">A_fd</span>  <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/numeric.html">as.numeric</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Uniform.html">runif</a></span><span class="op">(</span><span class="va">n</span><span class="op">)</span> <span class="op">&lt;</span> <span class="fl">1</span> <span class="op">/</span> <span class="op">(</span><span class="fl">1</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html">exp</a></span><span class="op">(</span><span class="op">-</span><span class="va">U</span><span class="op">)</span><span class="op">)</span><span class="op">)</span>     <span class="co"># A depends on U</span></span>
@@ -578,12 +591,12 @@ Identifying expression:</code></pre>
 </details><div class="cell-output cell-output-stdout">
 <pre><code>True front-door ACE = 0.453</code></pre>
 </div>
-<details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb18"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="va">data_fd</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html">data.frame</a></span><span class="op">(</span>A <span class="op">=</span> <span class="va">A_fd</span>, M <span class="op">=</span> <span class="va">M_fd</span>, Y <span class="op">=</span> <span class="va">Y_fd</span><span class="op">)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb19"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="va">data_fd</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html">data.frame</a></span><span class="op">(</span>A <span class="op">=</span> <span class="va">A_fd</span>, M <span class="op">=</span> <span class="va">M_fd</span>, Y <span class="op">=</span> <span class="va">Y_fd</span><span class="op">)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
 <p>Estimate the front-door functional using the plug-in formula:</p>
 <div class="cell">
-<details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb19"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="va">front_door_ace</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">data</span><span class="op">)</span> <span class="op">{</span></span>
+<details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb20"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="va">front_door_ace</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">data</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">pA</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html">mean</a></span><span class="op">(</span><span class="va">data</span><span class="op">$</span><span class="va">A</span><span class="op">)</span></span>
 <span>  <span class="va">pM_given_A</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/proportions.html">prop.table</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/table.html">table</a></span><span class="op">(</span><span class="va">data</span><span class="op">$</span><span class="va">A</span>, <span class="va">data</span><span class="op">$</span><span class="va">M</span><span class="op">)</span>, margin <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span>  <span class="va">pY_given_AM</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/with.html">with</a></span><span class="op">(</span><span class="va">data</span>, <span class="fu"><a href="https://rdrr.io/r/base/tapply.html">tapply</a></span><span class="op">(</span><span class="va">Y</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html">list</a></span><span class="op">(</span><span class="va">A</span>, <span class="va">M</span><span class="op">)</span>, <span class="va">mean</span><span class="op">)</span><span class="op">)</span></span>
@@ -614,13 +627,13 @@ Identifying expression:</code></pre>
 </details><div class="cell-output cell-output-stdout">
 <pre><code>Front-door ACE: 0.499  [95% CI: 0.432, 0.577]</code></pre>
 </div>
-<details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb21"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="co"># Naïve mean difference for comparison</span></span>
+<details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb22"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="co"># Naïve mean difference for comparison</span></span>
 <span><span class="va">naive_ace</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html">mean</a></span><span class="op">(</span><span class="va">Y_fd</span><span class="op">[</span><span class="va">A_fd</span> <span class="op">==</span> <span class="fl">1</span><span class="op">]</span><span class="op">)</span> <span class="op">-</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html">mean</a></span><span class="op">(</span><span class="va">Y_fd</span><span class="op">[</span><span class="va">A_fd</span> <span class="op">==</span> <span class="fl">0</span><span class="op">]</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cat.html">cat</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/sprintf.html">sprintf</a></span><span class="op">(</span><span class="st">"Naïve mean difference (biased!): %.3f\n"</span>, <span class="va">naive_ace</span><span class="op">)</span><span class="op">)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details><div class="cell-output cell-output-stdout">
 <pre><code>Naïve mean difference (biased!): 2.083</code></pre>
 </div>
-<details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb23"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/cat.html">cat</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/sprintf.html">sprintf</a></span><span class="op">(</span><span class="st">"True ACE:                        %.3f\n"</span>, <span class="va">true_ace_fd</span><span class="op">)</span><span class="op">)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb24"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/cat.html">cat</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/sprintf.html">sprintf</a></span><span class="op">(</span><span class="st">"True ACE:                        %.3f\n"</span>, <span class="va">true_ace_fd</span><span class="op">)</span><span class="op">)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details><div class="cell-output cell-output-stdout">
 <pre><code>True ACE:                        0.453</code></pre>
 </div>
@@ -631,7 +644,7 @@ Identifying expression:</code></pre>
 <span class="header-section-number">23.3</span> When identification fails</h2>
 <p>If we observe only <span class="math inline">\(A\)</span> and <span class="math inline">\(Y\)</span> in the preceding example, the causal path through the unobserved mediator still exists. Its latent projection has a directed edge <span class="math inline">\(A\to Y\)</span> as well as the confounding edge <span class="math inline">\(A\leftrightarrow Y\)</span>. In this bow graph the observed distribution of <span class="math inline">\(A\)</span> and <span class="math inline">\(Y\)</span> alone does not identify the total effect.</p>
 <div class="cell">
-<details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb25"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="co"># A → Y with unmeasured confounding (A &lt;-&gt; Y) and no mediator: the "bow"</span></span>
+<details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb26"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="co"># A → Y with unmeasured confounding (A &lt;-&gt; Y) and no mediator: the "bow"</span></span>
 <span><span class="co"># graph needs THREE igraph edges — the directed A → Y plus the</span></span>
 <span><span class="co"># bidirected pair (encoded as two opposite edges marked "U").</span></span>
 <span><span class="co"># graph_from_literal() silently collapses a duplicated A -+ Y, so we</span></span>
@@ -671,7 +684,7 @@ Identifying expression:</code></pre>
 <span class="header-section-number">23.4</span> End-to-end: discover, identify, estimate</h2>
 <p>Discovery algorithms return equivalence classes, not single graphs: a CPDAG’s undirected edge is an unresolved orientation, not a hidden confounder. The sketch below shows where the hand-off to identification happens and what to check before it. It is a template and is not run: <code>data_obs</code> stands for a data frame whose columns include the treatment <code>A</code>, the outcome <code>Y</code> and the covariates.</p>
 <div class="cell">
-<details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb27"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html">library</a></span><span class="op">(</span><span class="va"><a href="https://pcalg.r-forge.r-project.org/">pcalg</a></span><span class="op">)</span></span>
+<details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb28"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html">library</a></span><span class="op">(</span><span class="va"><a href="https://pcalg.r-forge.r-project.org/">pcalg</a></span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># Step 1: discover the graph (chapters on causal discovery)</span></span>
 <span><span class="va">suffStat</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html">list</a></span><span class="op">(</span>C <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/cor.html">cor</a></span><span class="op">(</span><span class="va">data_obs</span><span class="op">)</span>, n <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/nrow.html">nrow</a></span><span class="op">(</span><span class="va">data_obs</span><span class="op">)</span><span class="op">)</span></span>
@@ -1197,370 +1210,387 @@ Identifying expression:</code></pre>
       </a>
   </div>
 </nav><div class="modal fade" id="quarto-embedded-source-code-modal" tabindex="-1" aria-labelledby="quarto-embedded-source-code-modal-label" aria-hidden="true"><div class="modal-dialog modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><h5 class="modal-title" id="quarto-embedded-source-code-modal-label">Source Code</h5><button class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><div class="">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb28" data-shortcodes="false"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a><span class="fu"># From Graph to Estimate</span></span>
-<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-5"><a href="#cb28-5" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb28-6"><a href="#cb28-6" aria-hidden="true" tabindex="-1"></a><span class="co">#| include: false</span></span>
-<span id="cb28-7"><a href="#cb28-7" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(dagitty)</span>
-<span id="cb28-8"><a href="#cb28-8" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(igraph)</span>
-<span id="cb28-9"><a href="#cb28-9" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(causaleffect)</span>
-<span id="cb28-10"><a href="#cb28-10" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(ggplot2)</span>
-<span id="cb28-11"><a href="#cb28-11" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(dplyr)</span>
-<span id="cb28-12"><a href="#cb28-12" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb28-13"><a href="#cb28-13" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-16"><a href="#cb28-16" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb28-17"><a href="#cb28-17" aria-hidden="true" tabindex="-1"></a><span class="co">#| eval: false</span></span>
-<span id="cb28-18"><a href="#cb28-18" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(dagitty)</span>
-<span id="cb28-19"><a href="#cb28-19" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(igraph)</span>
-<span id="cb28-20"><a href="#cb28-20" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(causaleffect)</span>
-<span id="cb28-21"><a href="#cb28-21" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(ggplot2)</span>
-<span id="cb28-22"><a href="#cb28-22" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb28-23"><a href="#cb28-23" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-24"><a href="#cb28-24" aria-hidden="true" tabindex="-1"></a>The previous chapters covered discovery: algorithms that learn a graph from</span>
-<span id="cb28-25"><a href="#cb28-25" aria-hidden="true" tabindex="-1"></a>data. But a graph is not an estimate. After we have a graph, we still need</span>
-<span id="cb28-26"><a href="#cb28-26" aria-hidden="true" tabindex="-1"></a>to ask two questions:</span>
-<span id="cb28-27"><a href="#cb28-27" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-28"><a href="#cb28-28" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>**Identification**: is the target effect a function of the observed-data</span>
-<span id="cb28-29"><a href="#cb28-29" aria-hidden="true" tabindex="-1"></a>   distribution?</span>
-<span id="cb28-30"><a href="#cb28-30" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>**Estimation**: once the identifying formula is known, estimate it from</span>
-<span id="cb28-31"><a href="#cb28-31" aria-hidden="true" tabindex="-1"></a>   the data.</span>
-<span id="cb28-32"><a href="#cb28-32" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-33"><a href="#cb28-33" aria-hidden="true" tabindex="-1"></a>In R, <span class="in">`dagitty`</span> handles identification via the backdoor and front-door</span>
-<span id="cb28-34"><a href="#cb28-34" aria-hidden="true" tabindex="-1"></a>criteria; <span class="in">`causaleffect`</span> implements the full Pearl–Shpitser ID algorithm for</span>
-<span id="cb28-35"><a href="#cb28-35" aria-hidden="true" tabindex="-1"></a>acyclic directed mixed graphs (ADMGs) with hidden confounders. Estimation</span>
-<span id="cb28-36"><a href="#cb28-36" aria-hidden="true" tabindex="-1"></a>is done directly from the identifying formula — a step that is explicit in</span>
-<span id="cb28-37"><a href="#cb28-37" aria-hidden="true" tabindex="-1"></a>R, making the connection between the formula and the estimator transparent.</span>
-<span id="cb28-38"><a href="#cb28-38" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-39"><a href="#cb28-39" aria-hidden="true" tabindex="-1"></a><span class="fu">## Backdoor: standard adjustment</span></span>
-<span id="cb28-40"><a href="#cb28-40" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-41"><a href="#cb28-41" aria-hidden="true" tabindex="-1"></a>Start with the simple case. $X$ is a common cause of treatment $A$ and</span>
-<span id="cb28-42"><a href="#cb28-42" aria-hidden="true" tabindex="-1"></a>outcome $Y$, and $X$ is observed. Backdoor adjustment applies.</span>
-<span id="cb28-43"><a href="#cb28-43" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-46"><a href="#cb28-46" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb28-47"><a href="#cb28-47" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: backdoor-graph</span></span>
-<span id="cb28-48"><a href="#cb28-48" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
-<span id="cb28-49"><a href="#cb28-49" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-50"><a href="#cb28-50" aria-hidden="true" tabindex="-1"></a><span class="co"># X is a common cause of A and Y</span></span>
-<span id="cb28-51"><a href="#cb28-51" aria-hidden="true" tabindex="-1"></a>g_bd <span class="ot">&lt;-</span> <span class="fu">dagitty</span>(<span class="st">"dag { X -&gt; A; X -&gt; Y; A -&gt; Y }"</span>)</span>
-<span id="cb28-52"><a href="#cb28-52" aria-hidden="true" tabindex="-1"></a><span class="fu">exposures</span>(g_bd) <span class="ot">&lt;-</span> <span class="st">"A"</span></span>
-<span id="cb28-53"><a href="#cb28-53" aria-hidden="true" tabindex="-1"></a><span class="fu">outcomes</span>(g_bd)  <span class="ot">&lt;-</span> <span class="st">"Y"</span></span>
-<span id="cb28-54"><a href="#cb28-54" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-55"><a href="#cb28-55" aria-hidden="true" tabindex="-1"></a>sets <span class="ot">&lt;-</span> <span class="fu">adjustmentSets</span>(g_bd, <span class="at">exposure =</span> <span class="st">"A"</span>, <span class="at">outcome =</span> <span class="st">"Y"</span>)</span>
-<span id="cb28-56"><a href="#cb28-56" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">"Adjustment sets:</span><span class="sc">\n</span><span class="st">"</span>)</span>
-<span id="cb28-57"><a href="#cb28-57" aria-hidden="true" tabindex="-1"></a><span class="fu">print</span>(sets)</span>
-<span id="cb28-58"><a href="#cb28-58" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb28-59"><a href="#cb28-59" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-60"><a href="#cb28-60" aria-hidden="true" tabindex="-1"></a><span class="in">`dagitty`</span> finds <span class="in">`{X}`</span> as the minimal adjustment set. Adjusting on $X$</span>
-<span id="cb28-61"><a href="#cb28-61" aria-hidden="true" tabindex="-1"></a>blocks the only open backdoor path $A \leftarrow X \rightarrow Y$.</span>
-<span id="cb28-62"><a href="#cb28-62" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-63"><a href="#cb28-63" aria-hidden="true" tabindex="-1"></a>We simulate data matching that graph. We draw $n = 2000$ observations with</span>
-<span id="cb28-64"><a href="#cb28-64" aria-hidden="true" tabindex="-1"></a>$X \sim N(0,1)$, treatment $A \sim \text{Bernoulli}(\Lambda(X))$, and outcome</span>
-<span id="cb28-65"><a href="#cb28-65" aria-hidden="true" tabindex="-1"></a>$Y = 2A + X + 0.5\varepsilon$ with $\varepsilon \sim N(0,1)$. The effect is</span>
-<span id="cb28-66"><a href="#cb28-66" aria-hidden="true" tabindex="-1"></a>constant, so the true ACE is 2. We then estimate it with AIPW using the</span>
-<span id="cb28-67"><a href="#cb28-67" aria-hidden="true" tabindex="-1"></a>adjustment set the graph chose, and take a 95% interval from 500 bootstrap</span>
-<span id="cb28-68"><a href="#cb28-68" aria-hidden="true" tabindex="-1"></a>resamples.</span>
-<span id="cb28-69"><a href="#cb28-69" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-72"><a href="#cb28-72" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb28-73"><a href="#cb28-73" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: backdoor-sim</span></span>
-<span id="cb28-74"><a href="#cb28-74" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
-<span id="cb28-75"><a href="#cb28-75" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-76"><a href="#cb28-76" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">1</span>)</span>
-<span id="cb28-77"><a href="#cb28-77" aria-hidden="true" tabindex="-1"></a>n     <span class="ot">&lt;-</span> <span class="dv">2000</span></span>
-<span id="cb28-78"><a href="#cb28-78" aria-hidden="true" tabindex="-1"></a>X     <span class="ot">&lt;-</span> <span class="fu">rnorm</span>(n)</span>
-<span id="cb28-79"><a href="#cb28-79" aria-hidden="true" tabindex="-1"></a>A     <span class="ot">&lt;-</span> <span class="fu">as.numeric</span>(<span class="fu">runif</span>(n) <span class="sc">&lt;</span> <span class="dv">1</span> <span class="sc">/</span> (<span class="dv">1</span> <span class="sc">+</span> <span class="fu">exp</span>(<span class="sc">-</span>X)))  <span class="co"># logistic: A depends on X</span></span>
-<span id="cb28-80"><a href="#cb28-80" aria-hidden="true" tabindex="-1"></a>Y     <span class="ot">&lt;-</span> <span class="dv">2</span> <span class="sc">*</span> A <span class="sc">+</span> X <span class="sc">+</span> <span class="fl">0.5</span> <span class="sc">*</span> <span class="fu">rnorm</span>(n)                 <span class="co"># true ACE = 2</span></span>
-<span id="cb28-81"><a href="#cb28-81" aria-hidden="true" tabindex="-1"></a>data_bd <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(<span class="at">X =</span> X, <span class="at">A =</span> A, <span class="at">Y =</span> Y)</span>
-<span id="cb28-82"><a href="#cb28-82" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-83"><a href="#cb28-83" aria-hidden="true" tabindex="-1"></a><span class="co"># AIPW (doubly-robust) estimator for the backdoor-adjusted ACE</span></span>
-<span id="cb28-84"><a href="#cb28-84" aria-hidden="true" tabindex="-1"></a><span class="co"># Outcome model: E[Y | A, X]</span></span>
-<span id="cb28-85"><a href="#cb28-85" aria-hidden="true" tabindex="-1"></a>mu1 <span class="ot">&lt;-</span> <span class="fu">predict</span>(<span class="fu">lm</span>(Y <span class="sc">~</span> A <span class="sc">+</span> X, <span class="at">data =</span> data_bd), <span class="at">newdata =</span> <span class="fu">transform</span>(data_bd, <span class="at">A =</span> <span class="dv">1</span>))</span>
-<span id="cb28-86"><a href="#cb28-86" aria-hidden="true" tabindex="-1"></a>mu0 <span class="ot">&lt;-</span> <span class="fu">predict</span>(<span class="fu">lm</span>(Y <span class="sc">~</span> A <span class="sc">+</span> X, <span class="at">data =</span> data_bd), <span class="at">newdata =</span> <span class="fu">transform</span>(data_bd, <span class="at">A =</span> <span class="dv">0</span>))</span>
-<span id="cb28-87"><a href="#cb28-87" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-88"><a href="#cb28-88" aria-hidden="true" tabindex="-1"></a><span class="co"># Propensity score: P(A = 1 | X)</span></span>
-<span id="cb28-89"><a href="#cb28-89" aria-hidden="true" tabindex="-1"></a>ps  <span class="ot">&lt;-</span> <span class="fu">predict</span>(<span class="fu">glm</span>(A <span class="sc">~</span> X, <span class="at">data =</span> data_bd, <span class="at">family =</span> binomial), <span class="at">type =</span> <span class="st">"response"</span>)</span>
-<span id="cb28-90"><a href="#cb28-90" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-91"><a href="#cb28-91" aria-hidden="true" tabindex="-1"></a><span class="co"># AIPW influence function</span></span>
-<span id="cb28-92"><a href="#cb28-92" aria-hidden="true" tabindex="-1"></a>aipw <span class="ot">&lt;-</span> <span class="fu">mean</span>(</span>
-<span id="cb28-93"><a href="#cb28-93" aria-hidden="true" tabindex="-1"></a>  (data_bd<span class="sc">$</span>A <span class="sc">/</span> ps) <span class="sc">*</span> (Y <span class="sc">-</span> mu1) <span class="sc">-</span> ((<span class="dv">1</span> <span class="sc">-</span> data_bd<span class="sc">$</span>A) <span class="sc">/</span> (<span class="dv">1</span> <span class="sc">-</span> ps)) <span class="sc">*</span> (Y <span class="sc">-</span> mu0) <span class="sc">+</span></span>
-<span id="cb28-94"><a href="#cb28-94" aria-hidden="true" tabindex="-1"></a>  mu1 <span class="sc">-</span> mu0</span>
-<span id="cb28-95"><a href="#cb28-95" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb28-96"><a href="#cb28-96" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-97"><a href="#cb28-97" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"Backdoor AIPW ACE (true = 2.0): %.3f</span><span class="sc">\n</span><span class="st">"</span>, aipw))</span>
-<span id="cb28-98"><a href="#cb28-98" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-99"><a href="#cb28-99" aria-hidden="true" tabindex="-1"></a><span class="co"># Bootstrap 95% CI</span></span>
-<span id="cb28-100"><a href="#cb28-100" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">99</span>)</span>
-<span id="cb28-101"><a href="#cb28-101" aria-hidden="true" tabindex="-1"></a>boot_bd <span class="ot">&lt;-</span> <span class="fu">replicate</span>(<span class="dv">500</span>, {</span>
-<span id="cb28-102"><a href="#cb28-102" aria-hidden="true" tabindex="-1"></a>  idx  <span class="ot">&lt;-</span> <span class="fu">sample.int</span>(n, <span class="at">replace =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb28-103"><a href="#cb28-103" aria-hidden="true" tabindex="-1"></a>  bd   <span class="ot">&lt;-</span> data_bd[idx, ]</span>
-<span id="cb28-104"><a href="#cb28-104" aria-hidden="true" tabindex="-1"></a>  m1   <span class="ot">&lt;-</span> <span class="fu">predict</span>(<span class="fu">lm</span>(Y <span class="sc">~</span> A <span class="sc">+</span> X, <span class="at">data =</span> bd), <span class="at">newdata =</span> <span class="fu">transform</span>(bd, <span class="at">A =</span> <span class="dv">1</span>))</span>
-<span id="cb28-105"><a href="#cb28-105" aria-hidden="true" tabindex="-1"></a>  m0   <span class="ot">&lt;-</span> <span class="fu">predict</span>(<span class="fu">lm</span>(Y <span class="sc">~</span> A <span class="sc">+</span> X, <span class="at">data =</span> bd), <span class="at">newdata =</span> <span class="fu">transform</span>(bd, <span class="at">A =</span> <span class="dv">0</span>))</span>
-<span id="cb28-106"><a href="#cb28-106" aria-hidden="true" tabindex="-1"></a>  p    <span class="ot">&lt;-</span> <span class="fu">predict</span>(<span class="fu">glm</span>(A <span class="sc">~</span> X, <span class="at">data =</span> bd, <span class="at">family =</span> binomial), <span class="at">type =</span> <span class="st">"response"</span>)</span>
-<span id="cb28-107"><a href="#cb28-107" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mean</span>((bd<span class="sc">$</span>A <span class="sc">/</span> p) <span class="sc">*</span> (bd<span class="sc">$</span>Y <span class="sc">-</span> m1) <span class="sc">-</span> ((<span class="dv">1</span> <span class="sc">-</span> bd<span class="sc">$</span>A) <span class="sc">/</span> (<span class="dv">1</span> <span class="sc">-</span> p)) <span class="sc">*</span> (bd<span class="sc">$</span>Y <span class="sc">-</span> m0) <span class="sc">+</span> m1 <span class="sc">-</span> m0)</span>
-<span id="cb28-108"><a href="#cb28-108" aria-hidden="true" tabindex="-1"></a>})</span>
-<span id="cb28-109"><a href="#cb28-109" aria-hidden="true" tabindex="-1"></a>ci_bd <span class="ot">&lt;-</span> <span class="fu">quantile</span>(boot_bd, <span class="fu">c</span>(<span class="fl">0.025</span>, <span class="fl">0.975</span>))</span>
-<span id="cb28-110"><a href="#cb28-110" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"95%% CI: [%.3f, %.3f]</span><span class="sc">\n</span><span class="st">"</span>, ci_bd[<span class="dv">1</span>], ci_bd[<span class="dv">2</span>]))</span>
-<span id="cb28-111"><a href="#cb28-111" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb28-112"><a href="#cb28-112" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-113"><a href="#cb28-113" aria-hidden="true" tabindex="-1"></a>AIPW returns 1.990 with a 95% bootstrap interval of $<span class="co">[</span><span class="ot">1.942, 2.043</span><span class="co">]</span>$, covering</span>
-<span id="cb28-114"><a href="#cb28-114" aria-hidden="true" tabindex="-1"></a>the true 2. The AIPW estimator is consistent if either the outcome model or the</span>
-<span id="cb28-115"><a href="#cb28-115" aria-hidden="true" tabindex="-1"></a>propensity score is correctly specified; here both are, since the DGP is linear</span>
-<span id="cb28-116"><a href="#cb28-116" aria-hidden="true" tabindex="-1"></a>in the outcome and logistic in the treatment.</span>
-<span id="cb28-117"><a href="#cb28-117" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-118"><a href="#cb28-118" aria-hidden="true" tabindex="-1"></a><span class="fu">## Front-door: p-fixable effects</span></span>
-<span id="cb28-119"><a href="#cb28-119" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-120"><a href="#cb28-120" aria-hidden="true" tabindex="-1"></a>The measured mediator $M$ intercepts every directed path from $A$ to $Y$. There is no open backdoor path from $A$ to $M$, and conditioning on $A$ blocks every backdoor path from $M$ to $Y$. Under these conditions and the required support, the front-door formula identifies the effect despite the hidden common cause of $A$ and $Y$.</span>
-<span id="cb28-121"><a href="#cb28-121" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-122"><a href="#cb28-122" aria-hidden="true" tabindex="-1"></a>In <span class="in">`dagitty`</span>, the bidirected edge $A \leftrightarrow Y$ (representing the</span>
-<span id="cb28-123"><a href="#cb28-123" aria-hidden="true" tabindex="-1"></a>latent $U$) appears as <span class="in">`A &lt;-&gt; Y`</span>. For <span class="in">`causaleffect`</span>, the same edge is</span>
-<span id="cb28-124"><a href="#cb28-124" aria-hidden="true" tabindex="-1"></a>encoded as two directed edges <span class="in">`A -&gt; Y`</span> and <span class="in">`Y -&gt; A`</span> both marked with</span>
-<span id="cb28-125"><a href="#cb28-125" aria-hidden="true" tabindex="-1"></a><span class="in">`description = "U"`</span> in the igraph object.</span>
-<span id="cb28-126"><a href="#cb28-126" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-129"><a href="#cb28-129" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb28-130"><a href="#cb28-130" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: frontdoor-graph</span></span>
-<span id="cb28-131"><a href="#cb28-131" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
-<span id="cb28-132"><a href="#cb28-132" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-133"><a href="#cb28-133" aria-hidden="true" tabindex="-1"></a><span class="co"># dagitty for display and adjustment-set check</span></span>
-<span id="cb28-134"><a href="#cb28-134" aria-hidden="true" tabindex="-1"></a>g_fd <span class="ot">&lt;-</span> <span class="fu">dagitty</span>(<span class="st">"dag { A -&gt; M; M -&gt; Y; A &lt;-&gt; Y }"</span>)</span>
-<span id="cb28-135"><a href="#cb28-135" aria-hidden="true" tabindex="-1"></a><span class="fu">exposures</span>(g_fd) <span class="ot">&lt;-</span> <span class="st">"A"</span></span>
-<span id="cb28-136"><a href="#cb28-136" aria-hidden="true" tabindex="-1"></a><span class="fu">outcomes</span>(g_fd)  <span class="ot">&lt;-</span> <span class="st">"Y"</span></span>
-<span id="cb28-137"><a href="#cb28-137" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-138"><a href="#cb28-138" aria-hidden="true" tabindex="-1"></a><span class="co"># An empty dagitty adjustment-set list prints nothing at all, so report the</span></span>
-<span id="cb28-139"><a href="#cb28-139" aria-hidden="true" tabindex="-1"></a><span class="co"># count rather than calling print() on it and appearing to produce no output.</span></span>
-<span id="cb28-140"><a href="#cb28-140" aria-hidden="true" tabindex="-1"></a>sets_fd <span class="ot">&lt;-</span> <span class="fu">adjustmentSets</span>(g_fd, <span class="at">exposure =</span> <span class="st">"A"</span>, <span class="at">outcome =</span> <span class="st">"Y"</span>)</span>
-<span id="cb28-141"><a href="#cb28-141" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">"Valid backdoor adjustment sets:"</span>, <span class="fu">length</span>(sets_fd), <span class="st">"</span><span class="sc">\n</span><span class="st">"</span>)</span>
-<span id="cb28-142"><a href="#cb28-142" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-143"><a href="#cb28-143" aria-hidden="true" tabindex="-1"></a><span class="co"># causaleffect for ID algorithm: bidirected A &lt;-&gt; Y = two directed edges + description "U"</span></span>
-<span id="cb28-144"><a href="#cb28-144" aria-hidden="true" tabindex="-1"></a>g_fd_ig <span class="ot">&lt;-</span> <span class="fu">graph_from_literal</span>(A <span class="sc">-+</span> M, M <span class="sc">-+</span> Y, A <span class="sc">-+</span> Y, Y <span class="sc">-+</span> A)</span>
-<span id="cb28-145"><a href="#cb28-145" aria-hidden="true" tabindex="-1"></a><span class="co"># Mark the A&lt;-&gt;Y bidirected edge by endpoint name rather than a hardcoded</span></span>
-<span id="cb28-146"><a href="#cb28-146" aria-hidden="true" tabindex="-1"></a><span class="co"># edge index: igraph happens to sort edges by source vertex today (giving</span></span>
-<span id="cb28-147"><a href="#cb28-147" aria-hidden="true" tabindex="-1"></a><span class="co"># order A-&gt;M(1), A-&gt;Y(2), M-&gt;Y(3), Y-&gt;A(4)), but that ordering isn't part of</span></span>
-<span id="cb28-148"><a href="#cb28-148" aria-hidden="true" tabindex="-1"></a><span class="co"># igraph's documented contract, so indices like c(2,4) can silently break if</span></span>
-<span id="cb28-149"><a href="#cb28-149" aria-hidden="true" tabindex="-1"></a><span class="co"># igraph's internals or this graph's construction ever changes.</span></span>
-<span id="cb28-150"><a href="#cb28-150" aria-hidden="true" tabindex="-1"></a>edge_ends <span class="ot">&lt;-</span> <span class="fu">ends</span>(g_fd_ig, <span class="fu">E</span>(g_fd_ig))</span>
-<span id="cb28-151"><a href="#cb28-151" aria-hidden="true" tabindex="-1"></a>confounded <span class="ot">&lt;-</span> (edge_ends[, <span class="dv">1</span>] <span class="sc">==</span> <span class="st">"A"</span> <span class="sc">&amp;</span> edge_ends[, <span class="dv">2</span>] <span class="sc">==</span> <span class="st">"Y"</span>) <span class="sc">|</span></span>
-<span id="cb28-152"><a href="#cb28-152" aria-hidden="true" tabindex="-1"></a>              (edge_ends[, <span class="dv">1</span>] <span class="sc">==</span> <span class="st">"Y"</span> <span class="sc">&amp;</span> edge_ends[, <span class="dv">2</span>] <span class="sc">==</span> <span class="st">"A"</span>)</span>
-<span id="cb28-153"><a href="#cb28-153" aria-hidden="true" tabindex="-1"></a>g_fd_ig <span class="ot">&lt;-</span> <span class="fu">set_edge_attr</span>(g_fd_ig, <span class="st">"description"</span>, <span class="at">index =</span> <span class="fu">which</span>(confounded), <span class="at">value =</span> <span class="st">"U"</span>)</span>
-<span id="cb28-154"><a href="#cb28-154" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-155"><a href="#cb28-155" aria-hidden="true" tabindex="-1"></a>expr_fd <span class="ot">&lt;-</span> <span class="fu">causal.effect</span>(<span class="at">y =</span> <span class="st">"Y"</span>, <span class="at">x =</span> <span class="st">"A"</span>, <span class="at">G =</span> g_fd_ig, <span class="at">simp =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb28-156"><a href="#cb28-156" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">"</span><span class="sc">\n</span><span class="st">Identifying expression:</span><span class="sc">\n</span><span class="st">"</span>)</span>
-<span id="cb28-157"><a href="#cb28-157" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(expr_fd, <span class="st">"</span><span class="sc">\n</span><span class="st">"</span>)</span>
-<span id="cb28-158"><a href="#cb28-158" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb28-159"><a href="#cb28-159" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-160"><a href="#cb28-160" aria-hidden="true" tabindex="-1"></a>There are no valid backdoor adjustment sets, as expected: $U$ is unobserved, so</span>
-<span id="cb28-161"><a href="#cb28-161" aria-hidden="true" tabindex="-1"></a>no set of measured variables blocks the path it opens. And the expression</span>
-<span id="cb28-162"><a href="#cb28-162" aria-hidden="true" tabindex="-1"></a><span class="in">`causal.effect`</span> returns is the front-door formula,</span>
-<span id="cb28-163"><a href="#cb28-163" aria-hidden="true" tabindex="-1"></a>$\sum_M P(M \mid A) \sum_{A'} P(Y \mid A', M)\, P(A')$.</span>
-<span id="cb28-164"><a href="#cb28-164" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-165"><a href="#cb28-165" aria-hidden="true" tabindex="-1"></a>We now simulate data for it. We draw $n = 3000$ observations with an unmeasured</span>
-<span id="cb28-166"><a href="#cb28-166" aria-hidden="true" tabindex="-1"></a>confounder $U \sim N(0,1)$, treatment $A \sim \text{Bernoulli}(\Lambda(U))$,</span>
-<span id="cb28-167"><a href="#cb28-167" aria-hidden="true" tabindex="-1"></a>mediator $M \sim \text{Bernoulli}(\Lambda(0.5 + 2A))$, and outcome</span>
-<span id="cb28-168"><a href="#cb28-168" aria-hidden="true" tabindex="-1"></a>$Y = 1.5M + 2U + 0.5\varepsilon$ with $\varepsilon \sim N(0,1)$. The mediator</span>
-<span id="cb28-169"><a href="#cb28-169" aria-hidden="true" tabindex="-1"></a>depends on $A$ alone and the outcome depends on $M$ and $U$ but not directly on</span>
-<span id="cb28-170"><a href="#cb28-170" aria-hidden="true" tabindex="-1"></a>$A$, which is what the front-door criterion requires.</span>
-<span id="cb28-171"><a href="#cb28-171" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-172"><a href="#cb28-172" aria-hidden="true" tabindex="-1"></a>The truth follows from the DGP. Intervening on $A$ changes $Y$ only through</span>
-<span id="cb28-173"><a href="#cb28-173" aria-hidden="true" tabindex="-1"></a>$M$, so the ACE is $1.5 \times <span class="co">[</span><span class="ot">P(M=1 \mid A=1) - P(M=1 \mid A=0)</span><span class="co">]</span></span>
-<span id="cb28-174"><a href="#cb28-174" aria-hidden="true" tabindex="-1"></a>= 1.5 \times <span class="co">[</span><span class="ot">\Lambda(2.5) - \Lambda(0.5)</span><span class="co">]</span> = 1.5 \times 0.302 = 0.453$.</span>
-<span id="cb28-175"><a href="#cb28-175" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-178"><a href="#cb28-178" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb28-179"><a href="#cb28-179" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: frontdoor-sim</span></span>
-<span id="cb28-180"><a href="#cb28-180" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
-<span id="cb28-181"><a href="#cb28-181" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-182"><a href="#cb28-182" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">2</span>)</span>
-<span id="cb28-183"><a href="#cb28-183" aria-hidden="true" tabindex="-1"></a>n     <span class="ot">&lt;-</span> <span class="dv">3000</span></span>
-<span id="cb28-184"><a href="#cb28-184" aria-hidden="true" tabindex="-1"></a>U     <span class="ot">&lt;-</span> <span class="fu">rnorm</span>(n)                                     <span class="co"># unmeasured confounder</span></span>
-<span id="cb28-185"><a href="#cb28-185" aria-hidden="true" tabindex="-1"></a>A_fd  <span class="ot">&lt;-</span> <span class="fu">as.numeric</span>(<span class="fu">runif</span>(n) <span class="sc">&lt;</span> <span class="dv">1</span> <span class="sc">/</span> (<span class="dv">1</span> <span class="sc">+</span> <span class="fu">exp</span>(<span class="sc">-</span>U)))     <span class="co"># A depends on U</span></span>
-<span id="cb28-186"><a href="#cb28-186" aria-hidden="true" tabindex="-1"></a>M_fd  <span class="ot">&lt;-</span> <span class="fu">as.numeric</span>(<span class="fu">runif</span>(n) <span class="sc">&lt;</span> <span class="dv">1</span> <span class="sc">/</span> (<span class="dv">1</span> <span class="sc">+</span> <span class="fu">exp</span>(<span class="sc">-</span>(<span class="fl">0.5</span> <span class="sc">+</span> <span class="dv">2</span> <span class="sc">*</span> A_fd))))  <span class="co"># M depends on A only</span></span>
-<span id="cb28-187"><a href="#cb28-187" aria-hidden="true" tabindex="-1"></a>Y_fd  <span class="ot">&lt;-</span> <span class="fl">1.5</span> <span class="sc">*</span> M_fd <span class="sc">+</span> <span class="dv">2</span> <span class="sc">*</span> U <span class="sc">+</span> <span class="fl">0.5</span> <span class="sc">*</span> <span class="fu">rnorm</span>(n)          <span class="co"># Y depends on M and U</span></span>
-<span id="cb28-188"><a href="#cb28-188" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-189"><a href="#cb28-189" aria-hidden="true" tabindex="-1"></a><span class="co"># True ACE: E[Y | do(A=1)] - E[Y | do(A=0)]</span></span>
-<span id="cb28-190"><a href="#cb28-190" aria-hidden="true" tabindex="-1"></a><span class="co"># = 1.5 * (E[M | A=1] - E[M | A=0])</span></span>
-<span id="cb28-191"><a href="#cb28-191" aria-hidden="true" tabindex="-1"></a>true_EMA1  <span class="ot">&lt;-</span> <span class="dv">1</span> <span class="sc">/</span> (<span class="dv">1</span> <span class="sc">+</span> <span class="fu">exp</span>(<span class="sc">-</span>(<span class="fl">0.5</span> <span class="sc">+</span> <span class="dv">2</span>)))   <span class="co"># scalar P(M=1 | A=1)</span></span>
-<span id="cb28-192"><a href="#cb28-192" aria-hidden="true" tabindex="-1"></a>true_EMA0  <span class="ot">&lt;-</span> <span class="dv">1</span> <span class="sc">/</span> (<span class="dv">1</span> <span class="sc">+</span> <span class="fu">exp</span>(<span class="sc">-</span><span class="fl">0.5</span>))         <span class="co"># scalar P(M=1 | A=0)</span></span>
-<span id="cb28-193"><a href="#cb28-193" aria-hidden="true" tabindex="-1"></a>true_ace_fd <span class="ot">&lt;-</span> <span class="fl">1.5</span> <span class="sc">*</span> (true_EMA1 <span class="sc">-</span> true_EMA0)</span>
-<span id="cb28-194"><a href="#cb28-194" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"True front-door ACE = %.3f</span><span class="sc">\n</span><span class="st">"</span>, true_ace_fd))</span>
-<span id="cb28-195"><a href="#cb28-195" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-196"><a href="#cb28-196" aria-hidden="true" tabindex="-1"></a>data_fd <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(<span class="at">A =</span> A_fd, <span class="at">M =</span> M_fd, <span class="at">Y =</span> Y_fd)</span>
-<span id="cb28-197"><a href="#cb28-197" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb28-198"><a href="#cb28-198" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-199"><a href="#cb28-199" aria-hidden="true" tabindex="-1"></a>Estimate the front-door functional using the plug-in formula:</span>
-<span id="cb28-200"><a href="#cb28-200" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-203"><a href="#cb28-203" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb28-204"><a href="#cb28-204" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: frontdoor-est</span></span>
-<span id="cb28-205"><a href="#cb28-205" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
-<span id="cb28-206"><a href="#cb28-206" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-207"><a href="#cb28-207" aria-hidden="true" tabindex="-1"></a>front_door_ace <span class="ot">&lt;-</span> <span class="cf">function</span>(data) {</span>
-<span id="cb28-208"><a href="#cb28-208" aria-hidden="true" tabindex="-1"></a>  pA <span class="ot">&lt;-</span> <span class="fu">mean</span>(data<span class="sc">$</span>A)</span>
-<span id="cb28-209"><a href="#cb28-209" aria-hidden="true" tabindex="-1"></a>  pM_given_A <span class="ot">&lt;-</span> <span class="fu">prop.table</span>(<span class="fu">table</span>(data<span class="sc">$</span>A, data<span class="sc">$</span>M), <span class="at">margin =</span> <span class="dv">1</span>)</span>
-<span id="cb28-210"><a href="#cb28-210" aria-hidden="true" tabindex="-1"></a>  pY_given_AM <span class="ot">&lt;-</span> <span class="fu">with</span>(data, <span class="fu">tapply</span>(Y, <span class="fu">list</span>(A, M), mean))</span>
-<span id="cb28-211"><a href="#cb28-211" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-212"><a href="#cb28-212" aria-hidden="true" tabindex="-1"></a>  ey_do <span class="ot">&lt;-</span> <span class="cf">function</span>(a) {</span>
-<span id="cb28-213"><a href="#cb28-213" aria-hidden="true" tabindex="-1"></a>    <span class="fu">sum</span>(<span class="fu">sapply</span>(<span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">1</span>), <span class="cf">function</span>(m) {</span>
-<span id="cb28-214"><a href="#cb28-214" aria-hidden="true" tabindex="-1"></a>      p_m_given_a <span class="ot">&lt;-</span> pM_given_A[<span class="fu">as.character</span>(a), <span class="fu">as.character</span>(m)]</span>
-<span id="cb28-215"><a href="#cb28-215" aria-hidden="true" tabindex="-1"></a>      inner <span class="ot">&lt;-</span> <span class="fu">sum</span>(<span class="fu">sapply</span>(<span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">1</span>), <span class="cf">function</span>(ap)</span>
-<span id="cb28-216"><a href="#cb28-216" aria-hidden="true" tabindex="-1"></a>        pY_given_AM[<span class="fu">as.character</span>(ap), <span class="fu">as.character</span>(m)] <span class="sc">*</span></span>
-<span id="cb28-217"><a href="#cb28-217" aria-hidden="true" tabindex="-1"></a>          <span class="fu">ifelse</span>(ap <span class="sc">==</span> <span class="dv">1</span>, pA, <span class="dv">1</span> <span class="sc">-</span> pA)))</span>
-<span id="cb28-218"><a href="#cb28-218" aria-hidden="true" tabindex="-1"></a>      p_m_given_a <span class="sc">*</span> inner</span>
-<span id="cb28-219"><a href="#cb28-219" aria-hidden="true" tabindex="-1"></a>    }))</span>
-<span id="cb28-220"><a href="#cb28-220" aria-hidden="true" tabindex="-1"></a>  }</span>
-<span id="cb28-221"><a href="#cb28-221" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ey_do</span>(<span class="dv">1</span>) <span class="sc">-</span> <span class="fu">ey_do</span>(<span class="dv">0</span>)</span>
-<span id="cb28-222"><a href="#cb28-222" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb28-223"><a href="#cb28-223" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-224"><a href="#cb28-224" aria-hidden="true" tabindex="-1"></a>est_fd <span class="ot">&lt;-</span> <span class="fu">front_door_ace</span>(data_fd)</span>
-<span id="cb28-225"><a href="#cb28-225" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-226"><a href="#cb28-226" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">77</span>)</span>
-<span id="cb28-227"><a href="#cb28-227" aria-hidden="true" tabindex="-1"></a>boot_fd <span class="ot">&lt;-</span> <span class="fu">replicate</span>(<span class="dv">500</span>, {</span>
-<span id="cb28-228"><a href="#cb28-228" aria-hidden="true" tabindex="-1"></a>  idx <span class="ot">&lt;-</span> <span class="fu">sample.int</span>(<span class="fu">nrow</span>(data_fd), <span class="at">replace =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb28-229"><a href="#cb28-229" aria-hidden="true" tabindex="-1"></a>  <span class="fu">front_door_ace</span>(data_fd[idx, ])</span>
-<span id="cb28-230"><a href="#cb28-230" aria-hidden="true" tabindex="-1"></a>})</span>
-<span id="cb28-231"><a href="#cb28-231" aria-hidden="true" tabindex="-1"></a>ci_fd  <span class="ot">&lt;-</span> <span class="fu">quantile</span>(boot_fd, <span class="fu">c</span>(<span class="fl">0.025</span>, <span class="fl">0.975</span>))</span>
-<span id="cb28-232"><a href="#cb28-232" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-233"><a href="#cb28-233" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"Front-door ACE: %.3f  [95%% CI: %.3f, %.3f]</span><span class="sc">\n</span><span class="st">"</span>,</span>
-<span id="cb28-234"><a href="#cb28-234" aria-hidden="true" tabindex="-1"></a>            est_fd, ci_fd[<span class="dv">1</span>], ci_fd[<span class="dv">2</span>]))</span>
-<span id="cb28-235"><a href="#cb28-235" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-236"><a href="#cb28-236" aria-hidden="true" tabindex="-1"></a><span class="co"># Naïve mean difference for comparison</span></span>
-<span id="cb28-237"><a href="#cb28-237" aria-hidden="true" tabindex="-1"></a>naive_ace <span class="ot">&lt;-</span> <span class="fu">mean</span>(Y_fd[A_fd <span class="sc">==</span> <span class="dv">1</span>]) <span class="sc">-</span> <span class="fu">mean</span>(Y_fd[A_fd <span class="sc">==</span> <span class="dv">0</span>])</span>
-<span id="cb28-238"><a href="#cb28-238" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"Naïve mean difference (biased!): %.3f</span><span class="sc">\n</span><span class="st">"</span>, naive_ace))</span>
-<span id="cb28-239"><a href="#cb28-239" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"True ACE:                        %.3f</span><span class="sc">\n</span><span class="st">"</span>, true_ace_fd))</span>
-<span id="cb28-240"><a href="#cb28-240" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb28-241"><a href="#cb28-241" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-242"><a href="#cb28-242" aria-hidden="true" tabindex="-1"></a>The front-door estimate is 0.499 with a 95% bootstrap interval of</span>
-<span id="cb28-243"><a href="#cb28-243" aria-hidden="true" tabindex="-1"></a>$<span class="co">[</span><span class="ot">0.432, 0.577</span><span class="co">]</span>$, which covers the true 0.453. The naive mean difference is</span>
-<span id="cb28-244"><a href="#cb28-244" aria-hidden="true" tabindex="-1"></a>2.083 --- more than four times the truth, and outside the front-door interval</span>
-<span id="cb28-245"><a href="#cb28-245" aria-hidden="true" tabindex="-1"></a>by a factor of four. The formula recovers the effect even though $U$ is never</span>
-<span id="cb28-246"><a href="#cb28-246" aria-hidden="true" tabindex="-1"></a>measured; the naive comparison is picking up the path through $U$, which enters</span>
-<span id="cb28-247"><a href="#cb28-247" aria-hidden="true" tabindex="-1"></a>the outcome with coefficient 2 and the treatment through the logit.</span>
-<span id="cb28-248"><a href="#cb28-248" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-249"><a href="#cb28-249" aria-hidden="true" tabindex="-1"></a>The bias here is far larger than in the front-door example of the</span>
-<span id="cb28-250"><a href="#cb28-250" aria-hidden="true" tabindex="-1"></a><span class="co">[</span><span class="ot">graphs chapter</span><span class="co">](graphs-identification-estimation.qmd)</span>, where the naive</span>
-<span id="cb28-251"><a href="#cb28-251" aria-hidden="true" tabindex="-1"></a>contrast was 0.14 against a truth of 0.055. The difference is the strength of</span>
-<span id="cb28-252"><a href="#cb28-252" aria-hidden="true" tabindex="-1"></a>the confounding: $U$ enters $Y$ with coefficient 2 here against 0.7 there.</span>
-<span id="cb28-253"><a href="#cb28-253" aria-hidden="true" tabindex="-1"></a>Nothing about the front-door formula changes; what changes is how much work it</span>
-<span id="cb28-254"><a href="#cb28-254" aria-hidden="true" tabindex="-1"></a>is doing.</span>
-<span id="cb28-255"><a href="#cb28-255" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-256"><a href="#cb28-256" aria-hidden="true" tabindex="-1"></a><span class="fu">## When identification fails</span></span>
-<span id="cb28-257"><a href="#cb28-257" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-258"><a href="#cb28-258" aria-hidden="true" tabindex="-1"></a>If we observe only $A$ and $Y$ in the preceding example, the causal path through the unobserved mediator still exists. Its latent projection has a directed edge $A\to Y$ as well as the confounding edge $A\leftrightarrow Y$. In this bow graph the observed distribution of $A$ and $Y$ alone does not identify the total effect.</span>
-<span id="cb28-259"><a href="#cb28-259" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-262"><a href="#cb28-262" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb28-263"><a href="#cb28-263" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: not-identified</span></span>
-<span id="cb28-264"><a href="#cb28-264" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
-<span id="cb28-265"><a href="#cb28-265" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-266"><a href="#cb28-266" aria-hidden="true" tabindex="-1"></a><span class="co"># A → Y with unmeasured confounding (A &lt;-&gt; Y) and no mediator: the "bow"</span></span>
-<span id="cb28-267"><a href="#cb28-267" aria-hidden="true" tabindex="-1"></a><span class="co"># graph needs THREE igraph edges — the directed A → Y plus the</span></span>
-<span id="cb28-268"><a href="#cb28-268" aria-hidden="true" tabindex="-1"></a><span class="co"># bidirected pair (encoded as two opposite edges marked "U").</span></span>
-<span id="cb28-269"><a href="#cb28-269" aria-hidden="true" tabindex="-1"></a><span class="co"># graph_from_literal() silently collapses a duplicated A -+ Y, so we</span></span>
-<span id="cb28-270"><a href="#cb28-270" aria-hidden="true" tabindex="-1"></a><span class="co"># build the multigraph with make_graph().</span></span>
-<span id="cb28-271"><a href="#cb28-271" aria-hidden="true" tabindex="-1"></a>g_unident_ig <span class="ot">&lt;-</span> <span class="fu">make_graph</span>(<span class="fu">c</span>(<span class="st">"A"</span>,<span class="st">"Y"</span>,  <span class="st">"A"</span>,<span class="st">"Y"</span>,  <span class="st">"Y"</span>,<span class="st">"A"</span>), <span class="at">directed =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb28-272"><a href="#cb28-272" aria-hidden="true" tabindex="-1"></a><span class="co"># make_graph() preserves the literal edge order given above (unlike</span></span>
-<span id="cb28-273"><a href="#cb28-273" aria-hidden="true" tabindex="-1"></a><span class="co"># graph_from_literal(), which re-sorts), so index 2:3 is reliable as long as</span></span>
-<span id="cb28-274"><a href="#cb28-274" aria-hidden="true" tabindex="-1"></a><span class="co"># the c(...) vector above isn't reordered -- mark by endpoint pair anyway so</span></span>
-<span id="cb28-275"><a href="#cb28-275" aria-hidden="true" tabindex="-1"></a><span class="co"># a future edit to that vector can't silently mismark the real A-&gt;Y edge.</span></span>
-<span id="cb28-276"><a href="#cb28-276" aria-hidden="true" tabindex="-1"></a>edge_ends <span class="ot">&lt;-</span> <span class="fu">ends</span>(g_unident_ig, <span class="fu">E</span>(g_unident_ig))</span>
-<span id="cb28-277"><a href="#cb28-277" aria-hidden="true" tabindex="-1"></a><span class="co"># The first A-&gt;Y edge is the real causal edge; the second (a duplicate,</span></span>
-<span id="cb28-278"><a href="#cb28-278" aria-hidden="true" tabindex="-1"></a><span class="co"># per `duplicated()`) together with Y-&gt;A forms the bidirected U pair.</span></span>
-<span id="cb28-279"><a href="#cb28-279" aria-hidden="true" tabindex="-1"></a>u_edges <span class="ot">&lt;-</span> <span class="fu">which</span>(((edge_ends[,<span class="dv">1</span>]<span class="sc">==</span><span class="st">"A"</span> <span class="sc">&amp;</span> edge_ends[,<span class="dv">2</span>]<span class="sc">==</span><span class="st">"Y"</span>) <span class="sc">&amp;</span> <span class="fu">duplicated</span>(edge_ends)) <span class="sc">|</span></span>
-<span id="cb28-280"><a href="#cb28-280" aria-hidden="true" tabindex="-1"></a>                  (edge_ends[,<span class="dv">1</span>]<span class="sc">==</span><span class="st">"Y"</span> <span class="sc">&amp;</span> edge_ends[,<span class="dv">2</span>]<span class="sc">==</span><span class="st">"A"</span>))</span>
-<span id="cb28-281"><a href="#cb28-281" aria-hidden="true" tabindex="-1"></a>g_unident_ig <span class="ot">&lt;-</span> <span class="fu">set_edge_attr</span>(g_unident_ig, <span class="st">"description"</span>,</span>
-<span id="cb28-282"><a href="#cb28-282" aria-hidden="true" tabindex="-1"></a>                               <span class="at">index =</span> u_edges, <span class="at">value =</span> <span class="st">"U"</span>)</span>
-<span id="cb28-283"><a href="#cb28-283" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-284"><a href="#cb28-284" aria-hidden="true" tabindex="-1"></a>result <span class="ot">&lt;-</span> <span class="fu">tryCatch</span>(</span>
-<span id="cb28-285"><a href="#cb28-285" aria-hidden="true" tabindex="-1"></a>  <span class="fu">causal.effect</span>(<span class="at">y =</span> <span class="st">"Y"</span>, <span class="at">x =</span> <span class="st">"A"</span>, <span class="at">G =</span> g_unident_ig, <span class="at">simp =</span> <span class="cn">TRUE</span>),</span>
-<span id="cb28-286"><a href="#cb28-286" aria-hidden="true" tabindex="-1"></a>  <span class="at">error =</span> <span class="cf">function</span>(e) <span class="fu">conditionMessage</span>(e)</span>
-<span id="cb28-287"><a href="#cb28-287" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb28-288"><a href="#cb28-288" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">"Result from causal.effect:</span><span class="sc">\n</span><span class="st">"</span>, result, <span class="st">"</span><span class="sc">\n</span><span class="st">"</span>)</span>
-<span id="cb28-289"><a href="#cb28-289" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb28-290"><a href="#cb28-290" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-291"><a href="#cb28-291" aria-hidden="true" tabindex="-1"></a><span class="in">`causaleffect`</span> raises an error, printed above as "Not identifiable.", which the</span>
-<span id="cb28-292"><a href="#cb28-292" aria-hidden="true" tabindex="-1"></a><span class="in">`tryCatch`</span> captures. This is a useful failure. The algorithm did not return a</span>
-<span id="cb28-293"><a href="#cb28-293" aria-hidden="true" tabindex="-1"></a>formula that would quietly estimate the wrong thing; it reported that no</span>
-<span id="cb28-294"><a href="#cb28-294" aria-hidden="true" tabindex="-1"></a>function of the observed distribution equals the causal effect under this</span>
-<span id="cb28-295"><a href="#cb28-295" aria-hidden="true" tabindex="-1"></a>graph. No amount of data helps, because the obstacle is the graph and not the</span>
-<span id="cb28-296"><a href="#cb28-296" aria-hidden="true" tabindex="-1"></a>sample size.</span>
-<span id="cb28-297"><a href="#cb28-297" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-298"><a href="#cb28-298" aria-hidden="true" tabindex="-1"></a>The honest response in applied work is to report the</span>
-<span id="cb28-299"><a href="#cb28-299" aria-hidden="true" tabindex="-1"></a>non-identifiability, then either:</span>
-<span id="cb28-300"><a href="#cb28-300" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-301"><a href="#cb28-301" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>Find additional variables that close the unmeasured-confounding paths</span>
-<span id="cb28-302"><a href="#cb28-302" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>Apply sensitivity analysis to bound the effect under maintained assumptions</span>
-<span id="cb28-303"><a href="#cb28-303" aria-hidden="true" tabindex="-1"></a><span class="ss">3. </span>Find an instrumental variable for a LATE-style identification (IV chapter)</span>
-<span id="cb28-304"><a href="#cb28-304" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-305"><a href="#cb28-305" aria-hidden="true" tabindex="-1"></a>Saying that the hidden confounding is probably small is sensitivity analysis,</span>
-<span id="cb28-306"><a href="#cb28-306" aria-hidden="true" tabindex="-1"></a>not identification.</span>
-<span id="cb28-307"><a href="#cb28-307" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-308"><a href="#cb28-308" aria-hidden="true" tabindex="-1"></a><span class="fu">## End-to-end: discover, identify, estimate</span></span>
-<span id="cb28-309"><a href="#cb28-309" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-310"><a href="#cb28-310" aria-hidden="true" tabindex="-1"></a>Discovery algorithms return equivalence classes, not single graphs: a CPDAG's</span>
-<span id="cb28-311"><a href="#cb28-311" aria-hidden="true" tabindex="-1"></a>undirected edge is an unresolved orientation, not a hidden confounder. The sketch</span>
-<span id="cb28-312"><a href="#cb28-312" aria-hidden="true" tabindex="-1"></a>below shows where the hand-off to identification happens and what to check</span>
-<span id="cb28-313"><a href="#cb28-313" aria-hidden="true" tabindex="-1"></a>before it. It is a template and is not run: <span class="in">`data_obs`</span> stands for a data frame</span>
-<span id="cb28-314"><a href="#cb28-314" aria-hidden="true" tabindex="-1"></a>whose columns include the treatment <span class="in">`A`</span>, the outcome <span class="in">`Y`</span> and the covariates.</span>
-<span id="cb28-315"><a href="#cb28-315" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-318"><a href="#cb28-318" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb28-319"><a href="#cb28-319" aria-hidden="true" tabindex="-1"></a><span class="co">#| eval: false</span></span>
-<span id="cb28-320"><a href="#cb28-320" aria-hidden="true" tabindex="-1"></a><span class="co">#| echo: true</span></span>
-<span id="cb28-321"><a href="#cb28-321" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-322"><a href="#cb28-322" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(pcalg)</span>
-<span id="cb28-323"><a href="#cb28-323" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-324"><a href="#cb28-324" aria-hidden="true" tabindex="-1"></a><span class="co"># Step 1: discover the graph (chapters on causal discovery)</span></span>
-<span id="cb28-325"><a href="#cb28-325" aria-hidden="true" tabindex="-1"></a>suffStat <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="at">C =</span> <span class="fu">cor</span>(data_obs), <span class="at">n =</span> <span class="fu">nrow</span>(data_obs))</span>
-<span id="cb28-326"><a href="#cb28-326" aria-hidden="true" tabindex="-1"></a>pc_fit   <span class="ot">&lt;-</span> <span class="fu">pc</span>(suffStat, <span class="at">indepTest =</span> gaussCItest,</span>
-<span id="cb28-327"><a href="#cb28-327" aria-hidden="true" tabindex="-1"></a>               <span class="at">alpha =</span> <span class="fl">0.05</span>, <span class="at">p =</span> <span class="fu">ncol</span>(data_obs))</span>
-<span id="cb28-328"><a href="#cb28-328" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-329"><a href="#cb28-329" aria-hidden="true" tabindex="-1"></a><span class="co"># Step 2: check for backdoor adjustment set using dagitty</span></span>
-<span id="cb28-330"><a href="#cb28-330" aria-hidden="true" tabindex="-1"></a><span class="co"># (convert pcalg CPDAG → dagitty for convenience).</span></span>
-<span id="cb28-331"><a href="#cb28-331" aria-hidden="true" tabindex="-1"></a><span class="co"># </span><span class="al">NOTE</span><span class="co"> the t(): as(graphNEL, "matrix") is from→to, but pcalg2dagitty</span></span>
-<span id="cb28-332"><a href="#cb28-332" aria-hidden="true" tabindex="-1"></a><span class="co"># expects the amat.cpdag coding, which is its transpose — without it</span></span>
-<span id="cb28-333"><a href="#cb28-333" aria-hidden="true" tabindex="-1"></a><span class="co"># every directed edge is silently reversed.</span></span>
-<span id="cb28-334"><a href="#cb28-334" aria-hidden="true" tabindex="-1"></a>g_dag <span class="ot">&lt;-</span> <span class="fu">pcalg2dagitty</span>(<span class="fu">t</span>(<span class="fu">as</span>(pc_fit<span class="sc">@</span>graph, <span class="st">"matrix"</span>)),</span>
-<span id="cb28-335"><a href="#cb28-335" aria-hidden="true" tabindex="-1"></a>                        <span class="fu">colnames</span>(data_obs), <span class="at">type =</span> <span class="st">"cpdag"</span>)</span>
-<span id="cb28-336"><a href="#cb28-336" aria-hidden="true" tabindex="-1"></a>sets  <span class="ot">&lt;-</span> <span class="fu">adjustmentSets</span>(g_dag, <span class="at">exposure =</span> <span class="st">"A"</span>, <span class="at">outcome =</span> <span class="st">"Y"</span>)</span>
-<span id="cb28-337"><a href="#cb28-337" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-338"><a href="#cb28-338" aria-hidden="true" tabindex="-1"></a><span class="co"># Step 3: if an adjustment set is valid for every DAG in the class, estimate</span></span>
-<span id="cb28-339"><a href="#cb28-339" aria-hidden="true" tabindex="-1"></a><span class="co">#         it with AIPW</span></span>
-<span id="cb28-340"><a href="#cb28-340" aria-hidden="true" tabindex="-1"></a><span class="co"># Step 4: if the CPDAG is still unresolved, do NOT hand it to</span></span>
-<span id="cb28-341"><a href="#cb28-341" aria-hidden="true" tabindex="-1"></a><span class="co">#         causaleffect::causal.effect() -- that function expects a specified</span></span>
-<span id="cb28-342"><a href="#cb28-342" aria-hidden="true" tabindex="-1"></a><span class="co">#         DAG/ADMG, and different orientations in the class can imply</span></span>
-<span id="cb28-343"><a href="#cb28-343" aria-hidden="true" tabindex="-1"></a><span class="co">#         different effects, different valid adjustment sets, or a different</span></span>
-<span id="cb28-344"><a href="#cb28-344" aria-hidden="true" tabindex="-1"></a><span class="co">#         identification status. Instead either</span></span>
-<span id="cb28-345"><a href="#cb28-345" aria-hidden="true" tabindex="-1"></a><span class="co">#           (a) orient the remaining edges with background knowledge and then</span></span>
-<span id="cb28-346"><a href="#cb28-346" aria-hidden="true" tabindex="-1"></a><span class="co">#               run ordinary identification, or</span></span>
-<span id="cb28-347"><a href="#cb28-347" aria-hidden="true" tabindex="-1"></a><span class="co">#           (b) report what the whole class permits: pcalg::ida() for</span></span>
-<span id="cb28-348"><a href="#cb28-348" aria-hidden="true" tabindex="-1"></a><span class="co">#               linear-Gaussian total effects, otherwise enumerate the</span></span>
-<span id="cb28-349"><a href="#cb28-349" aria-hidden="true" tabindex="-1"></a><span class="co">#               compatible DAGs and keep only conclusions that hold across</span></span>
-<span id="cb28-350"><a href="#cb28-350" aria-hidden="true" tabindex="-1"></a><span class="co">#               all of them.</span></span>
-<span id="cb28-351"><a href="#cb28-351" aria-hidden="true" tabindex="-1"></a><span class="co"># Step 5: estimate the returned functional by plug-in or regression</span></span>
-<span id="cb28-352"><a href="#cb28-352" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb28-353"><a href="#cb28-353" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-354"><a href="#cb28-354" aria-hidden="true" tabindex="-1"></a>A CPDAG represents a class of DAGs. An adjustment set valid throughout the class can be used directly. One returned set containing no variables means that no covariates need adjustment. A result containing zero sets means the search found no common valid set. In the latter case, orienting an edge arbitrarily can change the effect or its identification.</span>
-<span id="cb28-355"><a href="#cb28-355" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-356"><a href="#cb28-356" aria-hidden="true" tabindex="-1"></a>In applied work, I would not trust the discovered graph blindly. A more</span>
-<span id="cb28-357"><a href="#cb28-357" aria-hidden="true" tabindex="-1"></a>reasonable workflow is:</span>
-<span id="cb28-358"><a href="#cb28-358" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-359"><a href="#cb28-359" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>**Hypothesise** a graph based on subject-matter knowledge</span>
-<span id="cb28-360"><a href="#cb28-360" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>**Discover** a data-driven graph using PC/GES/FCI</span>
-<span id="cb28-361"><a href="#cb28-361" aria-hidden="true" tabindex="-1"></a><span class="ss">3. </span>**Compare** the two — disagreement points to substantive questions</span>
-<span id="cb28-362"><a href="#cb28-362" aria-hidden="true" tabindex="-1"></a><span class="ss">4. </span>**Identify** under both graphs separately</span>
-<span id="cb28-363"><a href="#cb28-363" aria-hidden="true" tabindex="-1"></a><span class="ss">5. </span>**Estimate** under both, and report the range as part of the result</span>
-<span id="cb28-364"><a href="#cb28-364" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-365"><a href="#cb28-365" aria-hidden="true" tabindex="-1"></a>If the estimate changes a lot across plausible graphs, the data alone is not</span>
-<span id="cb28-366"><a href="#cb28-366" aria-hidden="true" tabindex="-1"></a>settling the question.</span>
-<span id="cb28-367"><a href="#cb28-367" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-368"><a href="#cb28-368" aria-hidden="true" tabindex="-1"></a><span class="fu">## What changes after identification</span></span>
-<span id="cb28-369"><a href="#cb28-369" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-370"><a href="#cb28-370" aria-hidden="true" tabindex="-1"></a>Backdoor adjustment is not always available because many realistic DAGs have hidden confounders. Front-door, nested, and general ID algorithms may still identify the effect, although their formulas quickly become difficult to derive by hand.</span>
-<span id="cb28-371"><a href="#cb28-371" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-372"><a href="#cb28-372" aria-hidden="true" tabindex="-1"></a>Identification tells us which observed-data functional equals the causal effect. We can estimate a backdoor functional by standardization, weighting or AIPW. For the front-door example we instead fit the treatment–mediator probabilities and the outcome means required by its functional. We choose an estimator after specifying that target.</span>
-<span id="cb28-373"><a href="#cb28-373" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-374"><a href="#cb28-374" aria-hidden="true" tabindex="-1"></a><span class="fu">## Summary</span></span>
-<span id="cb28-375"><a href="#cb28-375" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-376"><a href="#cb28-376" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>A graph is not an estimate. Identification is the bridge.</span>
-<span id="cb28-377"><a href="#cb28-377" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span><span class="in">`dagitty`</span> handles backdoor and front-door checks; <span class="in">`causaleffect`</span> handles</span>
-<span id="cb28-378"><a href="#cb28-378" aria-hidden="true" tabindex="-1"></a>  general ADMG identification.</span>
-<span id="cb28-379"><a href="#cb28-379" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Backdoor effects can be estimated with AIPW.</span>
-<span id="cb28-380"><a href="#cb28-380" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Front-door effects require estimating the front-door functional.</span>
-<span id="cb28-381"><a href="#cb28-381" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>If the effect is not identified, report that instead of forcing a biased</span>
-<span id="cb28-382"><a href="#cb28-382" aria-hidden="true" tabindex="-1"></a>  regression estimate.</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb29" data-shortcodes="false"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="fu"># From Graph to Estimate</span></span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-5"><a href="#cb29-5" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb29-6"><a href="#cb29-6" aria-hidden="true" tabindex="-1"></a><span class="co">#| include: false</span></span>
+<span id="cb29-7"><a href="#cb29-7" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(dagitty)</span>
+<span id="cb29-8"><a href="#cb29-8" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(igraph)</span>
+<span id="cb29-9"><a href="#cb29-9" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(causaleffect)</span>
+<span id="cb29-10"><a href="#cb29-10" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(ggplot2)</span>
+<span id="cb29-11"><a href="#cb29-11" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(dplyr)</span>
+<span id="cb29-12"><a href="#cb29-12" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb29-13"><a href="#cb29-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-16"><a href="#cb29-16" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb29-17"><a href="#cb29-17" aria-hidden="true" tabindex="-1"></a><span class="co">#| eval: false</span></span>
+<span id="cb29-18"><a href="#cb29-18" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(dagitty)</span>
+<span id="cb29-19"><a href="#cb29-19" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(igraph)</span>
+<span id="cb29-20"><a href="#cb29-20" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(causaleffect)</span>
+<span id="cb29-21"><a href="#cb29-21" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(ggplot2)</span>
+<span id="cb29-22"><a href="#cb29-22" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb29-23"><a href="#cb29-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-24"><a href="#cb29-24" aria-hidden="true" tabindex="-1"></a>The previous chapters covered discovery: algorithms that learn a graph from</span>
+<span id="cb29-25"><a href="#cb29-25" aria-hidden="true" tabindex="-1"></a>data. But a graph is not an estimate. After we have a graph, we still need</span>
+<span id="cb29-26"><a href="#cb29-26" aria-hidden="true" tabindex="-1"></a>to ask two questions:</span>
+<span id="cb29-27"><a href="#cb29-27" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-28"><a href="#cb29-28" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>**Identification**: is the target effect a function of the observed-data</span>
+<span id="cb29-29"><a href="#cb29-29" aria-hidden="true" tabindex="-1"></a>   distribution?</span>
+<span id="cb29-30"><a href="#cb29-30" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>**Estimation**: once the identifying formula is known, estimate it from</span>
+<span id="cb29-31"><a href="#cb29-31" aria-hidden="true" tabindex="-1"></a>   the data.</span>
+<span id="cb29-32"><a href="#cb29-32" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-33"><a href="#cb29-33" aria-hidden="true" tabindex="-1"></a>In R, <span class="in">`dagitty`</span> handles identification via the backdoor and front-door</span>
+<span id="cb29-34"><a href="#cb29-34" aria-hidden="true" tabindex="-1"></a>criteria; <span class="in">`causaleffect`</span> implements the full Pearl–Shpitser ID algorithm for</span>
+<span id="cb29-35"><a href="#cb29-35" aria-hidden="true" tabindex="-1"></a>acyclic directed mixed graphs (ADMGs) with hidden confounders. Estimation</span>
+<span id="cb29-36"><a href="#cb29-36" aria-hidden="true" tabindex="-1"></a>is done directly from the identifying formula — a step that is explicit in</span>
+<span id="cb29-37"><a href="#cb29-37" aria-hidden="true" tabindex="-1"></a>R, making the connection between the formula and the estimator transparent.</span>
+<span id="cb29-38"><a href="#cb29-38" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-39"><a href="#cb29-39" aria-hidden="true" tabindex="-1"></a><span class="fu">## Backdoor: standard adjustment</span></span>
+<span id="cb29-40"><a href="#cb29-40" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-41"><a href="#cb29-41" aria-hidden="true" tabindex="-1"></a>Start with the simple case. $X$ is a common cause of treatment $A$ and</span>
+<span id="cb29-42"><a href="#cb29-42" aria-hidden="true" tabindex="-1"></a>outcome $Y$, and $X$ is observed. Backdoor adjustment applies.</span>
+<span id="cb29-43"><a href="#cb29-43" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-46"><a href="#cb29-46" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb29-47"><a href="#cb29-47" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: backdoor-graph</span></span>
+<span id="cb29-48"><a href="#cb29-48" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb29-49"><a href="#cb29-49" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-50"><a href="#cb29-50" aria-hidden="true" tabindex="-1"></a><span class="co"># X is a common cause of A and Y</span></span>
+<span id="cb29-51"><a href="#cb29-51" aria-hidden="true" tabindex="-1"></a>g_bd <span class="ot">&lt;-</span> <span class="fu">dagitty</span>(<span class="st">"dag { X -&gt; A; X -&gt; Y; A -&gt; Y }"</span>)</span>
+<span id="cb29-52"><a href="#cb29-52" aria-hidden="true" tabindex="-1"></a><span class="fu">exposures</span>(g_bd) <span class="ot">&lt;-</span> <span class="st">"A"</span></span>
+<span id="cb29-53"><a href="#cb29-53" aria-hidden="true" tabindex="-1"></a><span class="fu">outcomes</span>(g_bd)  <span class="ot">&lt;-</span> <span class="st">"Y"</span></span>
+<span id="cb29-54"><a href="#cb29-54" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-55"><a href="#cb29-55" aria-hidden="true" tabindex="-1"></a>sets <span class="ot">&lt;-</span> <span class="fu">adjustmentSets</span>(g_bd, <span class="at">exposure =</span> <span class="st">"A"</span>, <span class="at">outcome =</span> <span class="st">"Y"</span>)</span>
+<span id="cb29-56"><a href="#cb29-56" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">"Adjustment sets:</span><span class="sc">\n</span><span class="st">"</span>)</span>
+<span id="cb29-57"><a href="#cb29-57" aria-hidden="true" tabindex="-1"></a><span class="fu">print</span>(sets)</span>
+<span id="cb29-58"><a href="#cb29-58" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb29-59"><a href="#cb29-59" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-60"><a href="#cb29-60" aria-hidden="true" tabindex="-1"></a><span class="in">`dagitty`</span> finds <span class="in">`{X}`</span> as the minimal adjustment set. Adjusting on $X$</span>
+<span id="cb29-61"><a href="#cb29-61" aria-hidden="true" tabindex="-1"></a>blocks the only open backdoor path $A \leftarrow X \rightarrow Y$.</span>
+<span id="cb29-62"><a href="#cb29-62" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-63"><a href="#cb29-63" aria-hidden="true" tabindex="-1"></a>We simulate data matching that graph. We draw $n = 2000$ observations with</span>
+<span id="cb29-64"><a href="#cb29-64" aria-hidden="true" tabindex="-1"></a>$X \sim N(0,1)$, treatment $A \sim \text{Bernoulli}(\Lambda(X))$, and outcome</span>
+<span id="cb29-65"><a href="#cb29-65" aria-hidden="true" tabindex="-1"></a>$Y = 2A + X + 0.5\varepsilon$ with $\varepsilon \sim N(0,1)$. The effect is</span>
+<span id="cb29-66"><a href="#cb29-66" aria-hidden="true" tabindex="-1"></a>constant, so the true ACE is 2. We then estimate it with AIPW using the</span>
+<span id="cb29-67"><a href="#cb29-67" aria-hidden="true" tabindex="-1"></a>adjustment set the graph chose, and take a 95% interval from 500 bootstrap</span>
+<span id="cb29-68"><a href="#cb29-68" aria-hidden="true" tabindex="-1"></a>resamples.</span>
+<span id="cb29-69"><a href="#cb29-69" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-72"><a href="#cb29-72" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb29-73"><a href="#cb29-73" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: backdoor-sim</span></span>
+<span id="cb29-74"><a href="#cb29-74" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb29-75"><a href="#cb29-75" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-76"><a href="#cb29-76" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">1</span>)</span>
+<span id="cb29-77"><a href="#cb29-77" aria-hidden="true" tabindex="-1"></a>n     <span class="ot">&lt;-</span> <span class="dv">2000</span></span>
+<span id="cb29-78"><a href="#cb29-78" aria-hidden="true" tabindex="-1"></a>X     <span class="ot">&lt;-</span> <span class="fu">rnorm</span>(n)</span>
+<span id="cb29-79"><a href="#cb29-79" aria-hidden="true" tabindex="-1"></a>A     <span class="ot">&lt;-</span> <span class="fu">as.numeric</span>(<span class="fu">runif</span>(n) <span class="sc">&lt;</span> <span class="dv">1</span> <span class="sc">/</span> (<span class="dv">1</span> <span class="sc">+</span> <span class="fu">exp</span>(<span class="sc">-</span>X)))  <span class="co"># logistic: A depends on X</span></span>
+<span id="cb29-80"><a href="#cb29-80" aria-hidden="true" tabindex="-1"></a>Y     <span class="ot">&lt;-</span> <span class="dv">2</span> <span class="sc">*</span> A <span class="sc">+</span> X <span class="sc">+</span> <span class="fl">0.5</span> <span class="sc">*</span> <span class="fu">rnorm</span>(n)                 <span class="co"># true ACE = 2</span></span>
+<span id="cb29-81"><a href="#cb29-81" aria-hidden="true" tabindex="-1"></a>data_bd <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(<span class="at">X =</span> X, <span class="at">A =</span> A, <span class="at">Y =</span> Y)</span>
+<span id="cb29-82"><a href="#cb29-82" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-83"><a href="#cb29-83" aria-hidden="true" tabindex="-1"></a><span class="co"># AIPW (doubly-robust) estimator for the backdoor-adjusted ACE</span></span>
+<span id="cb29-84"><a href="#cb29-84" aria-hidden="true" tabindex="-1"></a><span class="co"># Outcome model: E[Y | A, X]</span></span>
+<span id="cb29-85"><a href="#cb29-85" aria-hidden="true" tabindex="-1"></a>mu1 <span class="ot">&lt;-</span> <span class="fu">predict</span>(<span class="fu">lm</span>(Y <span class="sc">~</span> A <span class="sc">+</span> X, <span class="at">data =</span> data_bd), <span class="at">newdata =</span> <span class="fu">transform</span>(data_bd, <span class="at">A =</span> <span class="dv">1</span>))</span>
+<span id="cb29-86"><a href="#cb29-86" aria-hidden="true" tabindex="-1"></a>mu0 <span class="ot">&lt;-</span> <span class="fu">predict</span>(<span class="fu">lm</span>(Y <span class="sc">~</span> A <span class="sc">+</span> X, <span class="at">data =</span> data_bd), <span class="at">newdata =</span> <span class="fu">transform</span>(data_bd, <span class="at">A =</span> <span class="dv">0</span>))</span>
+<span id="cb29-87"><a href="#cb29-87" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-88"><a href="#cb29-88" aria-hidden="true" tabindex="-1"></a><span class="co"># Propensity score: P(A = 1 | X)</span></span>
+<span id="cb29-89"><a href="#cb29-89" aria-hidden="true" tabindex="-1"></a>ps  <span class="ot">&lt;-</span> <span class="fu">predict</span>(<span class="fu">glm</span>(A <span class="sc">~</span> X, <span class="at">data =</span> data_bd, <span class="at">family =</span> binomial), <span class="at">type =</span> <span class="st">"response"</span>)</span>
+<span id="cb29-90"><a href="#cb29-90" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-91"><a href="#cb29-91" aria-hidden="true" tabindex="-1"></a><span class="co"># AIPW influence function</span></span>
+<span id="cb29-92"><a href="#cb29-92" aria-hidden="true" tabindex="-1"></a>aipw <span class="ot">&lt;-</span> <span class="fu">mean</span>(</span>
+<span id="cb29-93"><a href="#cb29-93" aria-hidden="true" tabindex="-1"></a>  (data_bd<span class="sc">$</span>A <span class="sc">/</span> ps) <span class="sc">*</span> (Y <span class="sc">-</span> mu1) <span class="sc">-</span> ((<span class="dv">1</span> <span class="sc">-</span> data_bd<span class="sc">$</span>A) <span class="sc">/</span> (<span class="dv">1</span> <span class="sc">-</span> ps)) <span class="sc">*</span> (Y <span class="sc">-</span> mu0) <span class="sc">+</span></span>
+<span id="cb29-94"><a href="#cb29-94" aria-hidden="true" tabindex="-1"></a>  mu1 <span class="sc">-</span> mu0</span>
+<span id="cb29-95"><a href="#cb29-95" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb29-96"><a href="#cb29-96" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-97"><a href="#cb29-97" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"Backdoor AIPW ACE (true = 2.0): %.3f</span><span class="sc">\n</span><span class="st">"</span>, aipw))</span>
+<span id="cb29-98"><a href="#cb29-98" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-99"><a href="#cb29-99" aria-hidden="true" tabindex="-1"></a><span class="co"># Bootstrap 95% CI</span></span>
+<span id="cb29-100"><a href="#cb29-100" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">99</span>)</span>
+<span id="cb29-101"><a href="#cb29-101" aria-hidden="true" tabindex="-1"></a>boot_bd <span class="ot">&lt;-</span> <span class="fu">replicate</span>(<span class="dv">500</span>, {</span>
+<span id="cb29-102"><a href="#cb29-102" aria-hidden="true" tabindex="-1"></a>  idx  <span class="ot">&lt;-</span> <span class="fu">sample.int</span>(n, <span class="at">replace =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb29-103"><a href="#cb29-103" aria-hidden="true" tabindex="-1"></a>  bd   <span class="ot">&lt;-</span> data_bd[idx, ]</span>
+<span id="cb29-104"><a href="#cb29-104" aria-hidden="true" tabindex="-1"></a>  m1   <span class="ot">&lt;-</span> <span class="fu">predict</span>(<span class="fu">lm</span>(Y <span class="sc">~</span> A <span class="sc">+</span> X, <span class="at">data =</span> bd), <span class="at">newdata =</span> <span class="fu">transform</span>(bd, <span class="at">A =</span> <span class="dv">1</span>))</span>
+<span id="cb29-105"><a href="#cb29-105" aria-hidden="true" tabindex="-1"></a>  m0   <span class="ot">&lt;-</span> <span class="fu">predict</span>(<span class="fu">lm</span>(Y <span class="sc">~</span> A <span class="sc">+</span> X, <span class="at">data =</span> bd), <span class="at">newdata =</span> <span class="fu">transform</span>(bd, <span class="at">A =</span> <span class="dv">0</span>))</span>
+<span id="cb29-106"><a href="#cb29-106" aria-hidden="true" tabindex="-1"></a>  p    <span class="ot">&lt;-</span> <span class="fu">predict</span>(<span class="fu">glm</span>(A <span class="sc">~</span> X, <span class="at">data =</span> bd, <span class="at">family =</span> binomial), <span class="at">type =</span> <span class="st">"response"</span>)</span>
+<span id="cb29-107"><a href="#cb29-107" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mean</span>((bd<span class="sc">$</span>A <span class="sc">/</span> p) <span class="sc">*</span> (bd<span class="sc">$</span>Y <span class="sc">-</span> m1) <span class="sc">-</span> ((<span class="dv">1</span> <span class="sc">-</span> bd<span class="sc">$</span>A) <span class="sc">/</span> (<span class="dv">1</span> <span class="sc">-</span> p)) <span class="sc">*</span> (bd<span class="sc">$</span>Y <span class="sc">-</span> m0) <span class="sc">+</span> m1 <span class="sc">-</span> m0)</span>
+<span id="cb29-108"><a href="#cb29-108" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb29-109"><a href="#cb29-109" aria-hidden="true" tabindex="-1"></a>ci_bd <span class="ot">&lt;-</span> <span class="fu">quantile</span>(boot_bd, <span class="fu">c</span>(<span class="fl">0.025</span>, <span class="fl">0.975</span>))</span>
+<span id="cb29-110"><a href="#cb29-110" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"95%% CI: [%.3f, %.3f]</span><span class="sc">\n</span><span class="st">"</span>, ci_bd[<span class="dv">1</span>], ci_bd[<span class="dv">2</span>]))</span>
+<span id="cb29-111"><a href="#cb29-111" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb29-112"><a href="#cb29-112" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-113"><a href="#cb29-113" aria-hidden="true" tabindex="-1"></a>AIPW returns 1.990 with a 95% bootstrap interval of $<span class="co">[</span><span class="ot">1.942, 2.043</span><span class="co">]</span>$, covering</span>
+<span id="cb29-114"><a href="#cb29-114" aria-hidden="true" tabindex="-1"></a>the true 2. The AIPW estimator is consistent if either the outcome model or the</span>
+<span id="cb29-115"><a href="#cb29-115" aria-hidden="true" tabindex="-1"></a>propensity score is correctly specified; here both are, since the DGP is linear</span>
+<span id="cb29-116"><a href="#cb29-116" aria-hidden="true" tabindex="-1"></a>in the outcome and logistic in the treatment.</span>
+<span id="cb29-117"><a href="#cb29-117" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-118"><a href="#cb29-118" aria-hidden="true" tabindex="-1"></a>How large is the bias if we omit $X$? In this simulation, $X$ raises both the chance of treatment and the untreated mean outcome. Since the treatment effect is constant at 2, the crude difference in means is 2 plus the difference in mean $X$ between the treated and untreated groups. Write $e(X)=P(A=1\mid X)$ and $p=P(A=1)$. In the population that extra term is</span>
+<span id="cb29-119"><a href="#cb29-119" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-120"><a href="#cb29-120" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb29-121"><a href="#cb29-121" aria-hidden="true" tabindex="-1"></a>E<span class="co">[</span><span class="ot">X\mid A=1</span><span class="co">]</span>-E<span class="co">[</span><span class="ot">X\mid A=0</span><span class="co">]</span></span>
+<span id="cb29-122"><a href="#cb29-122" aria-hidden="true" tabindex="-1"></a>=\frac{\operatorname{Cov}(X,e(X))}{p(1-p)}.</span>
+<span id="cb29-123"><a href="#cb29-123" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb29-124"><a href="#cb29-124" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-125"><a href="#cb29-125" aria-hidden="true" tabindex="-1"></a>Here $p=1/2$ by symmetry and $E<span class="co">[</span><span class="ot">X</span><span class="co">]</span>=0$, so we can compute the covariance directly under the standard normal law.</span>
+<span id="cb29-126"><a href="#cb29-126" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-127"><a href="#cb29-127" aria-hidden="true" tabindex="-1"></a><span class="in">```{r backdoor-crude}</span></span>
+<span id="cb29-128"><a href="#cb29-128" aria-hidden="true" tabindex="-1"></a>cov_x_e <span class="ot">&lt;-</span> <span class="fu">integrate</span>(<span class="cf">function</span>(x) x <span class="sc">*</span> <span class="fu">plogis</span>(x) <span class="sc">*</span> <span class="fu">dnorm</span>(x), <span class="sc">-</span><span class="cn">Inf</span>, <span class="cn">Inf</span>)<span class="sc">$</span>value</span>
+<span id="cb29-129"><a href="#cb29-129" aria-hidden="true" tabindex="-1"></a>crude_population <span class="ot">&lt;-</span> <span class="dv">2</span> <span class="sc">+</span> cov_x_e <span class="sc">/</span> <span class="fl">0.25</span></span>
+<span id="cb29-130"><a href="#cb29-130" aria-hidden="true" tabindex="-1"></a>crude_sample <span class="ot">&lt;-</span> <span class="fu">with</span>(data_bd, <span class="fu">mean</span>(Y[A <span class="sc">==</span> <span class="dv">1</span>]) <span class="sc">-</span> <span class="fu">mean</span>(Y[A <span class="sc">==</span> <span class="dv">0</span>]))</span>
+<span id="cb29-131"><a href="#cb29-131" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb29-132"><a href="#cb29-132" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-133"><a href="#cb29-133" aria-hidden="true" tabindex="-1"></a>The unadjusted difference is <span class="in">`r sprintf("%.3f", crude_population)`</span> in the population and <span class="in">`r sprintf("%.3f", crude_sample)`</span> in the simulated sample. Adjusting for $X$ removes the systematic difference in baseline outcomes.</span>
+<span id="cb29-134"><a href="#cb29-134" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-135"><a href="#cb29-135" aria-hidden="true" tabindex="-1"></a><span class="fu">## Front-door: p-fixable effects</span></span>
+<span id="cb29-136"><a href="#cb29-136" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-137"><a href="#cb29-137" aria-hidden="true" tabindex="-1"></a>The measured mediator $M$ intercepts every directed path from $A$ to $Y$. There is no open backdoor path from $A$ to $M$, and conditioning on $A$ blocks every backdoor path from $M$ to $Y$. Under these conditions and the required support, the front-door formula identifies the effect despite the hidden common cause of $A$ and $Y$.</span>
+<span id="cb29-138"><a href="#cb29-138" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-139"><a href="#cb29-139" aria-hidden="true" tabindex="-1"></a>In <span class="in">`dagitty`</span>, the bidirected edge $A \leftrightarrow Y$ (representing the</span>
+<span id="cb29-140"><a href="#cb29-140" aria-hidden="true" tabindex="-1"></a>latent $U$) appears as <span class="in">`A &lt;-&gt; Y`</span>. For <span class="in">`causaleffect`</span>, the same edge is</span>
+<span id="cb29-141"><a href="#cb29-141" aria-hidden="true" tabindex="-1"></a>encoded as two directed edges <span class="in">`A -&gt; Y`</span> and <span class="in">`Y -&gt; A`</span> both marked with</span>
+<span id="cb29-142"><a href="#cb29-142" aria-hidden="true" tabindex="-1"></a><span class="in">`description = "U"`</span> in the igraph object.</span>
+<span id="cb29-143"><a href="#cb29-143" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-146"><a href="#cb29-146" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb29-147"><a href="#cb29-147" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: frontdoor-graph</span></span>
+<span id="cb29-148"><a href="#cb29-148" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb29-149"><a href="#cb29-149" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-150"><a href="#cb29-150" aria-hidden="true" tabindex="-1"></a><span class="co"># dagitty for display and adjustment-set check</span></span>
+<span id="cb29-151"><a href="#cb29-151" aria-hidden="true" tabindex="-1"></a>g_fd <span class="ot">&lt;-</span> <span class="fu">dagitty</span>(<span class="st">"dag { A -&gt; M; M -&gt; Y; A &lt;-&gt; Y }"</span>)</span>
+<span id="cb29-152"><a href="#cb29-152" aria-hidden="true" tabindex="-1"></a><span class="fu">exposures</span>(g_fd) <span class="ot">&lt;-</span> <span class="st">"A"</span></span>
+<span id="cb29-153"><a href="#cb29-153" aria-hidden="true" tabindex="-1"></a><span class="fu">outcomes</span>(g_fd)  <span class="ot">&lt;-</span> <span class="st">"Y"</span></span>
+<span id="cb29-154"><a href="#cb29-154" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-155"><a href="#cb29-155" aria-hidden="true" tabindex="-1"></a><span class="co"># An empty dagitty adjustment-set list prints nothing at all, so report the</span></span>
+<span id="cb29-156"><a href="#cb29-156" aria-hidden="true" tabindex="-1"></a><span class="co"># count rather than calling print() on it and appearing to produce no output.</span></span>
+<span id="cb29-157"><a href="#cb29-157" aria-hidden="true" tabindex="-1"></a>sets_fd <span class="ot">&lt;-</span> <span class="fu">adjustmentSets</span>(g_fd, <span class="at">exposure =</span> <span class="st">"A"</span>, <span class="at">outcome =</span> <span class="st">"Y"</span>)</span>
+<span id="cb29-158"><a href="#cb29-158" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">"Valid backdoor adjustment sets:"</span>, <span class="fu">length</span>(sets_fd), <span class="st">"</span><span class="sc">\n</span><span class="st">"</span>)</span>
+<span id="cb29-159"><a href="#cb29-159" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-160"><a href="#cb29-160" aria-hidden="true" tabindex="-1"></a><span class="co"># causaleffect for ID algorithm: bidirected A &lt;-&gt; Y = two directed edges + description "U"</span></span>
+<span id="cb29-161"><a href="#cb29-161" aria-hidden="true" tabindex="-1"></a>g_fd_ig <span class="ot">&lt;-</span> <span class="fu">graph_from_literal</span>(A <span class="sc">-+</span> M, M <span class="sc">-+</span> Y, A <span class="sc">-+</span> Y, Y <span class="sc">-+</span> A)</span>
+<span id="cb29-162"><a href="#cb29-162" aria-hidden="true" tabindex="-1"></a><span class="co"># Mark the A&lt;-&gt;Y bidirected edge by endpoint name rather than a hardcoded</span></span>
+<span id="cb29-163"><a href="#cb29-163" aria-hidden="true" tabindex="-1"></a><span class="co"># edge index: igraph happens to sort edges by source vertex today (giving</span></span>
+<span id="cb29-164"><a href="#cb29-164" aria-hidden="true" tabindex="-1"></a><span class="co"># order A-&gt;M(1), A-&gt;Y(2), M-&gt;Y(3), Y-&gt;A(4)), but that ordering isn't part of</span></span>
+<span id="cb29-165"><a href="#cb29-165" aria-hidden="true" tabindex="-1"></a><span class="co"># igraph's documented contract, so indices like c(2,4) can silently break if</span></span>
+<span id="cb29-166"><a href="#cb29-166" aria-hidden="true" tabindex="-1"></a><span class="co"># igraph's internals or this graph's construction ever changes.</span></span>
+<span id="cb29-167"><a href="#cb29-167" aria-hidden="true" tabindex="-1"></a>edge_ends <span class="ot">&lt;-</span> <span class="fu">ends</span>(g_fd_ig, <span class="fu">E</span>(g_fd_ig))</span>
+<span id="cb29-168"><a href="#cb29-168" aria-hidden="true" tabindex="-1"></a>confounded <span class="ot">&lt;-</span> (edge_ends[, <span class="dv">1</span>] <span class="sc">==</span> <span class="st">"A"</span> <span class="sc">&amp;</span> edge_ends[, <span class="dv">2</span>] <span class="sc">==</span> <span class="st">"Y"</span>) <span class="sc">|</span></span>
+<span id="cb29-169"><a href="#cb29-169" aria-hidden="true" tabindex="-1"></a>              (edge_ends[, <span class="dv">1</span>] <span class="sc">==</span> <span class="st">"Y"</span> <span class="sc">&amp;</span> edge_ends[, <span class="dv">2</span>] <span class="sc">==</span> <span class="st">"A"</span>)</span>
+<span id="cb29-170"><a href="#cb29-170" aria-hidden="true" tabindex="-1"></a>g_fd_ig <span class="ot">&lt;-</span> <span class="fu">set_edge_attr</span>(g_fd_ig, <span class="st">"description"</span>, <span class="at">index =</span> <span class="fu">which</span>(confounded), <span class="at">value =</span> <span class="st">"U"</span>)</span>
+<span id="cb29-171"><a href="#cb29-171" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-172"><a href="#cb29-172" aria-hidden="true" tabindex="-1"></a>expr_fd <span class="ot">&lt;-</span> <span class="fu">causal.effect</span>(<span class="at">y =</span> <span class="st">"Y"</span>, <span class="at">x =</span> <span class="st">"A"</span>, <span class="at">G =</span> g_fd_ig, <span class="at">simp =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb29-173"><a href="#cb29-173" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">"</span><span class="sc">\n</span><span class="st">Identifying expression:</span><span class="sc">\n</span><span class="st">"</span>)</span>
+<span id="cb29-174"><a href="#cb29-174" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(expr_fd, <span class="st">"</span><span class="sc">\n</span><span class="st">"</span>)</span>
+<span id="cb29-175"><a href="#cb29-175" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb29-176"><a href="#cb29-176" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-177"><a href="#cb29-177" aria-hidden="true" tabindex="-1"></a>There are no valid backdoor adjustment sets, as expected: $U$ is unobserved, so</span>
+<span id="cb29-178"><a href="#cb29-178" aria-hidden="true" tabindex="-1"></a>no set of measured variables blocks the path it opens. And the expression</span>
+<span id="cb29-179"><a href="#cb29-179" aria-hidden="true" tabindex="-1"></a><span class="in">`causal.effect`</span> returns is the front-door formula,</span>
+<span id="cb29-180"><a href="#cb29-180" aria-hidden="true" tabindex="-1"></a>$\sum_M P(M \mid A) \sum_{A'} P(Y \mid A', M)\, P(A')$.</span>
+<span id="cb29-181"><a href="#cb29-181" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-182"><a href="#cb29-182" aria-hidden="true" tabindex="-1"></a>We now simulate data for it. We draw $n = 3000$ observations with an unmeasured</span>
+<span id="cb29-183"><a href="#cb29-183" aria-hidden="true" tabindex="-1"></a>confounder $U \sim N(0,1)$, treatment $A \sim \text{Bernoulli}(\Lambda(U))$,</span>
+<span id="cb29-184"><a href="#cb29-184" aria-hidden="true" tabindex="-1"></a>mediator $M \sim \text{Bernoulli}(\Lambda(0.5 + 2A))$, and outcome</span>
+<span id="cb29-185"><a href="#cb29-185" aria-hidden="true" tabindex="-1"></a>$Y = 1.5M + 2U + 0.5\varepsilon$ with $\varepsilon \sim N(0,1)$. The mediator</span>
+<span id="cb29-186"><a href="#cb29-186" aria-hidden="true" tabindex="-1"></a>depends on $A$ alone and the outcome depends on $M$ and $U$ but not directly on</span>
+<span id="cb29-187"><a href="#cb29-187" aria-hidden="true" tabindex="-1"></a>$A$, which is what the front-door criterion requires.</span>
+<span id="cb29-188"><a href="#cb29-188" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-189"><a href="#cb29-189" aria-hidden="true" tabindex="-1"></a>The truth follows from the DGP. Intervening on $A$ changes $Y$ only through</span>
+<span id="cb29-190"><a href="#cb29-190" aria-hidden="true" tabindex="-1"></a>$M$, so the ACE is $1.5 \times <span class="co">[</span><span class="ot">P(M=1 \mid A=1) - P(M=1 \mid A=0)</span><span class="co">]</span></span>
+<span id="cb29-191"><a href="#cb29-191" aria-hidden="true" tabindex="-1"></a>= 1.5 \times <span class="co">[</span><span class="ot">\Lambda(2.5) - \Lambda(0.5)</span><span class="co">]</span> = 1.5 \times 0.302 = 0.453$.</span>
+<span id="cb29-192"><a href="#cb29-192" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-195"><a href="#cb29-195" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb29-196"><a href="#cb29-196" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: frontdoor-sim</span></span>
+<span id="cb29-197"><a href="#cb29-197" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb29-198"><a href="#cb29-198" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-199"><a href="#cb29-199" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">2</span>)</span>
+<span id="cb29-200"><a href="#cb29-200" aria-hidden="true" tabindex="-1"></a>n     <span class="ot">&lt;-</span> <span class="dv">3000</span></span>
+<span id="cb29-201"><a href="#cb29-201" aria-hidden="true" tabindex="-1"></a>U     <span class="ot">&lt;-</span> <span class="fu">rnorm</span>(n)                                     <span class="co"># unmeasured confounder</span></span>
+<span id="cb29-202"><a href="#cb29-202" aria-hidden="true" tabindex="-1"></a>A_fd  <span class="ot">&lt;-</span> <span class="fu">as.numeric</span>(<span class="fu">runif</span>(n) <span class="sc">&lt;</span> <span class="dv">1</span> <span class="sc">/</span> (<span class="dv">1</span> <span class="sc">+</span> <span class="fu">exp</span>(<span class="sc">-</span>U)))     <span class="co"># A depends on U</span></span>
+<span id="cb29-203"><a href="#cb29-203" aria-hidden="true" tabindex="-1"></a>M_fd  <span class="ot">&lt;-</span> <span class="fu">as.numeric</span>(<span class="fu">runif</span>(n) <span class="sc">&lt;</span> <span class="dv">1</span> <span class="sc">/</span> (<span class="dv">1</span> <span class="sc">+</span> <span class="fu">exp</span>(<span class="sc">-</span>(<span class="fl">0.5</span> <span class="sc">+</span> <span class="dv">2</span> <span class="sc">*</span> A_fd))))  <span class="co"># M depends on A only</span></span>
+<span id="cb29-204"><a href="#cb29-204" aria-hidden="true" tabindex="-1"></a>Y_fd  <span class="ot">&lt;-</span> <span class="fl">1.5</span> <span class="sc">*</span> M_fd <span class="sc">+</span> <span class="dv">2</span> <span class="sc">*</span> U <span class="sc">+</span> <span class="fl">0.5</span> <span class="sc">*</span> <span class="fu">rnorm</span>(n)          <span class="co"># Y depends on M and U</span></span>
+<span id="cb29-205"><a href="#cb29-205" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-206"><a href="#cb29-206" aria-hidden="true" tabindex="-1"></a><span class="co"># True ACE: E[Y | do(A=1)] - E[Y | do(A=0)]</span></span>
+<span id="cb29-207"><a href="#cb29-207" aria-hidden="true" tabindex="-1"></a><span class="co"># = 1.5 * (E[M | A=1] - E[M | A=0])</span></span>
+<span id="cb29-208"><a href="#cb29-208" aria-hidden="true" tabindex="-1"></a>true_EMA1  <span class="ot">&lt;-</span> <span class="dv">1</span> <span class="sc">/</span> (<span class="dv">1</span> <span class="sc">+</span> <span class="fu">exp</span>(<span class="sc">-</span>(<span class="fl">0.5</span> <span class="sc">+</span> <span class="dv">2</span>)))   <span class="co"># scalar P(M=1 | A=1)</span></span>
+<span id="cb29-209"><a href="#cb29-209" aria-hidden="true" tabindex="-1"></a>true_EMA0  <span class="ot">&lt;-</span> <span class="dv">1</span> <span class="sc">/</span> (<span class="dv">1</span> <span class="sc">+</span> <span class="fu">exp</span>(<span class="sc">-</span><span class="fl">0.5</span>))         <span class="co"># scalar P(M=1 | A=0)</span></span>
+<span id="cb29-210"><a href="#cb29-210" aria-hidden="true" tabindex="-1"></a>true_ace_fd <span class="ot">&lt;-</span> <span class="fl">1.5</span> <span class="sc">*</span> (true_EMA1 <span class="sc">-</span> true_EMA0)</span>
+<span id="cb29-211"><a href="#cb29-211" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"True front-door ACE = %.3f</span><span class="sc">\n</span><span class="st">"</span>, true_ace_fd))</span>
+<span id="cb29-212"><a href="#cb29-212" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-213"><a href="#cb29-213" aria-hidden="true" tabindex="-1"></a>data_fd <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(<span class="at">A =</span> A_fd, <span class="at">M =</span> M_fd, <span class="at">Y =</span> Y_fd)</span>
+<span id="cb29-214"><a href="#cb29-214" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb29-215"><a href="#cb29-215" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-216"><a href="#cb29-216" aria-hidden="true" tabindex="-1"></a>Estimate the front-door functional using the plug-in formula:</span>
+<span id="cb29-217"><a href="#cb29-217" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-220"><a href="#cb29-220" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb29-221"><a href="#cb29-221" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: frontdoor-est</span></span>
+<span id="cb29-222"><a href="#cb29-222" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb29-223"><a href="#cb29-223" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-224"><a href="#cb29-224" aria-hidden="true" tabindex="-1"></a>front_door_ace <span class="ot">&lt;-</span> <span class="cf">function</span>(data) {</span>
+<span id="cb29-225"><a href="#cb29-225" aria-hidden="true" tabindex="-1"></a>  pA <span class="ot">&lt;-</span> <span class="fu">mean</span>(data<span class="sc">$</span>A)</span>
+<span id="cb29-226"><a href="#cb29-226" aria-hidden="true" tabindex="-1"></a>  pM_given_A <span class="ot">&lt;-</span> <span class="fu">prop.table</span>(<span class="fu">table</span>(data<span class="sc">$</span>A, data<span class="sc">$</span>M), <span class="at">margin =</span> <span class="dv">1</span>)</span>
+<span id="cb29-227"><a href="#cb29-227" aria-hidden="true" tabindex="-1"></a>  pY_given_AM <span class="ot">&lt;-</span> <span class="fu">with</span>(data, <span class="fu">tapply</span>(Y, <span class="fu">list</span>(A, M), mean))</span>
+<span id="cb29-228"><a href="#cb29-228" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-229"><a href="#cb29-229" aria-hidden="true" tabindex="-1"></a>  ey_do <span class="ot">&lt;-</span> <span class="cf">function</span>(a) {</span>
+<span id="cb29-230"><a href="#cb29-230" aria-hidden="true" tabindex="-1"></a>    <span class="fu">sum</span>(<span class="fu">sapply</span>(<span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">1</span>), <span class="cf">function</span>(m) {</span>
+<span id="cb29-231"><a href="#cb29-231" aria-hidden="true" tabindex="-1"></a>      p_m_given_a <span class="ot">&lt;-</span> pM_given_A[<span class="fu">as.character</span>(a), <span class="fu">as.character</span>(m)]</span>
+<span id="cb29-232"><a href="#cb29-232" aria-hidden="true" tabindex="-1"></a>      inner <span class="ot">&lt;-</span> <span class="fu">sum</span>(<span class="fu">sapply</span>(<span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">1</span>), <span class="cf">function</span>(ap)</span>
+<span id="cb29-233"><a href="#cb29-233" aria-hidden="true" tabindex="-1"></a>        pY_given_AM[<span class="fu">as.character</span>(ap), <span class="fu">as.character</span>(m)] <span class="sc">*</span></span>
+<span id="cb29-234"><a href="#cb29-234" aria-hidden="true" tabindex="-1"></a>          <span class="fu">ifelse</span>(ap <span class="sc">==</span> <span class="dv">1</span>, pA, <span class="dv">1</span> <span class="sc">-</span> pA)))</span>
+<span id="cb29-235"><a href="#cb29-235" aria-hidden="true" tabindex="-1"></a>      p_m_given_a <span class="sc">*</span> inner</span>
+<span id="cb29-236"><a href="#cb29-236" aria-hidden="true" tabindex="-1"></a>    }))</span>
+<span id="cb29-237"><a href="#cb29-237" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb29-238"><a href="#cb29-238" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ey_do</span>(<span class="dv">1</span>) <span class="sc">-</span> <span class="fu">ey_do</span>(<span class="dv">0</span>)</span>
+<span id="cb29-239"><a href="#cb29-239" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb29-240"><a href="#cb29-240" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-241"><a href="#cb29-241" aria-hidden="true" tabindex="-1"></a>est_fd <span class="ot">&lt;-</span> <span class="fu">front_door_ace</span>(data_fd)</span>
+<span id="cb29-242"><a href="#cb29-242" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-243"><a href="#cb29-243" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">77</span>)</span>
+<span id="cb29-244"><a href="#cb29-244" aria-hidden="true" tabindex="-1"></a>boot_fd <span class="ot">&lt;-</span> <span class="fu">replicate</span>(<span class="dv">500</span>, {</span>
+<span id="cb29-245"><a href="#cb29-245" aria-hidden="true" tabindex="-1"></a>  idx <span class="ot">&lt;-</span> <span class="fu">sample.int</span>(<span class="fu">nrow</span>(data_fd), <span class="at">replace =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb29-246"><a href="#cb29-246" aria-hidden="true" tabindex="-1"></a>  <span class="fu">front_door_ace</span>(data_fd[idx, ])</span>
+<span id="cb29-247"><a href="#cb29-247" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb29-248"><a href="#cb29-248" aria-hidden="true" tabindex="-1"></a>ci_fd  <span class="ot">&lt;-</span> <span class="fu">quantile</span>(boot_fd, <span class="fu">c</span>(<span class="fl">0.025</span>, <span class="fl">0.975</span>))</span>
+<span id="cb29-249"><a href="#cb29-249" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-250"><a href="#cb29-250" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"Front-door ACE: %.3f  [95%% CI: %.3f, %.3f]</span><span class="sc">\n</span><span class="st">"</span>,</span>
+<span id="cb29-251"><a href="#cb29-251" aria-hidden="true" tabindex="-1"></a>            est_fd, ci_fd[<span class="dv">1</span>], ci_fd[<span class="dv">2</span>]))</span>
+<span id="cb29-252"><a href="#cb29-252" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-253"><a href="#cb29-253" aria-hidden="true" tabindex="-1"></a><span class="co"># Naïve mean difference for comparison</span></span>
+<span id="cb29-254"><a href="#cb29-254" aria-hidden="true" tabindex="-1"></a>naive_ace <span class="ot">&lt;-</span> <span class="fu">mean</span>(Y_fd[A_fd <span class="sc">==</span> <span class="dv">1</span>]) <span class="sc">-</span> <span class="fu">mean</span>(Y_fd[A_fd <span class="sc">==</span> <span class="dv">0</span>])</span>
+<span id="cb29-255"><a href="#cb29-255" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"Naïve mean difference (biased!): %.3f</span><span class="sc">\n</span><span class="st">"</span>, naive_ace))</span>
+<span id="cb29-256"><a href="#cb29-256" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"True ACE:                        %.3f</span><span class="sc">\n</span><span class="st">"</span>, true_ace_fd))</span>
+<span id="cb29-257"><a href="#cb29-257" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb29-258"><a href="#cb29-258" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-259"><a href="#cb29-259" aria-hidden="true" tabindex="-1"></a>The front-door estimate is 0.499 with a 95% bootstrap interval of</span>
+<span id="cb29-260"><a href="#cb29-260" aria-hidden="true" tabindex="-1"></a>$<span class="co">[</span><span class="ot">0.432, 0.577</span><span class="co">]</span>$, which covers the true 0.453. The naive mean difference is</span>
+<span id="cb29-261"><a href="#cb29-261" aria-hidden="true" tabindex="-1"></a>2.083 --- more than four times the truth, and outside the front-door interval</span>
+<span id="cb29-262"><a href="#cb29-262" aria-hidden="true" tabindex="-1"></a>by a factor of four. The formula recovers the effect even though $U$ is never</span>
+<span id="cb29-263"><a href="#cb29-263" aria-hidden="true" tabindex="-1"></a>measured; the naive comparison is picking up the path through $U$, which enters</span>
+<span id="cb29-264"><a href="#cb29-264" aria-hidden="true" tabindex="-1"></a>the outcome with coefficient 2 and the treatment through the logit.</span>
+<span id="cb29-265"><a href="#cb29-265" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-266"><a href="#cb29-266" aria-hidden="true" tabindex="-1"></a>The bias here is far larger than in the front-door example of the</span>
+<span id="cb29-267"><a href="#cb29-267" aria-hidden="true" tabindex="-1"></a><span class="co">[</span><span class="ot">graphs chapter</span><span class="co">](graphs-identification-estimation.qmd)</span>, where the naive</span>
+<span id="cb29-268"><a href="#cb29-268" aria-hidden="true" tabindex="-1"></a>contrast was 0.14 against a truth of 0.055. The difference is the strength of</span>
+<span id="cb29-269"><a href="#cb29-269" aria-hidden="true" tabindex="-1"></a>the confounding: $U$ enters $Y$ with coefficient 2 here against 0.7 there.</span>
+<span id="cb29-270"><a href="#cb29-270" aria-hidden="true" tabindex="-1"></a>Nothing about the front-door formula changes; what changes is how much work it</span>
+<span id="cb29-271"><a href="#cb29-271" aria-hidden="true" tabindex="-1"></a>is doing.</span>
+<span id="cb29-272"><a href="#cb29-272" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-273"><a href="#cb29-273" aria-hidden="true" tabindex="-1"></a><span class="fu">## When identification fails</span></span>
+<span id="cb29-274"><a href="#cb29-274" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-275"><a href="#cb29-275" aria-hidden="true" tabindex="-1"></a>If we observe only $A$ and $Y$ in the preceding example, the causal path through the unobserved mediator still exists. Its latent projection has a directed edge $A\to Y$ as well as the confounding edge $A\leftrightarrow Y$. In this bow graph the observed distribution of $A$ and $Y$ alone does not identify the total effect.</span>
+<span id="cb29-276"><a href="#cb29-276" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-279"><a href="#cb29-279" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb29-280"><a href="#cb29-280" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: not-identified</span></span>
+<span id="cb29-281"><a href="#cb29-281" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb29-282"><a href="#cb29-282" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-283"><a href="#cb29-283" aria-hidden="true" tabindex="-1"></a><span class="co"># A → Y with unmeasured confounding (A &lt;-&gt; Y) and no mediator: the "bow"</span></span>
+<span id="cb29-284"><a href="#cb29-284" aria-hidden="true" tabindex="-1"></a><span class="co"># graph needs THREE igraph edges — the directed A → Y plus the</span></span>
+<span id="cb29-285"><a href="#cb29-285" aria-hidden="true" tabindex="-1"></a><span class="co"># bidirected pair (encoded as two opposite edges marked "U").</span></span>
+<span id="cb29-286"><a href="#cb29-286" aria-hidden="true" tabindex="-1"></a><span class="co"># graph_from_literal() silently collapses a duplicated A -+ Y, so we</span></span>
+<span id="cb29-287"><a href="#cb29-287" aria-hidden="true" tabindex="-1"></a><span class="co"># build the multigraph with make_graph().</span></span>
+<span id="cb29-288"><a href="#cb29-288" aria-hidden="true" tabindex="-1"></a>g_unident_ig <span class="ot">&lt;-</span> <span class="fu">make_graph</span>(<span class="fu">c</span>(<span class="st">"A"</span>,<span class="st">"Y"</span>,  <span class="st">"A"</span>,<span class="st">"Y"</span>,  <span class="st">"Y"</span>,<span class="st">"A"</span>), <span class="at">directed =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb29-289"><a href="#cb29-289" aria-hidden="true" tabindex="-1"></a><span class="co"># make_graph() preserves the literal edge order given above (unlike</span></span>
+<span id="cb29-290"><a href="#cb29-290" aria-hidden="true" tabindex="-1"></a><span class="co"># graph_from_literal(), which re-sorts), so index 2:3 is reliable as long as</span></span>
+<span id="cb29-291"><a href="#cb29-291" aria-hidden="true" tabindex="-1"></a><span class="co"># the c(...) vector above isn't reordered -- mark by endpoint pair anyway so</span></span>
+<span id="cb29-292"><a href="#cb29-292" aria-hidden="true" tabindex="-1"></a><span class="co"># a future edit to that vector can't silently mismark the real A-&gt;Y edge.</span></span>
+<span id="cb29-293"><a href="#cb29-293" aria-hidden="true" tabindex="-1"></a>edge_ends <span class="ot">&lt;-</span> <span class="fu">ends</span>(g_unident_ig, <span class="fu">E</span>(g_unident_ig))</span>
+<span id="cb29-294"><a href="#cb29-294" aria-hidden="true" tabindex="-1"></a><span class="co"># The first A-&gt;Y edge is the real causal edge; the second (a duplicate,</span></span>
+<span id="cb29-295"><a href="#cb29-295" aria-hidden="true" tabindex="-1"></a><span class="co"># per `duplicated()`) together with Y-&gt;A forms the bidirected U pair.</span></span>
+<span id="cb29-296"><a href="#cb29-296" aria-hidden="true" tabindex="-1"></a>u_edges <span class="ot">&lt;-</span> <span class="fu">which</span>(((edge_ends[,<span class="dv">1</span>]<span class="sc">==</span><span class="st">"A"</span> <span class="sc">&amp;</span> edge_ends[,<span class="dv">2</span>]<span class="sc">==</span><span class="st">"Y"</span>) <span class="sc">&amp;</span> <span class="fu">duplicated</span>(edge_ends)) <span class="sc">|</span></span>
+<span id="cb29-297"><a href="#cb29-297" aria-hidden="true" tabindex="-1"></a>                  (edge_ends[,<span class="dv">1</span>]<span class="sc">==</span><span class="st">"Y"</span> <span class="sc">&amp;</span> edge_ends[,<span class="dv">2</span>]<span class="sc">==</span><span class="st">"A"</span>))</span>
+<span id="cb29-298"><a href="#cb29-298" aria-hidden="true" tabindex="-1"></a>g_unident_ig <span class="ot">&lt;-</span> <span class="fu">set_edge_attr</span>(g_unident_ig, <span class="st">"description"</span>,</span>
+<span id="cb29-299"><a href="#cb29-299" aria-hidden="true" tabindex="-1"></a>                               <span class="at">index =</span> u_edges, <span class="at">value =</span> <span class="st">"U"</span>)</span>
+<span id="cb29-300"><a href="#cb29-300" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-301"><a href="#cb29-301" aria-hidden="true" tabindex="-1"></a>result <span class="ot">&lt;-</span> <span class="fu">tryCatch</span>(</span>
+<span id="cb29-302"><a href="#cb29-302" aria-hidden="true" tabindex="-1"></a>  <span class="fu">causal.effect</span>(<span class="at">y =</span> <span class="st">"Y"</span>, <span class="at">x =</span> <span class="st">"A"</span>, <span class="at">G =</span> g_unident_ig, <span class="at">simp =</span> <span class="cn">TRUE</span>),</span>
+<span id="cb29-303"><a href="#cb29-303" aria-hidden="true" tabindex="-1"></a>  <span class="at">error =</span> <span class="cf">function</span>(e) <span class="fu">conditionMessage</span>(e)</span>
+<span id="cb29-304"><a href="#cb29-304" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb29-305"><a href="#cb29-305" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">"Result from causal.effect:</span><span class="sc">\n</span><span class="st">"</span>, result, <span class="st">"</span><span class="sc">\n</span><span class="st">"</span>)</span>
+<span id="cb29-306"><a href="#cb29-306" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb29-307"><a href="#cb29-307" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-308"><a href="#cb29-308" aria-hidden="true" tabindex="-1"></a><span class="in">`causaleffect`</span> raises an error, printed above as "Not identifiable.", which the</span>
+<span id="cb29-309"><a href="#cb29-309" aria-hidden="true" tabindex="-1"></a><span class="in">`tryCatch`</span> captures. This is a useful failure. The algorithm did not return a</span>
+<span id="cb29-310"><a href="#cb29-310" aria-hidden="true" tabindex="-1"></a>formula that would quietly estimate the wrong thing; it reported that no</span>
+<span id="cb29-311"><a href="#cb29-311" aria-hidden="true" tabindex="-1"></a>function of the observed distribution equals the causal effect under this</span>
+<span id="cb29-312"><a href="#cb29-312" aria-hidden="true" tabindex="-1"></a>graph. No amount of data helps, because the obstacle is the graph and not the</span>
+<span id="cb29-313"><a href="#cb29-313" aria-hidden="true" tabindex="-1"></a>sample size.</span>
+<span id="cb29-314"><a href="#cb29-314" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-315"><a href="#cb29-315" aria-hidden="true" tabindex="-1"></a>The honest response in applied work is to report the</span>
+<span id="cb29-316"><a href="#cb29-316" aria-hidden="true" tabindex="-1"></a>non-identifiability, then either:</span>
+<span id="cb29-317"><a href="#cb29-317" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-318"><a href="#cb29-318" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>Find additional variables that close the unmeasured-confounding paths</span>
+<span id="cb29-319"><a href="#cb29-319" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>Apply sensitivity analysis to bound the effect under maintained assumptions</span>
+<span id="cb29-320"><a href="#cb29-320" aria-hidden="true" tabindex="-1"></a><span class="ss">3. </span>Find an instrumental variable for a LATE-style identification (IV chapter)</span>
+<span id="cb29-321"><a href="#cb29-321" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-322"><a href="#cb29-322" aria-hidden="true" tabindex="-1"></a>Saying that the hidden confounding is probably small is sensitivity analysis,</span>
+<span id="cb29-323"><a href="#cb29-323" aria-hidden="true" tabindex="-1"></a>not identification.</span>
+<span id="cb29-324"><a href="#cb29-324" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-325"><a href="#cb29-325" aria-hidden="true" tabindex="-1"></a><span class="fu">## End-to-end: discover, identify, estimate</span></span>
+<span id="cb29-326"><a href="#cb29-326" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-327"><a href="#cb29-327" aria-hidden="true" tabindex="-1"></a>Discovery algorithms return equivalence classes, not single graphs: a CPDAG's</span>
+<span id="cb29-328"><a href="#cb29-328" aria-hidden="true" tabindex="-1"></a>undirected edge is an unresolved orientation, not a hidden confounder. The sketch</span>
+<span id="cb29-329"><a href="#cb29-329" aria-hidden="true" tabindex="-1"></a>below shows where the hand-off to identification happens and what to check</span>
+<span id="cb29-330"><a href="#cb29-330" aria-hidden="true" tabindex="-1"></a>before it. It is a template and is not run: <span class="in">`data_obs`</span> stands for a data frame</span>
+<span id="cb29-331"><a href="#cb29-331" aria-hidden="true" tabindex="-1"></a>whose columns include the treatment <span class="in">`A`</span>, the outcome <span class="in">`Y`</span> and the covariates.</span>
+<span id="cb29-332"><a href="#cb29-332" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-335"><a href="#cb29-335" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb29-336"><a href="#cb29-336" aria-hidden="true" tabindex="-1"></a><span class="co">#| eval: false</span></span>
+<span id="cb29-337"><a href="#cb29-337" aria-hidden="true" tabindex="-1"></a><span class="co">#| echo: true</span></span>
+<span id="cb29-338"><a href="#cb29-338" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-339"><a href="#cb29-339" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(pcalg)</span>
+<span id="cb29-340"><a href="#cb29-340" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-341"><a href="#cb29-341" aria-hidden="true" tabindex="-1"></a><span class="co"># Step 1: discover the graph (chapters on causal discovery)</span></span>
+<span id="cb29-342"><a href="#cb29-342" aria-hidden="true" tabindex="-1"></a>suffStat <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="at">C =</span> <span class="fu">cor</span>(data_obs), <span class="at">n =</span> <span class="fu">nrow</span>(data_obs))</span>
+<span id="cb29-343"><a href="#cb29-343" aria-hidden="true" tabindex="-1"></a>pc_fit   <span class="ot">&lt;-</span> <span class="fu">pc</span>(suffStat, <span class="at">indepTest =</span> gaussCItest,</span>
+<span id="cb29-344"><a href="#cb29-344" aria-hidden="true" tabindex="-1"></a>               <span class="at">alpha =</span> <span class="fl">0.05</span>, <span class="at">p =</span> <span class="fu">ncol</span>(data_obs))</span>
+<span id="cb29-345"><a href="#cb29-345" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-346"><a href="#cb29-346" aria-hidden="true" tabindex="-1"></a><span class="co"># Step 2: check for backdoor adjustment set using dagitty</span></span>
+<span id="cb29-347"><a href="#cb29-347" aria-hidden="true" tabindex="-1"></a><span class="co"># (convert pcalg CPDAG → dagitty for convenience).</span></span>
+<span id="cb29-348"><a href="#cb29-348" aria-hidden="true" tabindex="-1"></a><span class="co"># </span><span class="al">NOTE</span><span class="co"> the t(): as(graphNEL, "matrix") is from→to, but pcalg2dagitty</span></span>
+<span id="cb29-349"><a href="#cb29-349" aria-hidden="true" tabindex="-1"></a><span class="co"># expects the amat.cpdag coding, which is its transpose — without it</span></span>
+<span id="cb29-350"><a href="#cb29-350" aria-hidden="true" tabindex="-1"></a><span class="co"># every directed edge is silently reversed.</span></span>
+<span id="cb29-351"><a href="#cb29-351" aria-hidden="true" tabindex="-1"></a>g_dag <span class="ot">&lt;-</span> <span class="fu">pcalg2dagitty</span>(<span class="fu">t</span>(<span class="fu">as</span>(pc_fit<span class="sc">@</span>graph, <span class="st">"matrix"</span>)),</span>
+<span id="cb29-352"><a href="#cb29-352" aria-hidden="true" tabindex="-1"></a>                        <span class="fu">colnames</span>(data_obs), <span class="at">type =</span> <span class="st">"cpdag"</span>)</span>
+<span id="cb29-353"><a href="#cb29-353" aria-hidden="true" tabindex="-1"></a>sets  <span class="ot">&lt;-</span> <span class="fu">adjustmentSets</span>(g_dag, <span class="at">exposure =</span> <span class="st">"A"</span>, <span class="at">outcome =</span> <span class="st">"Y"</span>)</span>
+<span id="cb29-354"><a href="#cb29-354" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-355"><a href="#cb29-355" aria-hidden="true" tabindex="-1"></a><span class="co"># Step 3: if an adjustment set is valid for every DAG in the class, estimate</span></span>
+<span id="cb29-356"><a href="#cb29-356" aria-hidden="true" tabindex="-1"></a><span class="co">#         it with AIPW</span></span>
+<span id="cb29-357"><a href="#cb29-357" aria-hidden="true" tabindex="-1"></a><span class="co"># Step 4: if the CPDAG is still unresolved, do NOT hand it to</span></span>
+<span id="cb29-358"><a href="#cb29-358" aria-hidden="true" tabindex="-1"></a><span class="co">#         causaleffect::causal.effect() -- that function expects a specified</span></span>
+<span id="cb29-359"><a href="#cb29-359" aria-hidden="true" tabindex="-1"></a><span class="co">#         DAG/ADMG, and different orientations in the class can imply</span></span>
+<span id="cb29-360"><a href="#cb29-360" aria-hidden="true" tabindex="-1"></a><span class="co">#         different effects, different valid adjustment sets, or a different</span></span>
+<span id="cb29-361"><a href="#cb29-361" aria-hidden="true" tabindex="-1"></a><span class="co">#         identification status. Instead either</span></span>
+<span id="cb29-362"><a href="#cb29-362" aria-hidden="true" tabindex="-1"></a><span class="co">#           (a) orient the remaining edges with background knowledge and then</span></span>
+<span id="cb29-363"><a href="#cb29-363" aria-hidden="true" tabindex="-1"></a><span class="co">#               run ordinary identification, or</span></span>
+<span id="cb29-364"><a href="#cb29-364" aria-hidden="true" tabindex="-1"></a><span class="co">#           (b) report what the whole class permits: pcalg::ida() for</span></span>
+<span id="cb29-365"><a href="#cb29-365" aria-hidden="true" tabindex="-1"></a><span class="co">#               linear-Gaussian total effects, otherwise enumerate the</span></span>
+<span id="cb29-366"><a href="#cb29-366" aria-hidden="true" tabindex="-1"></a><span class="co">#               compatible DAGs and keep only conclusions that hold across</span></span>
+<span id="cb29-367"><a href="#cb29-367" aria-hidden="true" tabindex="-1"></a><span class="co">#               all of them.</span></span>
+<span id="cb29-368"><a href="#cb29-368" aria-hidden="true" tabindex="-1"></a><span class="co"># Step 5: estimate the returned functional by plug-in or regression</span></span>
+<span id="cb29-369"><a href="#cb29-369" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb29-370"><a href="#cb29-370" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-371"><a href="#cb29-371" aria-hidden="true" tabindex="-1"></a>A CPDAG represents a class of DAGs. An adjustment set valid throughout the class can be used directly. One returned set containing no variables means that no covariates need adjustment. A result containing zero sets means the search found no common valid set. In the latter case, orienting an edge arbitrarily can change the effect or its identification.</span>
+<span id="cb29-372"><a href="#cb29-372" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-373"><a href="#cb29-373" aria-hidden="true" tabindex="-1"></a>In applied work, I would not trust the discovered graph blindly. A more</span>
+<span id="cb29-374"><a href="#cb29-374" aria-hidden="true" tabindex="-1"></a>reasonable workflow is:</span>
+<span id="cb29-375"><a href="#cb29-375" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-376"><a href="#cb29-376" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>**Hypothesise** a graph based on subject-matter knowledge</span>
+<span id="cb29-377"><a href="#cb29-377" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>**Discover** a data-driven graph using PC/GES/FCI</span>
+<span id="cb29-378"><a href="#cb29-378" aria-hidden="true" tabindex="-1"></a><span class="ss">3. </span>**Compare** the two — disagreement points to substantive questions</span>
+<span id="cb29-379"><a href="#cb29-379" aria-hidden="true" tabindex="-1"></a><span class="ss">4. </span>**Identify** under both graphs separately</span>
+<span id="cb29-380"><a href="#cb29-380" aria-hidden="true" tabindex="-1"></a><span class="ss">5. </span>**Estimate** under both, and report the range as part of the result</span>
+<span id="cb29-381"><a href="#cb29-381" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-382"><a href="#cb29-382" aria-hidden="true" tabindex="-1"></a>If the estimate changes a lot across plausible graphs, the data alone is not</span>
+<span id="cb29-383"><a href="#cb29-383" aria-hidden="true" tabindex="-1"></a>settling the question.</span>
+<span id="cb29-384"><a href="#cb29-384" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-385"><a href="#cb29-385" aria-hidden="true" tabindex="-1"></a><span class="fu">## What changes after identification</span></span>
+<span id="cb29-386"><a href="#cb29-386" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-387"><a href="#cb29-387" aria-hidden="true" tabindex="-1"></a>Backdoor adjustment is not always available because many realistic DAGs have hidden confounders. Front-door, nested, and general ID algorithms may still identify the effect, although their formulas quickly become difficult to derive by hand.</span>
+<span id="cb29-388"><a href="#cb29-388" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-389"><a href="#cb29-389" aria-hidden="true" tabindex="-1"></a>Identification tells us which observed-data functional equals the causal effect. We can estimate a backdoor functional by standardization, weighting or AIPW. For the front-door example we instead fit the treatment–mediator probabilities and the outcome means required by its functional. We choose an estimator after specifying that target.</span>
+<span id="cb29-390"><a href="#cb29-390" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-391"><a href="#cb29-391" aria-hidden="true" tabindex="-1"></a><span class="fu">## Summary</span></span>
+<span id="cb29-392"><a href="#cb29-392" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-393"><a href="#cb29-393" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>A graph is not an estimate. Identification is the bridge.</span>
+<span id="cb29-394"><a href="#cb29-394" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span><span class="in">`dagitty`</span> handles backdoor and front-door checks; <span class="in">`causaleffect`</span> handles</span>
+<span id="cb29-395"><a href="#cb29-395" aria-hidden="true" tabindex="-1"></a>  general ADMG identification.</span>
+<span id="cb29-396"><a href="#cb29-396" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Backdoor effects can be estimated with AIPW.</span>
+<span id="cb29-397"><a href="#cb29-397" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Front-door effects require estimating the front-door functional.</span>
+<span id="cb29-398"><a href="#cb29-398" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>If the effect is not identified, report that instead of forcing a biased</span>
+<span id="cb29-399"><a href="#cb29-399" aria-hidden="true" tabindex="-1"></a>  regression estimate.</span>
 </code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
 </div></div></div></div></div>
 </div> <!-- /content -->

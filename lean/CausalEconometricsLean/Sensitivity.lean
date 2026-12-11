@@ -167,6 +167,26 @@ theorem confidenceWorstOutcomeStrength (d k : ℝ) (hd : 0 < d) (hk : 0 ≤ k) :
     field_simp [(Real.sqrt_pos.mpr pos).ne']
     nlinarith [Real.sq_sqrt hd.le,Real.sq_sqrt pos.le]
 
+/-- Minimum treatment-side strength for the adverse lower confidence limit
+to reach zero when the outcome-side partial R-squared is unrestricted. -/
+theorem confidenceTreatmentThreshold (s d k : ℝ) (hs : 0 ≤ s)
+    (hd : 0 < d) (hu : d < 1) (hk : 0 ≤ k) :
+    (∃ y ∈ Set.Icc (0 : ℝ) 1, s * Real.sqrt (1-d) ≤
+      Real.sqrt d * Real.sqrt y + k * Real.sqrt (1-y)) ↔
+      (s^2-k^2)/(1+s^2) ≤ d := by
+  obtain ⟨upper,y,hy,_,attain⟩ := confidenceWorstOutcomeStrength d k hd hk
+  have red : (∃ z ∈ Set.Icc (0 : ℝ) 1, s * Real.sqrt (1-d) ≤
+      Real.sqrt d * Real.sqrt z + k * Real.sqrt (1-z)) ↔
+      s * Real.sqrt (1-d) ≤ Real.sqrt (d+k^2) :=
+    ⟨fun ⟨z,hz,h⟩ => h.trans (upper z hz),fun h => ⟨y,hy,h.trans_eq attain.symm⟩⟩
+  rw [red,div_le_iff₀ (by positivity : 0 < 1+s^2)]
+  have sqL := Real.sq_sqrt (sub_nonneg.mpr hu.le)
+  have sqR := Real.sq_sqrt (by positivity : 0 ≤ d+k^2)
+  have posL := mul_nonneg hs (Real.sqrt_nonneg (1-d))
+  have posR := Real.sqrt_nonneg (d+k^2)
+  rw [← sq_le_sq₀ posL posR,mul_pow,sqL,sqR]
+  constructor <;> intro h <;> nlinarith
+
 /-- Chapter 5, Manski bounds. With p the treated share, b is the observed
 treated contribution minus the observed control contribution. The two free
 means u and v belong to the missing potential-outcome arms. -/

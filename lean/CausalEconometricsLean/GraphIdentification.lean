@@ -862,4 +862,43 @@ theorem independentParityContrast (rates : List ℝ) (a b : ℝ) :
     dsimp [flip]
     ring
 
+/-- Apply a shared independent root flip and then a shared positive
+conditional routing kernel. The two extended observational tables agree
+entry by entry and every joint cell has strictly positive mass. -/
+theorem randomizedDistrictJointLaw {I R : Type*} [Fintype I] [DecidableEq I]
+    (roots : Finset I) (r : I) (hr : r ∈ roots)
+    (P Q : (I → ZMod 2) → ℚ) (same : P = Q) (nonneg : ∀ w, 0 ≤ P w)
+    (support : ∀ w, (∑ i ∈ roots, w i) = 0 → 0 < P w)
+    (flip : ZMod 2 → ℚ) (flipPos : ∀ b, 0 < flip b)
+    (route : (I → ZMod 2) → R → ℚ) (routePos : ∀ w t, 0 < route w t) :
+    let joint := fun (p : (I → ZMod 2) → ℚ) w t =>
+      (∑ b, flip b * p (fun i => w i - if i = r then b else 0)) * route w t
+    joint P = joint Q ∧ ∀ w t, 0 < joint P w t := by
+  intro joint
+  refine ⟨congrArg joint same, ?_⟩
+  intro w t
+  apply mul_pos _ (routePos w t)
+  apply Finset.sum_pos'
+  · intro b _
+    exact mul_nonneg (flipPos b).le (nonneg _)
+  · let b := ∑ i ∈ roots, w i
+    refine ⟨b, Finset.mem_univ _, mul_pos (flipPos b) (support _ ?_)⟩
+    simp [Finset.sum_sub_distrib, hr, b]
+
+/-- A bijective forest response transports the local noise distribution
+to a normalized positive kernel conditional on each source vector. -/
+theorem noisyForestConditionalLaw {V : Type*} [Fintype V] [DecidableEq V]
+    (next : V → Option V) (rank : V → Nat)
+    (order : ∀ u v, next u = some v → rank u < rank v) (src : V → ZMod 2)
+    (mass : (V → ZMod 2) → ℚ) (positive : ∀ n, 0 < mass n) (total : ∑ n, mass n = 1) :
+    ∃ kernel : (V → ZMod 2) → ℚ, (∀ w, 0 < kernel w) ∧ (∑ w, kernel w = 1) ∧
+      ∀ n, kernel (forestResponse next rank order (fun v => src v + n v)) = mass n := by
+  classical
+  let run := fun n : V → ZMod 2 => forestResponse next rank order (fun v => src v + n v)
+  let e := Equiv.ofBijective run (noisyForestChannel next rank order src).1
+  refine ⟨fun w => mass (e.symm w), fun _ => positive _, (e.symm.sum_comp mass).trans total, ?_⟩
+  intro n
+  change mass (e.symm (e n)) = mass n
+  rw [e.symm_apply_apply]
+
 end CausalEconometrics.GraphIdentification

@@ -971,4 +971,42 @@ theorem coupledForestIntervention {V : Type*} [Fintype V] [DecidableEq V]
     funext v
     exact Prod.ext (congrFun first v) (congrFun second v)
 
+/-- The joint probability of independent binary flips and its signed parity
+moment. Positive flip and retention probabilities give full support. -/
+theorem independentNoiseParity {V : Type*} [Fintype V] [DecidableEq V] (ε : V → ℚ)
+    (rates : ∀ v, 0 < ε v ∧ ε v < 1) :
+    let weight := fun v (b : ZMod 2) => if b = 0 then 1-ε v else ε v
+    let mass := fun (n : V → ZMod 2) => ∏ v, weight v (n v)
+    let sign := fun (b : ZMod 2) => if b = 0 then (1 : ℚ) else -1
+    (∀ n, 0 < mass n) ∧ (∑ n, mass n = 1) ∧
+      ∑ n, mass n * sign (∑ v, n v) = ∏ v, (1-2*ε v) := by
+  classical
+  intro weight mass sign
+  have splitSum (f : ZMod 2 → ℚ) : ∑ b, f b = f 0 + f 1 := by
+    change ∑ b : Fin 2, f b = _
+    rw [Fin.sum_univ_two]
+  have mulSign (b c : ZMod 2) : sign (b+c) = sign b * sign c := by
+    have two : (2 : ZMod 2) = 0 := rfl
+    fin_cases b <;> fin_cases c <;> norm_num [sign,two]
+    exact two
+  have factor (n : V → ZMod 2) (s : Finset V) :
+      sign (∑ v ∈ s, n v) = ∏ v ∈ s, sign (n v) := by
+    induction s using Finset.induction_on with
+    | empty => simp [sign]
+    | insert v s hv ih => simp [hv,mulSign,ih]
+  refine ⟨fun n => Finset.prod_pos (fun v _ => ?_), ?_, ?_⟩
+  · dsimp [weight]
+    split <;> linarith [(rates v).1,(rates v).2]
+  · change ∑ n : V → ZMod 2, ∏ v, weight v (n v) = 1
+    rw [← Fintype.prod_sum]
+    simp [splitSum,weight]
+  · change ∑ n : V → ZMod 2, (∏ v, weight v (n v)) * sign (∑ v, n v) = _
+    simp_rw [fun n => factor n Finset.univ, ← Finset.prod_mul_distrib]
+    rw [← Fintype.prod_sum (fun v b => weight v b * sign b)]
+    apply Finset.prod_congr rfl
+    intro v _
+    rw [splitSum]
+    simp [sign,weight]
+    ring
+
 end CausalEconometrics.GraphIdentification

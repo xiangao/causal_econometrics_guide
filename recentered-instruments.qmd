@@ -475,9 +475,7 @@ $e_\ell(b)$ on $B_\ell$ and the controls, including the design's $\mu_\ell$.
 We recompute $B_\ell$ and $\theta(b)$ under 1,999 reshuffles permitted by the
 design, holding $e_\ell(b)$ fixed. The p-value for $b$ is the share of
 reshuffles, counting the observed one, whose $|\theta(b)|$ is at least the
-observed value. The 95% interval collects the values of $b$ whose p-value is
-above 0.05. At the IV estimate $\theta$ is zero, so the interval contains the
-estimate, and the test does not need a strong first stage. It does need the
+observed value. The 95% confidence set collects the values of $b$ whose p-value is above 0.05. We evaluate it on a grid from −1.5 to 1 in steps of 0.001 and count the runs of consecutive accepted grid points before interpreting the endpoints. At the IV estimate $\theta$ is zero, so the test accepts that value even if it falls between grid points, and the test does not need a strong first stage. It does need the
 reshuffles to be equally likely given the errors, which is a little more than
 @eq-ri-exog. The reshuffles are stored in the data folder, so both books use
 the same ones.
@@ -509,8 +507,11 @@ ri_test <- function(W, perm) {
     theta <- function(m) abs(m[, 1] - b * m[, 2]) / m[, 3]
     (1 + sum(theta(sims) >= theta(rbind(obs)))) / (nrow(sims) + 1)
   })
-  ok <- b_grid[p_val > 0.05]
-  c(lo = min(ok), hi = max(ok), p0 = p_val[b_grid == 0])
+  accepted <- which(p_val > 0.05)
+  if (!length(accepted)) return(c(lo = NA_real_, hi = NA_real_, runs = 0, p0 = p_val[b_grid == 0]))
+  ok <- b_grid[accepted]
+  c(lo = min(ok), hi = max(ok), runs = 1 + sum(diff(accepted) > 1),
+    p0 = p_val[b_grid == 0])
 }
 ri <- mapply(ri_test, W, perms)
 
@@ -518,14 +519,14 @@ tibble(design   = c("Design 1 (S x period)", "Design 2 (sector means)"),
        estimate = sapply(fits[3:4], \(f) coef(f)["fit_shock"]),
        state_lo = estimate - 1.96 * sapply(fits[3:4], \(f) se(f)["fit_shock"]),
        state_hi = estimate + 1.96 * sapply(fits[3:4], \(f) se(f)["fit_shock"]),
-       ri_lo = ri["lo", ], ri_hi = ri["hi", ], ri_p0 = ri["p0", ]) |>
+       ri_lo = ri["lo", ], ri_hi = ri["hi", ], grid_runs = ri["runs", ], ri_p0 = ri["p0", ]) |>
   kable(digits = 3)
 ```
 
-The intervals that reshuffle the shocks are wider than the clustered ones.
+Both designs give a single run of accepted grid points. The resulting ranges are wider than the state-clustered intervals.
 Under design 1 the interval runs from −0.526 to −0.016, against −0.438 to
-−0.096 with state clustering, and the p-value for no effect is 0.036. Under
-design 2 it runs from −0.418 to 0.107, and the p-value is 0.226. With the
+−0.096 with state clustering, and the p-value for no effect is 0.0365. Under
+design 2 it runs from −0.418 to 0.107, and the p-value is 0.2265. With the
 design's own inference, design 1 still finds a negative effect at the 5%
 level, but its interval nearly reaches zero, and design 2 cannot rule out no
 effect.

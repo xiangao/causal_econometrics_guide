@@ -115,6 +115,26 @@ theorem transportedPopulationATE {Ω S : Type*} [MeasurableSpace Ω] [Measurable
   rw [integral_sub (hy true) (hy false), integral_sub (finite true) (finite false),
     mean true, mean false]
 
+open MeasureTheory in
+/-- Standardize each threshold event to recover the entire marginal CDF.
+The joint distribution of the two potential outcomes is not an input. -/
+theorem transportedOutcomeCDF {Ω S : Type*} [MeasurableSpace Ω] [MeasurableSpace S]
+    (target arm : Measure Ω) [IsProbabilityMeasure target] [IsProbabilityMeasure arm]
+    (profile : Ω → S) (hx : Measurable profile) (y : Ω → ℝ) (hy : Measurable y)
+    (observed reference : ℝ → S → ℝ) (hm : ∀ t, Measurable (reference t))
+    (overlap : target.map profile ≪ arm.map profile)
+    (version : ∀ t, observed t =ᵐ[arm.map profile] reference t)
+    (exchange : ∀ t : ℝ, target[({ω | y ω ≤ t} : Set Ω).indicator (1 : Ω → ℝ) |
+      MeasurableSpace.comap profile ‹MeasurableSpace S›] =ᵐ[target]
+      fun ω => reference t (profile ω)) :
+    (fun t : ℝ => target.real {ω | y ω ≤ t}) =
+      fun t => ∫ x, observed t x ∂(target.map profile) := by
+  funext t
+  have event : MeasurableSet {ω | y ω ≤ t} := measurableSet_le hy measurable_const
+  rw [← integral_indicator_one event]
+  exact transportedControlMean target arm profile hx _ _ _ (hm t) overlap (version t)
+    (exchange t) ((integrable_const (1 : ℝ)).indicator event)
+
 /-- Equations 12–13 for finite profiles. Exchangeability identifies each
 arm's population outcome total from its observed mean on target support. -/
 theorem ateStandardization (mass treated control totalOne totalZero obsOne obsZero : X → ℝ)

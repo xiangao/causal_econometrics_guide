@@ -790,4 +790,30 @@ theorem backDoor {X : Type*} [Fintype X] (p q y : X → ℝ)
   · simp [h]
   · field_simp [h, support x h]
 
+/-- A full even-parity support becomes the entire binary state space
+when a designated parity coordinate receives an independent bit of full support. -/
+theorem randomizedRootSupport {I Z : Type*} [Fintype I] [DecidableEq I]
+    (roots : Finset I) (r : I) (hr : r ∈ roots) (obs : Z → I → ZMod 2)
+    (support : Set.range obs = {w | ∑ i ∈ roots, w i = 0}) :
+    Function.Surjective (fun zb : Z × ZMod 2 => fun i =>
+      obs zb.1 i + if i = r then zb.2 else 0) := by
+  intro w
+  let bit := ∑ i ∈ roots, w i
+  let even := fun i => w i - if i = r then bit else 0
+  have zero : even ∈ Set.range obs := by
+    rw [support]
+    change (∑ i ∈ roots, (w i - if i = r then bit else 0)) = 0
+    simp [Finset.sum_sub_distrib, hr, bit]
+  obtain ⟨z, hz⟩ := zero
+  refine ⟨(z, bit), ?_⟩
+  funext i
+  change obs z i + _ = _
+  rw [hz]
+  exact sub_add_cancel _ _
+
+/-- Independent root flips attenuate a difference in odd-parity probabilities
+by one minus twice the flip probability. -/
+theorem rootFlipContrast (a b ε : ℝ) :
+    (a*(1-ε)+(1-a)*ε) - (b*(1-ε)+(1-b)*ε) = (1-2*ε)*(a-b) := by ring
+
 end CausalEconometrics.GraphIdentification

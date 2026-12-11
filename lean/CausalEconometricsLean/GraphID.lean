@@ -4505,4 +4505,79 @@ theorem districtObservationAverage {g : ADMG} {vs forest : List Nat}
   dsimp [f]
   ring
 
+/-- For fixed primitive inputs, the district and routing equations select
+exactly the observation used in the positive table. Values outside the
+district copy their padding bits. -/
+theorem witnessObservationEquations {g : ADMG} {forest vs domain : List Nat}
+    (m : GraphIdentification.BinaryDistrict (DistrictVertex forest) (DistrictEdge g forest))
+    (sub : forest ⊆ vs) (r : DistrictVertex forest) (sink : m.next r = none)
+    (roots : List Nat) (next : DistrictVertex domain → Option (DistrictVertex domain))
+    (rank : DistrictVertex domain → Nat) (order : ∀ u v, next u = some v → rank u < rank v)
+    (z : DistrictEdge g forest → ZMod 2) (pad : DistrictVertex vs → ZMod 2)
+    (flip : ZMod 2) (noise : DistrictVertex domain → ZMod 2)
+    (w : DistrictVertex vs → ZMod 2) (t : DistrictVertex domain → ZMod 2) :
+    let incl := fun v : DistrictVertex forest => (⟨v.val,List.mem_toFinset.mpr (sub (List.mem_toFinset.mp v.property))⟩ : DistrictVertex vs)
+    let obs := fun v => fullDistrictObservation m (z,pad) v + if v = incl r then flip else 0
+    let src := fun v : DistrictVertex forest => ∑ e, z e * ((if m.left e = v then 1 else 0) - (if m.right e = v then 1 else 0))
+    ((∀ v, w (incl v) = (∑ u, if m.next u = some v then w (incl u) else 0) +
+        (src v + if v = r then flip else 0)) ∧
+      (∀ v : DistrictVertex vs, v.val ∉ forest.toFinset → w v = pad v) ∧
+      (∀ v, t v = (∑ u, if next u = some v then t u else 0) + (rootInput roots w v + noise v))) ↔
+      w = obs ∧ t = GraphIdentification.forestResponse next rank order
+        (fun v => rootInput roots obs v + noise v) := by
+  intro incl obs src
+  have within (v : DistrictVertex forest) : obs (incl v) = m.observe z v + if v = r then flip else 0 := by
+    simp [obs,incl,fullDistrictObservation,List.mem_toFinset.mp v.property,Subtype.ext_iff]
+  have outside (v : DistrictVertex vs) (hv : v.val ∉ forest.toFinset) : obs v = pad v := by
+    have ne : v ≠ incl r := fun eq => hv (eq ▸ r.property)
+    have no : v.val ∉ forest := fun h => hv (List.mem_toFinset.mpr h)
+    simp [obs,fullDistrictObservation,no,ne]
+  have first := GraphIdentification.forestSinkLocalFlip m.next m.rank m.ordered r sink src flip
+  have solved : GraphIdentification.forestResponse m.next m.rank m.ordered
+      (fun v => src v + if v = r then flip else 0) = fun v => obs (incl v) := by
+    rw [first]
+    funext v
+    exact (within v).symm
+  rw [GraphIdentification.forestSolution, solved]
+  constructor
+  · rintro ⟨h,padding,route⟩
+    have hw : w = obs := by
+      funext v
+      by_cases hv : v.val ∈ forest.toFinset
+      · exact congrFun h (⟨v.val,hv⟩ : DistrictVertex forest)
+      · exact (padding v hv).trans (outside v hv).symm
+    change w = obs at hw
+    exact ⟨hw,hw ▸ (GraphIdentification.forestSolution ..).mp route⟩
+  · rintro ⟨rfl,rfl⟩
+    exact ⟨rfl,outside,(GraphIdentification.forestSolution ..).mpr rfl⟩
+
+/-- With treatment fixed and the routing forest confined to untreated
+vertices, the cut equations select the exact responses used in noisyQueryRisk. -/
+theorem witnessInterventionEquations {g : ADMG} {forest domain : List Nat}
+    (m : GraphIdentification.BinaryDistrict (DistrictVertex forest) (DistrictEdge g forest))
+    (r : DistrictVertex forest) (sink : m.next r = none) (roots x : List Nat) (free : r.val ∉ x)
+    (next : DistrictVertex domain → Option (DistrictVertex domain))
+    (rank : DistrictVertex domain → Nat) (order : ∀ u v, next u = some v → rank u < rank v)
+    (assigned : Nat → ZMod 2) (z : DistrictEdge g forest → ZMod 2)
+    (flip : ZMod 2) (noise : DistrictVertex domain → ZMod 2)
+    (w : DistrictVertex forest → ZMod 2) (t : DistrictVertex domain → ZMod 2) :
+    let obs := fun v => districtDoResponse m x assigned z v + if v = r then flip else 0
+    let cut := fun u => (m.next u).filter (fun v => !x.contains v.val)
+    let bits := fun v : DistrictVertex forest => if v.val ∈ x then assigned v.val else
+      (∑ e, z e * ((if m.left e = v then 1 else 0) - (if m.right e = v then 1 else 0))) +
+        (if v = r then flip else 0)
+    ((∀ v, w v = (∑ u, if cut u = some v then w u else 0) + bits v) ∧
+      (∀ v, t v = (∑ u, if next u = some v then t u else 0) + (rootInput roots w v + noise v))) ↔
+      w = obs ∧ t = GraphIdentification.forestResponse next rank order
+        (fun v => rootInput roots obs v + noise v) := by
+  intro obs cut bits
+  let ord := fun u v (h : cut u = some v) => m.ordered u v (Option.filter_eq_some.mp h).1
+  rw [GraphIdentification.forestSolution cut m.rank ord, districtDoRootFlip m x assigned z r sink free flip]
+  constructor
+  · rintro ⟨hw,route⟩
+    change w = obs at hw
+    exact ⟨hw,hw ▸ (GraphIdentification.forestSolution ..).mp route⟩
+  · rintro ⟨rfl,rfl⟩
+    exact ⟨rfl,(GraphIdentification.forestSolution ..).mpr rfl⟩
+
 end CausalEconometrics.GraphID

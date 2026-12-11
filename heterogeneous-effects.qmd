@@ -214,8 +214,7 @@ $$
 \text{weights} = (D_i - \hat e(X_i))^2,
 $$ {#eq-heterogeneous-effects-3}
 
-where $\hat m(x) = \mathbb{E}[Y \mid X = x]$ and $\hat e(x) = \mathbb{E}[D \mid X = x]$
-are cross-fitted nuisance estimates. Regressing $\tilde Y$ on $X$ with these
+where $\hat m(x)$ and $\hat e(x)$ are cross-fitted estimates of $\mathbb{E}[Y \mid X=x]$ and $P(D=1\mid X=x)$. Regressing $\tilde Y$ on $X$ with these
 weights gives the CATE estimate.
 
 ```{r}
@@ -253,10 +252,7 @@ cat(sprintf("R-learner CATE correlation with truth: %.3f\n", cor_R))
 The R-learner correlates 0.951, the weakest here. Errors in the nuisance models
 have only second-order effects on the target, which is the theoretical appeal,
 but the pseudo-outcome divides by $D_i - \hat e(X_i)$, and that denominator is
-near zero for any unit whose treatment is well predicted. Those units get
-enormous pseudo-outcomes. The weights $(D_i-\hat e(X_i))^2$ are designed to
-offset exactly that, and they do so in a weighted least-squares sense, but the
-regression target is still much noisier than the T- or X-learner's.
+near zero for any unit whose treatment is well predicted. A small denominator can magnify the pseudo-outcome. Its squared weight cancels that division in the loss: the contribution at candidate effect $t$ is $[Y_i-\hat m(X_i)-(D_i-\hat e(X_i))t]^2$. The observed correlation ranks the fitted learners on this draw; it does not isolate the cause of the difference.
 
 ### DR-learner [@kennedy-2020-optimal-dr]
 
@@ -300,10 +296,7 @@ cor_DR <- cor(tau_DR, tau)
 cat(sprintf("DR-learner CATE correlation with truth: %.3f\n", cor_DR))
 ```
 
-The DR-learner correlates 0.953. Its pseudo-outcome has no random denominator,
-but it does carry the two inverse-probability terms, and like the R-learner it
-cross-fits on two folds, so each nuisance model is trained on 2,500 observations
-rather than 5,000. Both properties cost accuracy at this sample size. The
+The DR-learner correlates 0.953. Its pseudo-outcome divides the treated and control residuals by their respective fitted arm probabilities. Small arm probabilities can amplify these terms. As with the R-learner, each nuisance fit uses 2,500 observations in the two-fold procedure. The
 doubly-robust construction pays off when the nuisance models are wrong, and here
 they are not.
 

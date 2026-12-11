@@ -563,6 +563,37 @@ theorem attValidationSecondMoment (p m b c : ℝ) :
       p*(1-p)*b^2 + (1-p)*m*(1-m)*c^2 := by
   ring
 
+/-- The centered ATT validation error is controlled by squared errors of
+both nuisance fits under a common lower bound on control probabilities. -/
+theorem attValidationVarianceBound (p q m f δ : ℝ) (hδ : 0 < δ)
+    (hp : p ∈ Set.Icc (0 : ℝ) 1) (hm : m ∈ Set.Icc (0 : ℝ) 1)
+    (control : δ ≤ 1-p) (fit : δ ≤ 1-q) :
+    p*(1-p)*((m-f)/(1-q))^2 +
+      (1-p)*m*(1-m)*((p-q)/((1-q)*(1-p)))^2 ≤
+      (m-f)^2/(4*δ^2) + (p-q)^2/(4*δ^3) := by
+  have hp' := hδ.trans_le control
+  have hq' := hδ.trans_le fit
+  have vp : p*(1-p) ≤ 1/4 := by nlinarith [sq_nonneg (p-1/2)]
+  have vm : m*(1-m) ≤ 1/4 := by nlinarith [sq_nonneg (m-1/2)]
+  have sq : δ^2 ≤ (1-q)^2 := by nlinarith [mul_nonneg (sub_nonneg.mpr fit) (show 0 ≤ (1-q)+δ by linarith)]
+  have cube : δ^3 ≤ (1-q)^2*(1-p) := by
+    calc
+      δ^3 = δ^2*δ := by ring
+      _ ≤ _ := mul_le_mul sq control hδ.le (sq_nonneg _)
+  have first : p*(1-p)/(1-q)^2 ≤ 1/(4*δ^2) := by
+    apply (div_le_div_of_nonneg_left (mul_nonneg hp.1 hp'.le) (by positivity) sq).trans
+    calc
+      _ ≤ (1/4)/δ^2 := div_le_div_of_nonneg_right vp (sq_nonneg _)
+      _ = _ := by ring
+  have second : m*(1-m)/((1-q)^2*(1-p)) ≤ 1/(4*δ^3) := by
+    apply (div_le_div_of_nonneg_left (mul_nonneg hm.1 (sub_nonneg.mpr hm.2)) (by positivity) cube).trans
+    calc
+      _ ≤ (1/4)/δ^3 := div_le_div_of_nonneg_right vm (by positivity)
+      _ = _ := by ring
+  convert add_le_add (mul_le_mul_of_nonneg_right first (sq_nonneg (m-f)))
+    (mul_le_mul_of_nonneg_right second (sq_nonneg (p-q))) using 1 <;>
+    field_simp [hp'.ne',hq'.ne',hδ.ne'] <;> ring
+
 /-- At w1=w2=0, w4=5, the true untreated log odds at w3=0,2,4
 are 0, 1/2, 1. With k=exp(1/2), the three probabilities cannot lie
 on one line, as a Gaussian main-plus-pairwise-interaction fit requires. -/

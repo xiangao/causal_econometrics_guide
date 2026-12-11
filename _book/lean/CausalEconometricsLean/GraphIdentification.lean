@@ -240,6 +240,38 @@ theorem frontDoorModelCompletion {U A M : Type*} [Fintype U] [Fintype A] [Fintyp
     rw [Finset.sum_comm]
     simp_rw [Finset.sum_mul]
 
+/-- With an arbitrary latent law, average the binary risk against each
+arm's latent distribution. This fills even cells of zero mediator mass. -/
+theorem frontDoorLatentCompletion {U A M : Type*} [MeasurableSpace U] [Fintype A] [Fintype M]
+    (μ : Measure U) [IsProbabilityMeasure μ] (q : A → U → ℝ)
+    (med : A → M → ℝ) (y : M → U → ℝ)
+    (nonneg : ∀ a u, 0 ≤ q a u) (total : ∀ u, ∑ a, q a u = 1)
+    (risk : ∀ m u, y m u ∈ Set.Icc (0 : ℝ) 1)
+    (hq : ∀ a, Integrable (q a) μ) (mom : ∀ a m, Integrable (fun u => q a u * y m u) μ)
+    (arm : ∀ a, 0 < ∫ u, q a u ∂μ) :
+    let share := fun a => ∫ u, q a u ∂μ
+    ∃ r : A → M → ℝ, (∀ a m, r a m ∈ Set.Icc (0 : ℝ) 1) ∧
+      (∀ a m, (share a * med a m) * r a m = ∫ u, med a m * (q a u * y m u) ∂μ) ∧
+      ∀ t, (∑ m, med t m * ∫ u, y m u ∂μ) = ∑ m, med t m * ∑ a, share a * r a m := by
+  intro share
+  let r := fun a m => (∫ u, q a u * y m u ∂μ) / share a
+  have cancel (a m) : share a * r a m = ∫ u, q a u * y m u ∂μ := by
+    dsimp only [r]
+    field_simp [show share a ≠ 0 from (arm a).ne']
+  refine ⟨r,?_,?_,?_⟩
+  · intro a m
+    exact ⟨div_nonneg (integral_nonneg fun u => mul_nonneg (nonneg a u) (risk m u).1)
+      (arm a).le,(div_le_one (arm a)).2 (integral_mono (mom a m) (hq a)
+        (fun u => mul_le_of_le_one_right (nonneg a u) (risk m u).2))⟩
+  · intro a m
+    rw [mul_right_comm,cancel,integral_const_mul,mul_comm]
+  · intro t
+    simp_rw [cancel]
+    apply Finset.sum_congr rfl
+    intro m _
+    rw [← integral_finset_sum _ (fun a _ => mom a m)]
+    simp_rw [← Finset.sum_mul,total,one_mul]
+
 /-- Binary bow model. U is fair, A = U observationally. Conditional on
 the assigned A and U, Y is Bernoulli with the given success probability. -/
 def bowRisk (t : ℚ) (a u : Bool) : ℚ :=

@@ -871,16 +871,19 @@ private theorem reverseCompatible {V : Type*} [DecidableEq V] (G : SimpleGraph V
     change (_ ∧ _ ∧ edge u v ∧ edge w v) ↔ _
     tauto
 
-private theorem moveRoot {V : Type*} [DecidableEq V] (G : SimpleGraph V)
+private theorem moveCompatibleRoot {V : Type*} [DecidableEq V] (G : SimpleGraph V)
     (triangle : ∀ {u v w}, G.Adj u v → G.Adj v w → ¬ G.Adj u w)
-    {a b : V} (ab : G.Adj a b) (root : canRoot G a) : canRoot G b := by
+    (trip : V → V → V → Prop) {a b : V} (ab : G.Adj a b)
+    (clear : ∀ u w, ¬ trip u b w)
+    (root : ∃ r, matchesColliders G.Adj trip r ∧ ∀ v, G.Adj a v → r a < r v) :
+    ∃ q, matchesColliders G.Adj trip q ∧ ∀ v, G.Adj b v → q b < q v := by
   obtain ⟨r,valid,src⟩ := root
   let edge := rankArrow G.Adj r
   have eab : edge a b := ⟨ab,src b ab⟩
   have noParent (v : V) : ¬ edge v a := fun e => Nat.lt_asymm (src v e.1.symm) e.2
   have noOther (v : V) (ne : v ≠ a) : ¬ edge v b := by
     intro e
-    exact (valid.2 v b a).2 ⟨ne,triangle e.1 ab.symm,e,eab⟩
+    exact clear v a ((valid.2 v b a).2 ⟨ne,triangle e.1 ab.symm,e,eab⟩)
   have cov (v : V) (ne : v ≠ a) : edge v b ↔ edge v a :=
     ⟨fun e => (noOther v ne e).elim,fun e => (noParent v e).elim⟩
   obtain ⟨q,hq,flip⟩ := reverseCompatible G _ r valid a b eab cov
@@ -894,6 +897,21 @@ private theorem moveRoot {V : Type*} [DecidableEq V] (G : SimpleGraph V)
       · exact (keep ⟨va,rfl⟩).elim
       · exact (noOther v va e).elim
     · exact (ab.ne eq.symm).elim
+
+/-- On a triangle-free skeleton a compatible source may move along any
+path that never enters a recorded collider center. Colliders elsewhere
+remain fixed in every resulting orientation. -/
+theorem reachableCompatibleSource {V : Type*} (G : SimpleGraph V)
+    (trip : V → V → V → Prop)
+    (triangle : ∀ {u v w}, G.Adj u v → G.Adj v w → ¬ G.Adj u w)
+    {s x : V} (r : V → ℕ) (valid : matchesColliders G.Adj trip r)
+    (source : ∀ v, G.Adj s v → r s < r v)
+    (path : Relation.ReflTransGen (fun a b => G.Adj a b ∧ ∀ u w, ¬ trip u b w) s x) :
+    ∃ q, matchesColliders G.Adj trip q ∧ ∀ v, G.Adj x v → q x < q v := by
+  classical
+  induction path with
+  | refl => exact ⟨r,valid,source⟩
+  | tail _ step ih => exact moveCompatibleRoot G triangle trip step.1 step.2 ih
 
 /-- With a connected triangle-free skeleton and a realizable empty collider
 list, every vertex can be a source. Thus for each edge both directions occur
@@ -913,7 +931,7 @@ theorem colliderFreeRoots {V : Type*} [Fintype V] (G : SimpleGraph V)
   change canRoot G x
   induction path with
   | refl => exact start
-  | tail _ step ih => exact moveRoot G triangle step ih
+  | tail _ step ih => exact moveCompatibleRoot G triangle _ step (by simp) ih
 
 
 /-- In a compatible ranked DAG, consider a vertex eligible to be a sink.

@@ -315,4 +315,21 @@ theorem poissonUnitIntercept (total exposure : ℝ) (pos : 0 < exposure) :
   · rintro rfl a b h
     simpa using mul_lt_mul_of_pos_right (Real.exp_lt_exp.mpr h) pos
 
+/-- In a fixed instrument-history stratum, multiplying the ratio difference
+by the earlier index leaves a covariance term even when the errors have
+equal means. Here m can in particular be the conditional mean multiplier. -/
+theorem panelWeightedDifference {A : Type*} [Fintype A]
+    (p index ut us : A → ℝ) (m : ℝ)
+    (equalMeans : ∑ i, p i * ut i = ∑ i, p i * us i) :
+    ∑ i, p i * index i * (ut i - us i) =
+      ∑ i, p i * (index i - m) * (ut i - us i) := by
+  have zeroMean : ∑ i, p i * (ut i - us i) = 0 := by
+    simp_rw [mul_sub, Finset.sum_sub_distrib, equalMeans, sub_self]
+  calc
+    _ = ∑ i, (p i * (index i - m) * (ut i - us i) + m * (p i * (ut i - us i))) := by
+      apply Finset.sum_congr rfl
+      intro i _
+      ring
+    _ = _ := by rw [Finset.sum_add_distrib, ← Finset.mul_sum, zeroMean, mul_zero, add_zero]
+
 end CausalEconometrics.PoissonIV

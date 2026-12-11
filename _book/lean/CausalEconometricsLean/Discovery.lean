@@ -590,6 +590,32 @@ theorem checkForcedArrowCorrect {V : Type*} [Fintype V] [DecidableEq V]
   exact exhaustiveOrientationCriterion _ _ _ _
 
 
+/-- Two failed forced-arrow tests certify actual compatible orientations
+in both directions, provided the queried pair is an edge of the skeleton. -/
+theorem reversibleArrowCheck {V : Type*} [Fintype V] [DecidableEq V]
+    (adj : V → V → Bool) (trip : V → V → V → Bool) (x y : V)
+    (xy : adj x y = true) (yx : adj y x = true) :
+    (checkForcedArrow adj trip x y = false ∧ checkForcedArrow adj trip y x = false) ↔
+    ((∃ r, matchesColliders (fun i j => adj i j) (fun i j k => trip i j k) r ∧
+      rankArrow (fun i j => adj i j) r x y) ∧
+     (∃ r, matchesColliders (fun i j => adj i j) (fun i j k => trip i j k) r ∧
+      rankArrow (fun i j => adj i j) r y x)) := by
+  classical
+  have one (a b : V) (ab : adj a b = true) (ba : adj b a = true) :
+      checkForcedArrow adj trip a b = false ↔
+      ∃ r, matchesColliders (fun i j => adj i j) (fun i j k => trip i j k) r ∧
+        rankArrow (fun i j => adj i j) r b a := by
+    rw [Bool.eq_false_iff, ne_eq, checkForcedArrowCorrect]
+    push_neg
+    apply exists_congr
+    intro r
+    constructor
+    · rintro ⟨h,no⟩
+      exact ⟨h,ba,lt_of_le_of_ne (Nat.le_of_not_gt (fun lt => no ⟨ab,lt⟩)) (h.1 b a ba)⟩
+    · rintro ⟨h,back⟩
+      exact ⟨h,fun f => Nat.lt_asymm f.2 back.2⟩
+  rw [one x y xy yx,one y x yx xy,and_comm]
+
 /-- Starting from the two incoming arrows at each recorded collider, every
 R1-R3 derivation passes the exhaustive orientation check on the same data. -/
 theorem pcDerivationPassesCheck {V : Type*} [Fintype V] [DecidableEq V]

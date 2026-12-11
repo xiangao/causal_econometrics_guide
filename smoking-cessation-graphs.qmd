@@ -175,13 +175,13 @@ aipw_backdoor <- function(data, treatment, outcome, adjust) {
   est <- mean(psi); se <- sd(psi) / sqrt(length(psi))
   ci  <- est + c(-1, 1) * qnorm(0.975) * se
   data.frame(estimand = "Quit smoking vs continued smoking",
-             estimate = signif(est, 4),
-             lower_95 = signif(ci[1], 4),
-             upper_95 = signif(ci[2], 4),
-             se       = signif(se, 4))
+             estimate = est,
+             lower_95 = ci[1],
+             upper_95 = ci[2],
+             se       = se)
 }
 
-aipw_backdoor(nhefs, "qsmk", "wt82_71", adjust = baseline_vars) |> kable()
+aipw_backdoor(nhefs, "qsmk", "wt82_71", adjust = baseline_vars) |> kable(digits = 4)
 ```
 
 Quitters gained 2.54 kg more on average than continuing smokers. After adjustment,
@@ -196,13 +196,26 @@ Some people had no follow-up weight. We don’t know how much they gained or
 lost. If including them would have changed the weight difference between
 quitters and continuing smokers, our estimate would change too.
 
-The `sd(psi) / sqrt(n)` standard error is the AIPW influence-function
-SE. It is valid if both parametric fits, the logistic propensity and the
-linear outcome model, are correctly specified. Being parametric does not make
-them correct; if we rely on double robustness because one may be wrong, a
-bootstrap of the whole procedure is the safer variance. If you replace them with flexible machine learners, use
-cross-fitting and an influence-function (or bootstrap) variance instead;
-the plug-in SE on full-sample ML fits is not generally valid.
+The reported interval uses the sample standard deviation of the augmented scores divided by the square root of the sample size. Under independent sampling, overlap, and regularity, this estimates the sampling uncertainty when both regressions are correctly specified and clipping is inactive. If just one regression is correct, the point estimate can still be consistent while fitting the other parameters affects its standard error. With flexible learners, cross-fitting addresses reuse of the observations. The uncertainty calculation also requires conditions on the nuisance estimation errors.
+
+We can check the size of the fitting effect in these data by resampling participants. In each bootstrap sample we refit both regressions, predict both potential outcomes, and recompute the adjusted mean difference.
+
+```{r}
+#| code-summary: "Bootstrap uncertainty with both regressions refitted"
+set.seed(4071)
+bootstrap_rows <- replicate(999, sample.int(nrow(nhefs), replace = TRUE),
+                            simplify = FALSE)
+bootstrap_estimates <- parallel::mclapply(bootstrap_rows, function(rows) {
+  aipw_backdoor(nhefs[rows, , drop = FALSE], "qsmk", "wt82_71",
+                adjust = baseline_vars)$estimate
+}, mc.cores = if (.Platform$OS.type == "windows") 1L else 4L)
+stopifnot(all(vapply(bootstrap_estimates, function(x) {
+  is.numeric(x) && length(x) == 1L && is.finite(x)
+}, logical(1))))
+bootstrap_se <- sd(unlist(bootstrap_estimates))
+```
+
+Across 999 resamples the standard deviation of the adjusted estimates was `r sprintf("%.3f", bootstrap_se)` kg. This compares two ways of quantifying sampling uncertainty within the complete-case analysis. Interpreting the estimated difference causally still requires the assumptions about confounding and selection described above.
 
 ## Sensitivity Graph
 

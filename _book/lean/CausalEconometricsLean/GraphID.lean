@@ -3874,4 +3874,35 @@ theorem bowSampleError (n : ℕ) (estimate : (Fin n → Bool × Bool) → ℝ) :
   · apply le_max_of_le_right
     linarith
 
+/-- Extend an indistinguishable positive model pair by a finite observed
+child with the same strictly positive kernel in both models. A noisy copy
+of a separating event transfers nonidentification to the child itself. -/
+theorem positiveWitnessChild {S : Type*} [Fintype S]
+    (obs₀ obs₁ do₀ do₁ : S → ℝ) (event : S → Prop) [DecidablePred event]
+    (same : obs₀ = obs₁) (positive : ∀ s, 0 < obs₀ s)
+    (mass₀ : ∑ s, do₀ s = 1) (mass₁ : ∑ s, do₁ s = 1)
+    (gap : (∑ s, if event s then do₀ s else 0) ≠ ∑ s, if event s then do₁ s else 0)
+    (lo hi : ℝ) (low : 0 < lo ∧ lo < 1) (high : 0 < hi ∧ hi < 1) (signal : hi ≠ lo) :
+    let k := fun s => if event s then hi else lo
+    let extend := fun (p : S → ℝ) s (b : Bool) => p s * (if b then k s else 1-k s)
+    extend obs₀ = extend obs₁ ∧ (∀ s b, 0 < extend obs₀ s b) ∧
+      (∑ s, extend do₀ s true) ≠ ∑ s, extend do₁ s true := by
+  intro k extend
+  have marginal (p : S → ℝ) (total : ∑ s, p s = 1) :
+      (∑ s, extend p s true) = lo + (hi-lo) * ∑ s, if event s then p s else 0 := by
+    have base : (∑ s, p s * lo) = lo := by rw [← Finset.sum_mul, total, one_mul]
+    calc
+      _ = ∑ s, (p s * lo + (hi-lo) * (if event s then p s else 0)) := by
+        apply Finset.sum_congr rfl
+        intro s _
+        dsimp [extend,k]
+        split_ifs <;> ring
+      _ = _ := by rw [Finset.sum_add_distrib, base, ← Finset.mul_sum]
+  refine ⟨congrArg extend same, ?_, ?_⟩
+  · intro s b
+    apply mul_pos (positive s)
+    cases b <;> by_cases h : event s <;> simp [k,h,low,high,sub_pos]
+  · rw [marginal _ mass₀, marginal _ mass₁]
+    exact fun h => gap (mul_left_cancel₀ (sub_ne_zero.mpr signal) (add_left_cancel h))
+
 end CausalEconometrics.GraphID

@@ -317,6 +317,29 @@ the baseline. In this DGP the baseline is nearly flat --- $Y(0) = 0.5X_2 +
 the effect, and the two methods have less to separate them than they would with
 a strong, treatment-correlated baseline.
 
+How often does an entire posterior draw lie inside all 2,000 pointwise intervals? We check this directly. To construct a simultaneous band on the observed profiles, we center each draw and divide by the posterior standard deviation at each profile. We take the largest absolute standardized deviation in each draw, then use the 95th percentile of those maxima as a common multiplier.
+
+```{r simultaneous-profile-bands}
+band_summary <- function(draws, truth) {
+  point <- apply(draws, 2, quantile, c(.025,.975))
+  inside_point <- sweep(draws, 2, point[1,], ">=") &
+                  sweep(draws, 2, point[2,], "<=")
+  center <- colMeans(draws)
+  spread <- apply(draws, 2, sd)
+  stopifnot(all(spread > 0))
+  standardized <- sweep(sweep(draws, 2, center), 2, spread, "/")
+  maxima <- apply(abs(standardized), 1, max)
+  cutoff <- unname(quantile(maxima, .95, type=1))
+  c(pointwise_whole_draws = sum(rowSums(inside_point)==ncol(draws)),
+    multiplier = cutoff, simultaneous_whole_draws = sum(maxima <= cutoff),
+    truth_profiles_in_band = sum(abs(truth-center) <= cutoff*spread))
+}
+knitr::kable(rbind(BART=band_summary(tau_post,tau),
+                   BCF=band_summary(tau_post_bcf,tau)), digits=3)
+```
+
+Of the 1,000 saved draws, only 2 BART draws and 3 BCF draws lie inside their pointwise ribbons at every profile. Each simultaneous band contains 950 whole draws and includes the simulated truth at all 2,000 profiles. The 950 is a consequence of calibrating the band on these draws. Inclusion of the truth describes this simulated dataset.
+
 How much larger is the average effect for people with $X_1>0.5$? We fix the two groups using their observed covariates. Within each posterior draw we take the difference between the two group averages. This retains the dependence between predictions for different people under the same fitted surface.
 
 ```{r posterior-group-contrast}

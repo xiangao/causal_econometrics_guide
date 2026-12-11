@@ -4117,6 +4117,19 @@ theorem reportedPositiveJointTable (g : ADMG) (fuel : Nat) (vs y x : List Nat) (
         let bias := ∑ n, mass n * (if (∑ u, n u) = 0 then 1 else -1)
         (∑ z, ∑ n, mass n * (if odd z n then 1 else 0)) / Fintype.card Z =
           (1-(1-2*risk)*bias)/2) ∧
+      (∀ (domain : List Nat) (m : GraphIdentification.BinaryDistrict (DistrictVertex domain) (DistrictEdge g domain))
+        (vroot : DistrictVertex domain), vroot.val = r.val → ∀ (assigned : Nat → ZMod 2)
+        (mass : (D → ZMod 2) → ℚ), (∑ n, mass n = 1) →
+        let bits := districtDoResponse m x assigned
+        let risk := (Nat.card {z // (∑ v, if v.val ∈ roots then bits z v else 0) = 1} : ℚ) /
+          Fintype.card (DistrictEdge g domain → ZMod 2)
+        let bias := ∑ n, mass n * (if (∑ u, n u) = 0 then 1 else -1)
+        let out := fun z (j : Fin 4 × (D → ZMod 2)) =>
+          let changed := fun v => bits z v + if v = vroot then (if j.1 = 0 then 1 else 0) else 0
+          ∑ v : D, if v.val ∈ y then GraphIdentification.forestResponse next
+            (fun u => rank u.val) order (fun u => rootInput roots changed u + j.2 u) v else 0
+        (∑ z, ∑ j : Fin 4 × (D → ZMod 2), mass j.2 / 4 * (if out z j = 1 then 1 else 0)) /
+          Fintype.card (DistrictEdge g domain → ZMod 2) = (1-(1-2*risk)*bias/2)/2) ∧
       (∀ assigned : Nat → ZMod 2,
         let risk := fun {domain : List Nat}
           (m : GraphIdentification.BinaryDistrict (DistrictVertex domain) (DistrictEdge g domain)) =>
@@ -4138,10 +4151,25 @@ theorem reportedPositiveJointTable (g : ADMG) (fuel : Nat) (vs y x : List Nat) (
   obtain ⟨roots,r,outer,inner,free,so,si,member,routing,risk,tables⟩ :=
     reportedPositiveRootContrast g fuel vs y x p inside enough outcome untreated big small reported rank ordered
   obtain ⟨next,order,edges,parity⟩ := routing
-  refine ⟨roots,r,outer,inner,next,order,member,free,so,si,edges,parity,?_,risk,?_⟩
+  refine ⟨roots,r,outer,inner,next,order,member,free,so,si,edges,parity,?_,?_,risk,?_⟩
   · intro domain Z _ _ bits mass total
     apply GraphIdentification.routedOutcomeRisk _ _ _ _ mass total
     exact fun z n => parity domain (bits z) n
+  · intro domain m vroot same assigned mass total bits risk₀ bias out
+    apply GraphIdentification.quarterFlipRoutedRisk _ _ _ _ mass total
+    intro z j
+    dsimp only [out]
+    refine (parity domain (fun v => bits z v + if v = vroot then (if j.1 = 0 then 1 else 0) else 0) j.2).trans ?_
+    have hr : vroot.val ∈ roots := same ▸ member
+    have split (v : DistrictVertex domain) :
+        (if v.val ∈ roots then bits z v + (if v = vroot then (if j.1 = 0 then 1 else 0) else 0) else 0) =
+        (if v.val ∈ roots then bits z v else 0) + (if v = vroot then (if j.1 = 0 then 1 else 0) else 0) := by
+      by_cases h : v = vroot
+      · subst v; simp [hr]
+      · simp [h]
+    simp_rw [split]
+    simp [Finset.sum_add_distrib, add_assoc]
+    rfl
   intro flip fp mass mp total
   have kernels (w : W) := GraphIdentification.noisyForestConditionalLaw next _ order
     (rootInput roots w) mass mp total

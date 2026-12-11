@@ -1047,4 +1047,35 @@ theorem routedOutcomeRisk {Z N : Type*} [Fintype Z] [Nonempty Z] [Fintype N]
   field_simp [show (Fintype.card Z : ℚ) ≠ 0 by positivity]
   <;> ring
 
+/-- One of four equiprobable draws flips the root. The independent
+downstream noise may have any normalized finite distribution. -/
+theorem quarterFlipRoutedRisk {Z N : Type*} [Fintype Z] [Nonempty Z] [Fintype N]
+    (root : Z → ZMod 2) (noise : N → ZMod 2) (output : Z → Fin 4 × N → ZMod 2)
+    (route : ∀ z j, output z j = root z + ((if j.1 = 0 then 1 else 0) + noise j.2))
+    (mass : N → ℚ) (total : ∑ n, mass n = 1) :
+    let risk := (Nat.card {z // root z = 1} : ℚ) / Fintype.card Z
+    let bias := ∑ n, mass n * (if noise n = 0 then 1 else -1)
+    (∑ z, ∑ j : Fin 4 × N, mass j.2 / 4 * (if output z j = 1 then 1 else 0)) /
+      Fintype.card Z = (1-(1-2*risk)*bias/2)/2 := by
+  intro risk bias
+  let weight := fun j : Fin 4 × N => mass j.2 / 4
+  let flip := fun j : Fin 4 × N => (if j.1 = 0 then 1 else 0) + noise j.2
+  have norm : ∑ j, weight j = 1 := by
+    simp [weight,Fintype.sum_prod_type,← Finset.sum_div,total]
+  have moment : (∑ j, weight j * (if flip j = 0 then 1 else -1)) = bias/2 := by
+    rw [Fintype.sum_prod_type, Finset.sum_comm]
+    dsimp [bias]
+    rw [Finset.sum_div]
+    apply Finset.sum_congr rfl
+    intro n _
+    simp only [Fin.sum_univ_four, weight, flip]
+    have cases : noise n = 0 ∨ noise n = 1 := by
+      have all : ∀ x : ZMod 2, x = 0 ∨ x = 1 := by decide
+      exact all _
+    rcases cases with h|h <;> simp [h, show (1 : Fin 4) ≠ 0 by decide, show (2 : Fin 4) ≠ 0 by decide, show (3 : Fin 4) ≠ 0 by decide, show (1 : ZMod 2) + 1 = 0 by rfl] <;> ring
+  have h := routedOutcomeRisk root flip output route weight norm
+  dsimp only at h
+  rw [moment] at h
+  convert h using 1 <;> dsimp [risk] <;> ring
+
 end CausalEconometrics.GraphIdentification

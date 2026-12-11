@@ -3105,6 +3105,31 @@ noncomputable def districtDoResponse {vs : List Nat} {g : ADMG}
     ∑ e, z e * ((if model.left e = v then 1 else 0) - (if model.right e = v then 1 else 0))
   GraphIdentification.forestResponse next model.rank order bits
 
+/-- The original intervention cuts incoming edges to treated vertices. A
+private flip at an untreated district sink is realized by its local equation
+and adds exactly that bit to the sink in the interventional response. -/
+theorem districtDoRootFlip {vs : List Nat} {g : ADMG}
+    (model : GraphIdentification.BinaryDistrict (DistrictVertex vs) (DistrictEdge g vs))
+    (x : List Nat) (assigned : Nat → ZMod 2) (z : DistrictEdge g vs → ZMod 2)
+    (r : DistrictVertex vs) (sink : model.next r = none) (free : r.val ∉ x) (b : ZMod 2) :
+    let next := fun u => (model.next u).filter (fun v => !x.contains v.val)
+    let order := fun u v (h : next u = some v) => model.ordered u v (Option.filter_eq_some.mp h).1
+    let bits := fun v : DistrictVertex vs => if v.val ∈ x then assigned v.val else
+      (∑ e, z e * ((if model.left e = v then 1 else 0) - (if model.right e = v then 1 else 0))) +
+        (if v = r then b else 0)
+    GraphIdentification.forestResponse next model.rank order bits =
+      fun v => districtDoResponse model x assigned z v + if v = r then b else 0 := by
+  intro next order bits
+  unfold districtDoResponse
+  apply Eq.trans _ (GraphIdentification.forestSinkLocalFlip next model.rank order r
+    (by simp [next, sink]) _ b)
+  apply congrArg (GraphIdentification.forestResponse next model.rank order)
+  funext v
+  by_cases hv : v.val ∈ x
+  · have ne : v ≠ r := fun h => free (h ▸ hv)
+    simp [bits,hv,ne]
+  · simp [bits,hv]
+
 /-- Superposition for the intervened binary forest, jointly in assigned
 treatment bits and hidden edge bits. -/
 theorem districtDoResponseAdd {vs : List Nat} {g : ADMG}

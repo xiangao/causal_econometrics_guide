@@ -901,4 +901,26 @@ theorem noisyForestConditionalLaw {V : Type*} [Fintype V] [DecidableEq V]
   change mass (e.symm (e n)) = mass n
   rw [e.symm_apply_apply]
 
+/-- Adding a bit to a sink's own structural disturbance changes precisely
+that coordinate of the solved forest, for every realization of the inputs. -/
+theorem forestSinkLocalFlip {V : Type*} [Fintype V] [DecidableEq V]
+    (next : V → Option V) (rank : V → Nat)
+    (order : ∀ u v, next u = some v → rank u < rank v)
+    (r : V) (sink : next r = none) (src : V → ZMod 2) (b : ZMod 2) :
+    forestResponse next rank order (fun v => src v + if v = r then b else 0) =
+      fun v => forestResponse next rank order src v + if v = r then b else 0 := by
+  symm
+  apply (forestSolution ..).mp
+  intro v
+  have inputs :
+      (∑ u, if next u = some v then
+        forestResponse next rank order src u + (if u = r then b else 0) else 0) =
+      ∑ u, if next u = some v then forestResponse next rank order src u else 0 := by
+    apply Finset.sum_congr rfl
+    intro u _
+    by_cases h : u = r
+    · simp [h,sink]
+    · simp [h]
+  rw [inputs, ← add_assoc, ← (forestSolution next rank order src _).mpr rfl v]
+
 end CausalEconometrics.GraphIdentification

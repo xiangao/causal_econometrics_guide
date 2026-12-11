@@ -486,6 +486,34 @@ theorem gaussianMidpointHarmTail (a b : ℝ) (v : NNReal) (hv : v ≠ 0) :
   change 1-(μ.real (Iic (2*0-t))-μ.real (Iic t)) = 2*μ.real (Iic t)
   linarith
 
+/-- Every coupling with the stated Gaussian marginals obeys the midpoint
+bound, even if its two outcomes are perfectly dependent. -/
+theorem gaussianHarmUpper {Ω : Type*} [MeasurableSpace Ω] (μ : Measure Ω)
+    [IsProbabilityMeasure μ] (y₀ y₁ : Ω → ℝ) (a b : ℝ) (v : NNReal) (hv : v ≠ 0)
+    (control : MeasurePreserving y₀ μ (gaussianReal a v))
+    (treated : MeasurePreserving y₁ μ (gaussianReal b v)) :
+    μ.real {ω | y₁ ω < y₀ ω} ≤ 2 * cdf (gaussianReal 0 v) ((a-b)/2) := by
+  let t := (a+b)/2
+  have prob (y : Ω → ℝ) (m : ℝ) (law : MeasurePreserving y μ (gaussianReal m v)) :
+      μ.real {ω | y ω ≤ t} = cdf (gaussianReal m v) t := by
+    rw [cdf_eq_real, ← law.map_eq]
+    simp only [Measure.real, Measure.map_apply law.measurable measurableSet_Iic]
+    rfl
+  have upper : μ.real {ω | t < y₀ ω} = 1 - cdf (gaussianReal a v) t := by
+    rw [← prob y₀ a control, ← measureReal_univ_eq_one (μ := μ),
+      ← measureReal_compl (measurableSet_le control.measurable measurable_const)]
+    congr 1
+    ext ω
+    simp
+  have incl : {ω | y₁ ω < t} ⊆ {ω | y₁ ω ≤ t} := by
+    intro ω h
+    exact (show y₁ ω < t from h).le
+  calc
+    _ ≤ μ.real {ω | y₁ ω < t} + μ.real {ω | t < y₀ ω} := harmThresholdBound μ y₀ y₁ (fun _ => t)
+    _ ≤ μ.real {ω | y₁ ω ≤ t} + μ.real {ω | t < y₀ ω} :=
+      add_le_add_right (measureReal_mono incl) _
+    _ = _ := by rw [prob y₁ b treated, upper, ← gaussianMidpointHarmTail a b v hv]; dsimp [t]; ring
+
 /-- Strict stochastic ordering of the two arms at every finite cutoff. -/
 theorem gaussianArmCDFOrder (a b t : ℝ) (v : NNReal) (hv : v ≠ 0) (hab : a < b) :
     cdf (gaussianReal b v) t < cdf (gaussianReal a v) t := by

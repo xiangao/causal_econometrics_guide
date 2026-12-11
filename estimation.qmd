@@ -205,9 +205,25 @@ ${\rm E}[\frac{\pi(X)}{1-\pi(X)}(1-W)Y] = P(W=1)\, {\rm E}[Y(0)|W=1]$).
 
 ### IPW Intuition
 
-IPW removes confounding $X$ by creating a pseudo-population in which $X$ is independent of $W$. The intuition is that we can create a pseudo-population in which $X$ is independent of $W$, by weighting the observations by the inverse of the propensity score. Once $X$ is independent of $W$, $X$ is not a confounder anymore. We can then estimate the effect of $W$ on $Y$ by comparing the weighted average of $Y$ for $W=1$ and $W=0$.
+Consider a baseline subgroup that makes up 20% of the population. If people in that subgroup participate less often, they will be underrepresented among participants. Weighting each participant by the inverse of their true participation probability restores the subgroup's population share. The corresponding control weights restore the same share among nonparticipants. This population balance holds for every subgroup defined by the measured covariates. Reading the resulting outcome difference as causal also requires consistency, overlap and conditional exchangeability.
 
-Suppose there are two types of people, one type has high probability to be treated, the other one has low probability to be treated. Without adjusting for the propensity score, the treated group will be dominated by the first type, and the control group will be dominated by the second type. The difference between the treated and control group will be due to the difference in the composition of the two groups, not due to the treatment effect. By weighting the observations by the inverse of the propensity score, we can create a pseudo-population in which the two groups have the same composition. The difference between the treated and control group will be due to the treatment effect.
+With fitted probabilities, we can check how closely the two groups balance in the sample. In the 401(k) data we fit participation on income and age. For this balance check we divide each arm's weighted income total by its own sum of weights.
+
+```{r ipw-balance}
+participation <- glm(p401 ~ inc + age, data = pension, family = binomial())
+prob <- fitted(participation)
+joined <- pension$p401 == 1
+income <- pension$inc
+balance <- data.frame(
+  Group = c("Participants", "Nonparticipants"),
+  Unweighted = c(mean(income[joined]), mean(income[!joined])),
+  Weighted = c(weighted.mean(income[joined], 1 / prob[joined]),
+               weighted.mean(income[!joined], 1 / (1 - prob[!joined])))
+)
+kable(balance, digits = 0, caption = "Mean income in dollars before and after weighting.")
+```
+
+The income gap falls from about \$16,477 to about \$1,063 in absolute value, and its sign reverses. The fitted weights bring the income means closer. The remaining difference shows why we check balance in the realized sample.
 
 ## Doubly Robust Estimators
 

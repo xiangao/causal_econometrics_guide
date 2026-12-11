@@ -175,6 +175,40 @@ theorem frontDoorMissingCells {I : Type*} [Fintype I] (w : I → ℝ) (known eff
       rw [Finset.sum_add_distrib,← Finset.sum_mul,← add_assoc]
       exact eq
 
+/-- Realize every missing-risk completion in a front-door model by letting
+the hidden type equal the natural treatment. After intervention, its law
+stays fixed and the mediator follows the assigned treatment kernel. -/
+theorem frontDoorCompletionWitness {A M : Type*} [Fintype A] [Fintype M]
+    [DecidableEq A] (share : A → ℝ) (med risk fill : A → M → ℝ)
+    (treated control : A) :
+    let completed := fun u m => if share u * med u m = 0 then fill u m else risk u m
+    (∀ a m (y : Bool), (∑ u, (if u = a then share u else 0) * med a m *
+      (if y then completed u m else 1-completed u m)) =
+      share a * med a m * (if y then risk a m else 1-risk a m)) ∧
+    ((∑ m, med treated m * ∑ u, share u * completed u m) -
+     (∑ m, med control m * ∑ u, share u * completed u m)) =
+      ∑ m, ∑ u, ((med treated m-med control m)*share u) * completed u m := by
+  classical
+  intro completed
+  constructor
+  · intro a m y
+    have collapse (u : A) : (if u = a then share u else 0) * med a m *
+        (if y then completed u m else 1-completed u m) =
+        if u = a then share a * med a m * (if y then completed a m else 1-completed a m) else 0 := by
+      by_cases h : u = a <;> simp [h]
+    simp_rw [collapse]
+    simp only [Finset.sum_ite_eq',Finset.mem_univ,if_true]
+    by_cases z : share a * med a m = 0
+    · simp only [z,zero_mul]
+    · simp only [completed,if_neg z]
+  · rw [← Finset.sum_sub_distrib]
+    apply Finset.sum_congr rfl
+    intro m _
+    rw [← sub_mul,Finset.mul_sum]
+    apply Finset.sum_congr rfl
+    intro u _
+    ring
+
 /-- Binary bow model. U is fair, A = U observationally. Conditional on
 the assigned A and U, Y is Bernoulli with the given success probability. -/
 def bowRisk (t : ℚ) (a u : Bool) : ℚ :=

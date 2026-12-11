@@ -594,6 +594,25 @@ theorem attValidationVarianceBound (p q m f δ : ℝ) (hδ : 0 < δ)
     (mul_le_mul_of_nonneg_right second (sq_nonneg (p-q))) using 1 <;>
     field_simp [hp'.ne',hq'.ne',hδ.ne'] <;> ring
 
+/-- Full conditional squared error of the fitted ATT numerator. The treated
+outcome drops out, so only the control outcome distribution enters. -/
+theorem attScoreMeanSquare (p q m f : ℝ) (hp : p < 1) (hq : q < 1) :
+    let change := fun a y => (a-(1-a)*q/(1-q))*(y-f) -
+      (a-(1-a)*p/(1-p))*(y-m)
+    let drift := (p-q)*(m-f)/(1-q)
+    let b := (m-f)/(1-q)
+    let c := (p-q)/((1-q)*(1-p))
+    ∀ treatedOutcome : ℝ,
+      p*(change 1 treatedOutcome)^2 + (1-p)*(m*(change 0 1)^2+(1-m)*(change 0 0)^2) =
+        drift^2 + p*(1-p)*b^2 + (1-p)*m*(1-m)*c^2 := by
+  intro change drift b c yt
+  have cell (a y : ℝ) : change a y = drift + (a-p)*b + (1-a)*c*(y-m) := by
+    rw [show change a y = _ from attValidationExpansion a y p q m f hp.ne hq.ne]
+    dsimp [drift,b,c]
+    ring
+  rw [cell,cell,cell]
+  ring
+
 /-- At w1=w2=0, w4=5, the true untreated log odds at w3=0,2,4
 are 0, 1/2, 1. With k=exp(1/2), the three probabilities cannot lie
 on one line, as a Gaussian main-plus-pairwise-interaction fit requires. -/

@@ -1,3 +1,4 @@
+import Mathlib.Probability.Distributions.Gaussian.HasGaussianLaw.Independence
 import Mathlib.Probability.CentralLimitTheorem
 import Mathlib.Probability.StrongLaw
 
@@ -349,3 +350,29 @@ theorem fittedSampleSEScale {Ω : Type*} [MeasurableSpace Ω] (P : Measure Ω)
   rw [mul_comm (Real.sqrt (ns (sub i))), div_mul_cancel₀ _ pos.ne']
 
 end CausalEconometrics.Influence
+
+namespace CausalEconometrics.ContinuousTreatment
+
+/-- Conditional on a fixed design, a linear dose contrast has an exact
+Gaussian error law for independent centered unit-variance Gaussian errors. -/
+theorem doseContrastGaussian {Ω I : Type*} [MeasurableSpace Ω] [Fintype I]
+    (P : Measure Ω) [IsProbabilityMeasure P] (e : I → Ω → ℝ) (w : I → ℝ)
+    (normal : ∀ i, HasGaussianLaw (e i) P) (indep : iIndepFun e P)
+    (center : ∀ i, ∫ ω, e i ω ∂P = 0) (unit : ∀ i, variance (e i) P = 1) :
+    P.map (fun ω => ∑ i, w i * e i ω) = gaussianReal 0 (∑ i, (w i)^2 : ℝ).toNNReal := by
+  let z := fun i ω => w i * e i ω
+  have law (i) : HasGaussianLaw (z i) P := (normal i).fun_smul (w i)
+  have independent : iIndepFun z P := indep.comp (fun i x => w i*x) (fun _ => measurable_const.mul measurable_id)
+  have eq := (independent.hasGaussianLaw_fun_sum law).map_eq_gaussianReal
+  have avg : (∫ ω, ∑ i, z i ω ∂P) = 0 := by
+    rw [integral_finsetSum _ (fun i _ => (law i).memLp_two.integrable (by norm_num))]
+    simp [z,integral_const_mul,center]
+  have var : variance (fun ω => ∑ i, z i ω) P = ∑ i, (w i)^2 := by
+    rw [show (fun ω => ∑ i, z i ω) = ∑ i, z i by ext ω; simp]
+    rw [IndepFun.variance_sum (fun i _ => (law i).memLp_two)
+      (fun i _ j _ h => independent.indepFun h)]
+    simp [z,variance_const_mul,unit]
+  rw [avg,var] at eq
+  exact eq
+
+end CausalEconometrics.ContinuousTreatment

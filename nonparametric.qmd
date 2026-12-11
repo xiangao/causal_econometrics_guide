@@ -162,14 +162,24 @@ The *population* ATE is a definite number, and since the DGP is fully specified
 we can integrate it out rather than simulate it:
 
 ```{r popate, warning=FALSE, cache=TRUE, message=FALSE}
-# w1, w2 ~ Bernoulli(0.5); w3 ~ U(0,4); w4 ~ U(0,5). Average the conditional mean
-# effect plogis(lin0 + 1) - plogis(lin0) over that covariate distribution.
-pop_ate <- mean(sapply(list(c(0,0), c(0,1), c(1,0), c(1,1)), function(w)
-  integrate(function(w4) sapply(w4, function(u4)
-    integrate(function(w3) {
-      lin0 <- -1 - 0.1*w[1] + 0.3*w[2] + 0.25*w3 + 0.2*u4 + 0.15*w[2]*u4
-      plogis(lin0 + 1) - plogis(lin0)
-    }, 0, 4)$value / 4), 0, 5)$value / 5))
+# Rounding splits each interval equally between its two grid points.
+grid_mass <- function(intervals) {
+  c(0.5, rep(1, intervals - 1L), 0.5) / intervals
+}
+w3_grid <- (0:4000) / 1000
+w4_grid <- (0:5000) / 1000
+mass3 <- grid_mass(4000)
+mass4 <- grid_mass(5000)
+
+arm_contrast <- function(w1, w2) {
+  base <- -1 - 0.1*w1 + 0.3*w2 + 0.25*w3_grid
+  by_w4 <- vapply(w4_grid, function(w4) {
+    lin0 <- base + (0.2 + 0.15*w2)*w4
+    sum(mass3 * (plogis(lin0 + 1) - plogis(lin0)))
+  }, numeric(1))
+  sum(mass4 * by_w4)
+}
+pop_ate <- mean(mapply(arm_contrast, rep(0:1, each=2), rep(0:1, 2)))
 
 cat(sprintf("Realized-sample ATE (this draw): %.4f\n", True_Psi))
 cat(sprintf("Exact population ATE:           %.4f\n", pop_ate))

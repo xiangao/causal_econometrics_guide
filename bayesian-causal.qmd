@@ -317,6 +317,25 @@ the baseline. In this DGP the baseline is nearly flat --- $Y(0) = 0.5X_2 +
 the effect, and the two methods have less to separate them than they would with
 a strong, treatment-correlated baseline.
 
+How much larger is the average effect for people with $X_1>0.5$? We fix the two groups using their observed covariates. Within each posterior draw we take the difference between the two group averages. This retains the dependence between predictions for different people under the same fitted surface.
+
+```{r posterior-group-contrast}
+high <- X[, 1] > 0.5
+group_contrast <- function(draws) {
+  upper <- rowMeans(draws[, high, drop = FALSE])
+  lower <- rowMeans(draws[, !high, drop = FALSE])
+  delta <- upper-lower
+  stopifnot(abs(var(delta)-(var(upper)+var(lower)-2*cov(upper,lower))) < 1e-10)
+  c(mean = mean(delta), sd = sd(delta),
+    lower = unname(quantile(delta,.025)), upper = unname(quantile(delta,.975)))
+}
+group_table <- rbind(BART = group_contrast(tau_post),
+                     BCF = group_contrast(tau_post_bcf))
+knitr::kable(group_table, digits = 3)
+```
+
+In the generating population the contrast is exactly 1. The mean $X_1$ values are 0.75 and 0.25 in the two groups, and the effect increases by two units per unit of $X_1$. For these observed profiles the true contrast is `r sprintf("%.3f",mean(tau[high])-mean(tau[!high]))`. The intervals in the table describe posterior uncertainty for that observed-profile contrast.
+
 Both sets of numbers here are reproducible. BART is seeded in this session, and
 the BCF worker seeds itself --- a seed set in the parent session does not reach
 a separate R process, so the `set.seed(42)` inside the `Rscript` call is what

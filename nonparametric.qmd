@@ -171,15 +171,20 @@ w4_grid <- (0:5000) / 1000
 mass3 <- grid_mass(4000)
 mass4 <- grid_mass(5000)
 
-arm_contrast <- function(w1, w2) {
+effect_moments <- function(w1, w2) {
   base <- -1 - 0.1*w1 + 0.3*w2 + 0.25*w3_grid
   by_w4 <- vapply(w4_grid, function(w4) {
     lin0 <- base + (0.2 + 0.15*w2)*w4
-    sum(mass3 * (plogis(lin0 + 1) - plogis(lin0)))
-  }, numeric(1))
-  sum(mass4 * by_w4)
+    tau <- plogis(lin0 + 1) - plogis(lin0)
+    pi <- plogis(-0.4 + 0.2*w2 + 0.15*w3_grid + (0.2 + 0.15*w2)*w4)
+    c(ate = sum(mass3*tau), treated = sum(mass3*pi),
+      treated_effect = sum(mass3*pi*tau))
+  }, c(ate = 0, treated = 0, treated_effect = 0))
+  drop(by_w4 %*% mass4)
 }
-pop_ate <- mean(mapply(arm_contrast, rep(0:1, each=2), rep(0:1, 2)))
+moments <- rowMeans(mapply(effect_moments, rep(0:1, each=2), rep(0:1, 2)))
+pop_ate <- moments[["ate"]]
+pop_att <- moments[["treated_effect"]] / moments[["treated"]]
 
 cat(sprintf("Realized-sample ATE (this draw): %.4f\n", True_Psi))
 cat(sprintf("Exact population ATE:           %.4f\n", pop_ate))
@@ -353,7 +358,7 @@ c(difference = gap, SE = gap_se, lower = gap - 1.96 * gap_se,
   upper = gap + 1.96 * gap_se)
 ```
 
-The ATT minus the ATE is −0.0120 (paired SE 0.0060). The approximate 95% interval runs from −0.02368 to −0.00025. The upper endpoint is close to zero. The fitted influence scores have correlation 0.984, so treating the two estimates as independent would substantially overstate the uncertainty in their difference.
+The ATT minus the ATE is −0.0120 (paired SE 0.0060). The approximate 95% interval runs from −0.02368 to −0.00025. Under the simulation design, weighting each profile’s effect by its probability of treatment gives a population ATT of `r sprintf("%.5f", pop_att)` and a population ATT minus ATE of `r sprintf("%.5f", pop_att - pop_ate)`. The upper endpoint is close to zero. The fitted influence scores have correlation 0.984, so treating the two estimates as independent would substantially overstate the uncertainty in their difference.
 
 ## TMLE
 

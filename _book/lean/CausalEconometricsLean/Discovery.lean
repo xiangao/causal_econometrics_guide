@@ -734,6 +734,49 @@ theorem eligibleSinkCanBeLast {V : Type*} [Fintype V] (adj : V → V → Prop)
   simpa only [rankArrow, Ne, Subtype.ext_iff] using valid.2 i.val j.val k.val
 
 
+/-- A locally eligible sink can be placed last while respecting arbitrary
+required precedences, provided none requires this vertex to precede another. -/
+theorem orderedSinkCanBeLast {V : Type*} [Fintype V] (G : SimpleGraph V)
+    (trip : V → V → V → Prop) (s : V) (eligible : sinkColliders G.Adj trip s)
+    (before : V → V → Prop) (lastOK : ∀ v, ¬ before s v)
+    (q : V → ℕ) (valid : matchesColliders G.Adj trip q)
+    (order : ∀ i j, before i j → q i < q j) :
+    ∃ r, matchesColliders G.Adj trip r ∧ (∀ i j, before i j → r i < r j) ∧
+      ∀ i, i ≠ s → r i < r s := by
+  classical
+  let r (i : V) := if i = s then Finset.univ.sup q + 1 else q i
+  have last (i : V) (h : i ≠ s) : r i < r s := by
+    simpa [r,h] using Nat.lt_succ_of_le (Finset.le_sup (f := q) (Finset.mem_univ i))
+  have into (i : V) : rankArrow G.Adj r i s ↔ G.Adj i s :=
+    ⟨And.left,fun e => ⟨e,last i e.ne⟩⟩
+  have out (j : V) : ¬ rankArrow G.Adj r s j := fun e => Nat.lt_asymm e.2 (last j e.1.ne.symm)
+  refine ⟨r,⟨?_,?_⟩,?_,last⟩
+  · intro i j edge
+    by_cases hi : i = s
+    · subst i
+      exact (last j edge.ne.symm).ne'
+    by_cases hj : j = s
+    · subst j
+      exact (last i hi).ne
+    simpa [r,hi,hj] using valid.1 i j edge
+  · intro i j k
+    by_cases hj : j = s
+    · subst j
+      simpa only [into] using eligible.1 i k
+    by_cases hi : i = s
+    · subst i
+      simp [eligible.2.1 j k,out]
+    by_cases hk : k = s
+    · subst k
+      simp [eligible.2.2 i j,out]
+    simpa [rankArrow,r,hi,hj,hk] using valid.2 i j k
+  · intro i j h
+    have hi : i ≠ s := fun e => lastOK j (e ▸ h)
+    by_cases hj : j = s
+    · subst j
+      exact last i hi
+    simpa [r,hi,hj] using order i j h
+
 private def eligible {V : Type*} (vs : List V) [DecidableEq V]
     (adj : V → V → Bool) (trip : V → V → V → Bool) (s : V) : Bool :=
   vs.all fun i => vs.all fun k =>

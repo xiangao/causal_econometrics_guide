@@ -913,4 +913,17 @@ theorem attOutcomeShift {I : Type*} [Fintype I] (treated odds y : I → ℝ)
   field_simp [positive.ne']
   ring
 
+/-- Deleting one control changes the normalized ATT through its own outcome
+and through the refitted normalized weights on the remaining controls. -/
+theorem attControlRefit {I : Type*} [Fintype I] (old new y : I → ℝ)
+    (p deleted treated : ℝ) (oldUnit : ∑ i, old i = 1) (newUnit : ∑ i, new i = 1) :
+    let keep := ∑ i, old i * y i
+    (treated - ∑ i, new i * y i) - (treated - (p*deleted + (1-p)*keep)) =
+      p*(deleted-keep) - ∑ i, (new i-old i)*(y i-keep) := by
+  intro keep
+  simp_rw [mul_sub,sub_mul]
+  simp only [Finset.sum_sub_distrib,← Finset.sum_mul,oldUnit,newUnit]
+  dsimp [keep]
+  ring
+
 end CausalEconometrics.RegressionAdjustment

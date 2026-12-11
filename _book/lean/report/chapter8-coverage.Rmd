@@ -1,0 +1,110 @@
+---
+title: "Interval coverage in the Chapter 8 simulation"
+output:
+  html_document:
+    code_folding: hide
+---
+
+We compare the chapter's fitted TMLE interval and an interval using the true regressions on the same 100 datasets. Each dataset contains 1,000 independent observations. We draw two binary covariates and two rounded continuous covariates, draw treatment using their logistic propensity, and observe the corresponding binary potential outcome. The target is the population risk difference, 0.20278533. We hold the learner seed fixed as in the book. We run four fits at a time with OpenBLAS, OpenMP and ranger each limited to one thread per fit.
+
+```{r design}
+Sys.setenv(OPENBLAS_NUM_THREADS=1, OMP_NUM_THREADS=1, R_RANGER_NUM_THREADS=1)
+library(tmle)
+chapter <- readLines(path.expand("~/projects/books/causal_econometrics_guide/nonparametric.qmd"))
+begin <- match("n=1000", chapter)
+end <- match("W<-data.frame(cbind(w1,w2,w3,w4))", chapter)
+stopifnot(!is.na(begin), !is.na(end), begin < end)
+generate <- parse(text = chapter[begin:end])
+learners <- c("SL.earth", "SL.gam", "SL.glmnet", "SL.glm.interaction",
+              "SL.mean", "SL.ranger", "SL.xgboost")
+```
+
+We compute the population target by averaging the conditional risk difference over both binary covariates and every possible rounded value of the continuous covariates. Each endpoint of a rounded uniform variable has half the probability of an interior value.
+
+```{r population-target}
+w3_grid <- (0:4000) / 1000
+w4_grid <- (0:5000) / 1000
+p3 <- c(0.5, rep(1, 3999), 0.5) / 4000
+p4 <- c(0.5, rep(1, 4999), 0.5) / 5000
+truth <- 0
+for (w1 in 0:1) {
+  for (w2 in 0:1) {
+    effect_by_w3 <- vapply(w3_grid, function(w3) {
+      baseline <- -1 - 0.1*w1 + 0.3*w2 + 0.25*w3 + (0.2 + 0.15*w2)*w4_grid
+      sum(p4 * (plogis(baseline + 1) - plogis(baseline)))
+    }, numeric(1))
+    truth <- truth + 0.25 * sum(p3 * effect_by_w3)
+  }
+}
+print(truth, digits=12)
+```
+
+```{r experiment}
+one_sample <- function(i) {
+  set.seed(20261211 + i)
+  eval(generate)
+  propensity <- plogis(-0.4 + 0.2*w2 + 0.15*w3 + 0.2*w4 + 0.15*w2*w4)
+  baseline <- -1 - 0.1*w1 + 0.3*w2 + 0.25*w3 + 0.2*w4 + 0.15*w2*w4
+  treated <- plogis(baseline + 1)
+  control <- plogis(baseline)
+  score <- treated - control + A*(Y-treated)/propensity -
+    (1-A)*(Y-control)/(1-propensity)
+  set.seed(1)
+  fit <- tmle(Y=Y, A=A, W=W, family="binomial",
+              Q.SL.library=learners, g.SL.library=learners)
+  ate <- fit$estimates$ATE
+  data.frame(rep=i, estimate=ate$psi, se=sqrt(ate$var.psi),
+             lower=ate$CI[1], upper=ate$CI[2],
+             oracle=mean(score), oracle_se=sd(score)/sqrt(n))
+}
+archive <- "../output/chapter8-coverage.csv"
+results <- if (file.exists(archive)) {
+  read.csv(archive)
+} else {
+  draws <- parallel::mclapply(seq_len(100), one_sample, mc.cores=4,
+                              mc.preschedule=FALSE)
+  stopifnot(all(vapply(draws, is.data.frame, logical(1))))
+  do.call(rbind, draws)
+}
+stopifnot(identical(results$rep, 1:100), all(is.finite(as.matrix(results))),
+          all(results$se > 0), all(results$oracle_se > 0))
+```
+
+Each fitted interval uses the standard error from the TMLE package. The oracle interval uses the sample standard deviation of the true scores divided by the square root of the sample size. The 95% Monte Carlo intervals for coverage use exact binomial limits. Monte Carlo standard errors for differences use the pairing across datasets.
+
+```{r results}
+fitted_hit <- with(results, lower <= truth & truth <= upper)
+oracle_hit <- with(results, abs(oracle-truth) <= qnorm(.975)*oracle_se)
+summary_row <- function(hit, estimate, se) {
+  interval <- binom.test(sum(hit), length(hit))$conf.int
+  c(coverage=mean(hit), lower_95=interval[1], upper_95=interval[2], coverage_mcse=sd(hit)/sqrt(length(hit)),
+    bias=mean(estimate)-truth, sampling_sd=sd(estimate), mean_se=mean(se))
+}
+summary_table <- rbind(TMLE=summary_row(fitted_hit, results$estimate, results$se),
+      Oracle=summary_row(oracle_hit, results$oracle, results$oracle_se))
+paired <- as.integer(fitted_hit) - as.integer(oracle_hit)
+knitr::kable(summary_table, digits=4,
+             col.names=c("Coverage", "Lower 95%", "Upper 95%", "Coverage MCSE",
+                         "Bias", "Sampling SD", "Mean SE"))
+```
+
+The fitted interval covered the population effect in `r sum(fitted_hit)` of 100 datasets. The oracle interval covered it in `r sum(oracle_hit)`. Comparing intervals within the same dataset, the fitted interval alone covered in `r sum(paired == 1)` cases and the oracle interval alone covered in `r sum(paired == -1)` cases. The fitted-minus-oracle coverage difference was `r round(100*mean(paired), 1)` percentage points, with a Monte Carlo standard error of `r round(100*sd(paired)/sqrt(length(paired)), 1)` percentage points.
+
+## How much did the center and width change?
+
+We compare interval centers and widths within each dataset. The two mixed intervals below use the known simulation regressions for one component, so we can examine the effect of changing the other component while holding the data fixed.
+
+```{r center-width}
+shift <- results$estimate - results$oracle
+hits <- function(center, se) sum(abs(center - truth) <= qnorm(.975) * se)
+comparison <- data.frame(
+  Center=c("Oracle", "Fitted TMLE"),
+  Oracle_SE=c(hits(results$oracle, results$oracle_se),
+              hits(results$estimate, results$oracle_se)),
+  Fitted_SE=c(hits(results$oracle, results$se),
+              hits(results$estimate, results$se)))
+knitr::kable(comparison, col.names=c("Interval center", "Oracle SE", "Fitted SE"),
+             caption="Datasets covering the population effect, out of 100")
+```
+
+On the risk-difference scale, fitting moved the estimate by `r round(mean(shift), 5)` on average (paired Monte Carlo standard error `r round(sd(shift)/sqrt(length(shift)), 5)`). The root mean squared shift was `r round(sqrt(mean(shift^2)), 5)`. The fitted standard error averaged `r round(100*mean(results$se/results$oracle_se), 1)`% of the oracle standard error within datasets. Both the center and width affected coverage in these draws.

@@ -1,0 +1,573 @@
+import Mathlib
+
+namespace CausalEconometrics.GraphIdentification
+
+/-- Chapter 3. In the finite latent-variable front-door model, joint u a
+is the joint mass of U and A, med a m is the mediator kernel, and y u m
+is the outcome mean. The mediator kernel depends only on A and the outcome
+kernel only on U and M. The inner adjustment removes selection on U.
+The outer sum then uses the mediator distribution under the intervention. -/
+theorem frontDoor {U A M : Type*} [Fintype U] [Fintype A] [Fintype M]
+    (joint : U → A → ℝ) (med : A → M → ℝ) (y : U → M → ℝ) (target : A)
+    (arm : ∀ a, 0 < ∑ u, joint u a) (cell : ∀ a m, 0 < med a m) :
+    (∑ m, med target m * ∑ a, (∑ u, joint u a) *
+       ((∑ u, joint u a * med a m * y u m) / (∑ u, joint u a * med a m))) =
+    ∑ m, med target m * ∑ u, (∑ a, joint u a) * y u m := by
+  have cancel (a : A) (m : M) :
+      (∑ u, joint u a) * ((∑ u, joint u a * med a m * y u m) /
+        (∑ u, joint u a * med a m)) = ∑ u, joint u a * y u m := by
+    simp_rw [show ∀ u, joint u a * med a m * y u m =
+      joint u a * y u m * med a m by intro u; ring]
+    rw [← Finset.sum_mul, ← Finset.sum_mul]
+    field_simp [ne_of_gt (arm a), ne_of_gt (cell a m)]
+    ring
+  simp_rw [cancel]
+  apply Finset.sum_congr rfl
+  intro m _
+  rw [Finset.sum_comm]
+  simp_rw [Finset.sum_mul]
+
+open MeasureTheory
+
+/-- Equation 2 with an arbitrary latent law, including the simulation's
+continuous Gaussian confounder. q is the treatment kernel given U. -/
+theorem frontDoorLatentLaw {U A M : Type*} [MeasurableSpace U] [Fintype A] [Fintype M]
+    (μ : Measure U) [IsProbabilityMeasure μ] (q : A → U → ℝ)
+    (med : A → M → ℝ) (y : M → U → ℝ) (target : A)
+    (total : ∀ u, ∑ a, q a u = 1)
+    (mom : ∀ a m, Integrable (fun u => q a u * y m u) μ)
+    (arm : ∀ a, 0 < ∫ u, q a u ∂μ) (cell : ∀ a m, 0 < med a m) :
+    (∑ m, med target m * ∑ a, (∫ u, q a u ∂μ) *
+      ((∫ u, med a m * (q a u * y m u) ∂μ) / (∫ u, med a m * q a u ∂μ))) =
+    ∑ m, med target m * ∫ u, y m u ∂μ := by
+  have cancel (a : A) (m : M) :
+      (∫ u, q a u ∂μ) * ((∫ u, med a m * (q a u * y m u) ∂μ) /
+        (∫ u, med a m * q a u ∂μ)) = ∫ u, q a u * y m u ∂μ := by
+    simp only [integral_const_mul]
+    field_simp [(arm a).ne', (cell a m).ne']
+    ring
+  simp_rw [cancel]
+  apply Finset.sum_congr rfl
+  intro m _
+  rw [← integral_finset_sum _ (fun a _ => mom a m)]
+  simp_rw [← Finset.sum_mul, total, one_mul]
+
+/-- Binary bow model. U is fair, A = U observationally. Conditional on
+the assigned A and U, Y is Bernoulli with the given success probability. -/
+def bowRisk (t : ℚ) (a u : Bool) : ℚ :=
+  if a = u then (if a then 3/4 else 1/4) else (if a then t else 1-t)
+
+/-- The full observable joint probability table P(A=a,Y=y). -/
+def bowObserved (t : ℚ) (a y : Bool) : ℚ :=
+  (if y then bowRisk t a a else 1 - bowRisk t a a) / 2
+
+/-- The intervention contrast averages over both values of the latent U. -/
+def bowATE (t : ℚ) : ℚ :=
+  ((bowRisk t true false + bowRisk t true true) -
+   (bowRisk t false false + bowRisk t false true)) / 2
+
+theorem bowPositiveWitness :
+    (∀ t ∈ ([1/2, 3/4] : List ℚ), ∀ a u, 0 < bowRisk t a u ∧ bowRisk t a u < 1) ∧
+    (∀ a y, 0 < bowObserved (1/2) a y) ∧
+    bowObserved (1/2) = bowObserved (3/4) ∧
+    bowATE (1/2) = 1/4 ∧ bowATE (3/4) = 1/2 := by
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩
+  · intro t ht a u
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at ht
+    rcases ht with rfl | rfl <;> cases a <;> cases u <;> norm_num [bowRisk]
+  · intro a y
+    cases a <;> cases y <;> norm_num [bowObserved, bowRisk]
+  · funext a y
+    simp [bowObserved, bowRisk]
+  all_goals norm_num [bowATE, bowRisk]
+
+/-- Even on this two-model subclass no functional of the observed joint
+table can recover the intervention contrast. -/
+theorem bowNotIdentified :
+    ¬ ∃ f : (Bool → Bool → ℚ) → ℚ,
+      ∀ t ∈ ([1/2, 3/4] : List ℚ), f (bowObserved t) = bowATE t := by
+  rintro ⟨f, hf⟩
+  obtain ⟨_, _, same, low, high⟩ := bowPositiveWitness
+  have h₁ := hf (1/2) (by simp)
+  have h₂ := hf (3/4) (by simp)
+  rw [same, low] at h₁
+  rw [high] at h₂
+  linarith
+
+/-- Sharp range of effects among binary response-risk tables for the
+fair latent type U with observed treatment A = U. The two observed
+risks fix the diagonal; the two counterfactual risks may vary freely. -/
+theorem bowSharpRange (effect : ℚ) :
+    (∃ risk : Bool → Bool → ℚ,
+      (∀ a u, 0 ≤ risk a u ∧ risk a u ≤ 1) ∧
+      risk false false = 1/4 ∧ risk true true = 3/4 ∧
+      effect = ((risk true false + risk true true) -
+        (risk false false + risk false true)) / 2) ↔
+      -(1/4) ≤ effect ∧ effect ≤ 3/4 := by
+  constructor
+  · rintro ⟨risk, valid, lo, hi, rfl⟩
+    obtain ⟨h₁,h₂⟩ := valid true false
+    obtain ⟨h₃,h₄⟩ := valid false true
+    constructor <;> linarith
+  · rintro ⟨lo,hi⟩
+    refine ⟨bowRisk (effect + 1/4), ?_, ?_, ?_, ?_⟩
+    · intro a u
+      cases a <;> cases u <;> norm_num [bowRisk] <;> constructor <;> linarith
+    · norm_num [bowRisk]
+    · norm_num [bowRisk]
+    · norm_num [bowRisk]
+      ring
+
+/-- Sharp effect bounds for arbitrary treated share and observed binary risks
+in the bow witness. The missing risks belong to control and treated types. -/
+theorem bowPopulationRange (p control treated effect : ℝ) (hp : p ∈ Set.Icc 0 1) :
+    (∃ u v : ℝ, u ∈ Set.Icc 0 1 ∧ v ∈ Set.Icc 0 1 ∧
+      effect = (1-p)*(u-control) + p*(treated-v)) ↔
+    effect ∈ Set.Icc (p*(treated-1)-(1-p)*control)
+      (p*treated+(1-p)*(1-control)) := by
+  let lower := p*(treated-1)-(1-p)*control
+  constructor
+  · rintro ⟨u,v,hu,hv,rfl⟩
+    constructor
+    · nlinarith [mul_nonneg (sub_nonneg.mpr hp.2) hu.1,
+        mul_nonneg hp.1 (sub_nonneg.mpr hv.2)]
+    · nlinarith [mul_nonneg (sub_nonneg.mpr hp.2) (sub_nonneg.mpr hu.2),
+        mul_nonneg hp.1 hv.1]
+  · rintro ⟨lo,hi⟩
+    refine ⟨effect-lower, 1-(effect-lower), ?_, ?_, ?_⟩
+    · dsimp [lower]; constructor <;> linarith
+    · dsimp [lower]; constructor <;> linarith
+    · dsimp [lower]; ring
+
+/-- Binary forest equations for the hedge construction. Each nonroot sends
+its bit to one successor. Each latent edge sends its bit to both endpoints.
+A deviation from a structural equation (for instance, an intervention) is
+recorded by its residual. Only these residuals contribute to root parity. -/
+theorem forestRootParity {V E : Type*} [Fintype V] [Fintype E] [DecidableEq V]
+    (next : V → Option V) (left right : E → V) (noise : E → ZMod 2)
+    (value residual : V → ZMod 2)
+    (equations : ∀ v, value v =
+      (∑ u, if next u = some v then value u else 0) +
+      (∑ e, if left e = v then noise e else 0) +
+      (∑ e, if right e = v then noise e else 0) + residual v) :
+    (∑ v, if next v = none then value v else 0) = ∑ v, residual v := by
+  classical
+  have endpoint (f : E → V) :
+      (∑ v, ∑ e, if f e = v then noise e else 0) = ∑ e, noise e := by
+    rw [Finset.sum_comm]
+    simp
+  have incoming : (∑ v, ∑ u, if next u = some v then value u else 0) =
+      ∑ u, if next u = none then 0 else value u := by
+    rw [Finset.sum_comm]
+    apply Finset.sum_congr rfl
+    intro u _
+    cases h : next u <;> simp [h]
+  have total := Finset.sum_congr (rfl : (Finset.univ : Finset V) = Finset.univ) (fun v _ => equations v)
+  simp only [Finset.sum_add_distrib, incoming, endpoint] at total
+  have split : (∑ v, value v) = (∑ v, if next v = none then 0 else value v) +
+      (∑ v, if next v = none then value v else 0) := by
+    rw [← Finset.sum_add_distrib]
+    apply Finset.sum_congr rfl
+    intro v _
+    by_cases h : next v = none <;> simp [h]
+  have twice : (∑ e, noise e) + (∑ e, noise e) = 0 := by
+    rw [← two_mul, show (2 : ZMod 2) = 0 by decide, zero_mul]
+  rw [split, add_assoc _ (∑ e, noise e) (∑ e, noise e), twice, add_zero] at total
+  exact add_left_cancel total
+
+/-- Hidden edge bits in a connected district generate every even-parity
+vertex pattern. The path assumption is undirected connectivity to one vertex. -/
+theorem districtNoiseSupport {V E : Type*} [Fintype V] [Fintype E] [DecidableEq V]
+    (left right : E → V) (root : V)
+    (connected : ∀ v, Relation.ReflTransGen
+      (fun a b => ∃ e, (left e = a ∧ right e = b) ∨ (left e = b ∧ right e = a)) v root)
+    (bits : V → ZMod 2) (even : ∑ v, bits v = 0) :
+    ∃ noise : E → ZMod 2, ∀ v, bits v =
+      ∑ e, noise e * ((if left e = v then 1 else 0) - (if right e = v then 1 else 0)) := by
+  classical
+  let unit := fun (a v : V) => if a = v then (1 : ZMod 2) else 0
+  let incidence := fun (e : E) (v : V) => unit (left e) v - unit (right e) v
+  have transfer (a b : V) (path : Relation.ReflTransGen
+      (fun a b => ∃ e, (left e = a ∧ right e = b) ∨ (left e = b ∧ right e = a)) a b) :
+      ∃ z : E → ZMod 2, ∀ v, ∑ e, z e * incidence e v = unit a v - unit b v := by
+    induction path with
+    | refl => exact ⟨0,by simp⟩
+    | @tail b c _ edge ih =>
+      obtain ⟨z,hz⟩ := ih
+      obtain ⟨e,orientation⟩ := edge
+      rcases orientation with ⟨hl,hr⟩ | ⟨hl,hr⟩
+      · refine ⟨fun f => z f + (if f = e then 1 else 0), fun v => ?_⟩
+        simp only [add_mul,Finset.sum_add_distrib,hz,ite_mul,one_mul,zero_mul,Finset.sum_ite_eq',Finset.mem_univ,if_true]
+        dsimp [incidence]; rw [hl,hr]; ring
+      · refine ⟨fun f => z f - (if f = e then 1 else 0), fun v => ?_⟩
+        simp only [sub_mul,Finset.sum_sub_distrib,hz,ite_mul,one_mul,zero_mul,Finset.sum_ite_eq',Finset.mem_univ,if_true]
+        dsimp [incidence]; rw [hl,hr]; ring
+  choose z hz using fun a => transfer a root (connected a)
+  refine ⟨fun e => ∑ a, bits a * z a e,fun v => ?_⟩
+  change bits v = ∑ e, (∑ a, bits a * z a e) * incidence e v
+  simp_rw [Finset.sum_mul,mul_assoc]
+  rw [Finset.sum_comm]
+  simp_rw [← Finset.mul_sum,hz,mul_sub,Finset.sum_sub_distrib,← Finset.sum_mul,even,zero_mul,sub_zero]
+  simp [unit,mul_ite]
+
+/-- A proposed observation satisfies the binary structural equations for
+some hidden edge assignment exactly when the observed root parity is even. -/
+theorem forestObservationSupport {V E : Type*} [Fintype V] [Fintype E] [DecidableEq V]
+    (next : V → Option V) (left right : E → V) (root : V)
+    (connected : ∀ v, Relation.ReflTransGen
+      (fun a b => ∃ e, (left e = a ∧ right e = b) ∨ (left e = b ∧ right e = a)) v root)
+    (value : V → ZMod 2) :
+    (∃ noise : E → ZMod 2, ∀ v, value v = (∑ u, if next u = some v then value u else 0) +
+      ∑ e, noise e * ((if left e = v then 1 else 0) - (if right e = v then 1 else 0))) ↔
+      (∑ v, if next v = none then value v else 0) = 0 := by
+  classical
+  let incoming := fun v => ∑ u, if next u = some v then value u else 0
+  let bits := fun v => value v - incoming v
+  have parity := forestRootParity (E := Empty) next Empty.elim Empty.elim Empty.elim value bits
+    (fun v => by simp [bits,incoming])
+  constructor
+  · rintro ⟨noise,fit⟩
+    rw [parity]
+    have disturbance (v) : bits v =
+        ∑ e, noise e * ((if left e = v then 1 else 0) - (if right e = v then 1 else 0)) := by
+      change value v - incoming v = _
+      exact sub_eq_iff_eq_add.mpr ((fit v).trans (add_comm _ _))
+    simp_rw [disturbance]
+    rw [Finset.sum_comm]
+    apply Finset.sum_eq_zero
+    intro e _
+    rw [← Finset.mul_sum,Finset.sum_sub_distrib]
+    simp
+  · intro even
+    obtain ⟨noise,fit⟩ := districtNoiseSupport left right root connected bits (parity.symm.trans even)
+    refine ⟨noise,fun v => ?_⟩
+    rw [← fit v]
+    change value v = incoming v + (value v - incoming v)
+    abel
+
+/-- Evaluate the structural equations in topological order. -/
+noncomputable def forestResponse {V : Type*} [Fintype V] [DecidableEq V]
+    (next : V → Option V) (rank : V → Nat)
+    (ordered : ∀ u v, next u = some v → rank u < rank v)
+    (bits : V → ZMod 2) (v : V) : ZMod 2 :=
+  (∑ u, if h : next u = some v then forestResponse next rank ordered bits u else 0) + bits v
+termination_by rank v
+decreasing_by exact ordered _ _ h
+
+/-- Topological evaluation is the unique simultaneous solution. -/
+theorem forestSolution {V : Type*} [Fintype V] [DecidableEq V]
+    (next : V → Option V) (rank : V → Nat)
+    (ordered : ∀ u v, next u = some v → rank u < rank v)
+    (bits value : V → ZMod 2) :
+    (∀ v, value v = (∑ u, if next u = some v then value u else 0) + bits v) ↔
+      value = forestResponse next rank ordered bits := by
+  constructor
+  · intro equations
+    funext v
+    induction v using (measure rank).wf.induction with
+    | h v ih =>
+      rw [equations v, forestResponse]
+      congr 1
+      apply Finset.sum_congr rfl
+      intro u _
+      by_cases edge : next u = some v
+      · simp [edge,ih u (ordered u v edge)]
+      · simp [edge]
+  · rintro rfl v
+    conv_lhs => rw [forestResponse]
+    simp
+
+/-- With equally likely binary input vectors, all attainable outputs of
+an additive map have the same probability. Translation pairs their fibers. -/
+theorem additiveFiberCount {U W : Type*} [AddCommGroup U] [AddCommGroup W]
+    (f : U →+ W) (a b : U) :
+    Nat.card {u : U // f u = f a} = Nat.card {u : U // f u = f b} := by
+  apply Nat.card_congr
+  exact {
+    toFun := fun u => ⟨u.val - a + b, by simp [u.property]⟩
+    invFun := fun u => ⟨u.val - b + a, by simp [u.property]⟩
+    left_inv := fun u => Subtype.ext (by simp)
+    right_inv := fun u => Subtype.ext (by simp) }
+
+/-- A finite additive model with uniform inputs assigns each supported
+observation probability one divided by the size of the image. -/
+theorem additiveObservationMass {U W : Type*} [AddCommGroup U] [AddCommGroup W]
+    [Fintype U] (f : U →+ W) (w : W) (hw : w ∈ Set.range f) :
+    (Nat.card {u : U // f u = w} : ℚ) / Nat.card U = 1 / Nat.card (Set.range f) := by
+  classical
+  let obs := Set.rangeFactorization f
+  obtain ⟨a,rfl⟩ := hw
+  letI := Fintype.ofFinite (Set.range f)
+  have fibers (b : Set.range f) :
+      Fintype.card {u : U // obs u = b} = Nat.card {u : U // f u = f a} := by
+    obtain ⟨b,⟨c,rfl⟩⟩ := b
+    rw [← Nat.card_eq_fintype_card]
+    exact (Nat.card_congr (Equiv.subtypeEquivRight (fun _ => Subtype.ext_iff))).trans
+      (additiveFiberCount f c a)
+  have count := Fintype.card_congr (Equiv.sigmaFiberEquiv obs).symm
+  rw [Fintype.card_sigma] at count
+  simp_rw [fibers] at count
+  simp only [Finset.sum_const,Finset.card_univ,smul_eq_mul] at count
+  have mass : (Nat.card U : ℚ) = Nat.card (Set.range f) * (Nat.card {u : U // f u = f a} : ℚ) := by
+    exact_mod_cast (by simpa only [Nat.card_eq_fintype_card] using count :
+      Nat.card U = Nat.card (Set.range f) * Nat.card {u : U // f u = f a})
+  haveI : Nonempty {u : U // f u = f a} := ⟨⟨a,rfl⟩⟩
+  have pos : (0 : ℚ) < Nat.card {u : U // f u = f a} := by exact_mod_cast Nat.card_pos
+  rw [mass]
+  field_simp <;> ring
+
+/-- The observation map from hidden edge bits through the directed forest. -/
+noncomputable def forestObservation {V E : Type*} [Fintype V] [Fintype E] [DecidableEq V]
+    (next : V → Option V) (rank : V → Nat)
+    (ordered : ∀ u v, next u = some v → rank u < rank v) (left right : E → V) :
+    (E → ZMod 2) →+ (V → ZMod 2) := by
+  let bits := fun (z : E → ZMod 2) (v : V) =>
+    ∑ e, z e * ((if left e = v then 1 else 0) - (if right e = v then 1 else 0))
+  let obs := fun z => forestResponse next rank ordered (bits z)
+  apply AddMonoidHom.mk' obs
+  intro a b
+  symm
+  apply (forestSolution next rank ordered _ _).mp
+  intro v
+  have eqn (z) := (forestSolution next rank ordered (bits z) (obs z)).mpr rfl v
+  change obs a v + obs b v = _
+  rw [eqn a,eqn b]
+  have addBits : bits (a+b) v = bits a v + bits b v := by
+    simp [bits,add_mul,Finset.sum_add_distrib]
+  rw [addBits]
+  have distribute (u : V) : (if next u = some v then obs a u + obs b u else 0) =
+      (if next u = some v then obs a u else 0) + (if next u = some v then obs b u else 0) := by
+    split <;> simp
+  simp only [Pi.add_apply, distribute, Finset.sum_add_distrib]
+  abel
+
+theorem forestObservationRange {V E : Type*} [Fintype V] [Fintype E] [DecidableEq V]
+    (next : V → Option V) (rank : V → Nat)
+    (ordered : ∀ u v, next u = some v → rank u < rank v) (left right : E → V)
+    (root : V) (connected : ∀ v, Relation.ReflTransGen
+      (fun a b => ∃ e, (left e = a ∧ right e = b) ∨ (left e = b ∧ right e = a)) v root) :
+    Set.range (forestObservation next rank ordered left right) =
+      {y | (∑ v, if next v = none then y v else 0) = 0} := by
+  ext y
+  rw [Set.mem_setOf_eq, ← forestObservationSupport next left right root connected y]
+  constructor
+  · rintro ⟨z,rfl⟩
+    exact ⟨z,(forestSolution next rank ordered _ _).mpr rfl⟩
+  · rintro ⟨z,h⟩
+    exact ⟨z,((forestSolution next rank ordered _ _).mp h).symm⟩
+
+/-- Complete the inner forest model with independent uniform observations on
+the omitted vertices. Compare the probabilities on the full observation space. -/
+theorem completedInnerObservation {U I W O : Type*}
+    [AddCommGroup U] [AddCommGroup I] [AddCommGroup W] [AddCommGroup O]
+    [Fintype U] [Fintype I] [Fintype O]
+    (full : U →+ W × O) (inner : I →+ W)
+    (support : ∀ y : W × O, y ∈ Set.range full ↔ y.1 ∈ Set.range inner) (y : W × O) :
+    (Nat.card {u : U // full u = y} : ℚ) / Nat.card U =
+      (Nat.card {z : I × O // (inner z.1,z.2) = y} : ℚ) / Nat.card (I × O) := by
+  let completed : I × O →+ W × O := inner.prodMap (AddMonoidHom.id O)
+  change _ = (Nat.card {z : I × O // completed z = y} : ℚ) / Nat.card (I × O)
+  have same : Set.range full = Set.range completed := by
+    ext w
+    rw [support]
+    constructor
+    · rintro ⟨z,hz⟩
+      exact ⟨(z,w.2),Prod.ext hz rfl⟩
+    · rintro ⟨z,rfl⟩
+      exact ⟨z.1,rfl⟩
+  by_cases h : y ∈ Set.range full
+  · rw [additiveObservationMass full y h, additiveObservationMass completed y (same ▸ h),same]
+  · haveI : IsEmpty {u : U // full u = y} := ⟨fun u => h ⟨u.val,u.property⟩⟩
+    have hc : y ∉ Set.range completed := same ▸ h
+    haveI : IsEmpty {z : I × O // completed z = y} := ⟨fun z => hc ⟨z.val,z.property⟩⟩
+    simp
+
+/-- A finite directed forest with a connected hidden-edge graph. -/
+structure BinaryDistrict (V E : Type*) where
+  next : V → Option V
+  rank : V → Nat
+  ordered : ∀ u v, next u = some v → rank u < rank v
+  left : E → V
+  right : E → V
+  base : V
+  connected : ∀ v, Relation.ReflTransGen
+    (fun a b => ∃ e, (left e = a ∧ right e = b) ∨ (left e = b ∧ right e = a)) v base
+
+noncomputable def BinaryDistrict.observe {V E : Type*} [Fintype V] [Fintype E] [DecidableEq V]
+    (g : BinaryDistrict V E) := forestObservation g.next g.rank g.ordered g.left g.right
+
+/-- When the larger and smaller forests have exactly the same roots,
+the completed smaller model reproduces every full observation probability. -/
+theorem sharedRootObservationLaw {I O E H : Type*} [Fintype I] [Fintype O] [Fintype E]
+    [Fintype H] [DecidableEq I] [DecidableEq O]
+    (big : BinaryDistrict (I ⊕ O) E) (small : BinaryDistrict I H)
+    (innerRoots : ∀ i, big.next (.inl i) = none ↔ small.next i = none)
+    (outer : ∀ o, big.next (.inr o) ≠ none)
+    (y : (I → ZMod 2) × (O → ZMod 2)) :
+    (Nat.card {z : E → ZMod 2 // ((fun i => big.observe z (.inl i)),
+      fun o => big.observe z (.inr o)) = y} : ℚ) / Nat.card (E → ZMod 2) =
+    (Nat.card {z : (H → ZMod 2) × (O → ZMod 2) // (small.observe z.1,z.2) = y} : ℚ) /
+      Nat.card ((H → ZMod 2) × (O → ZMod 2)) := by
+  classical
+  let split : (E → ZMod 2) →+ (I → ZMod 2) × (O → ZMod 2) := {
+    toFun := fun z => ((fun i => big.observe z (.inl i)),fun o => big.observe z (.inr o))
+    map_zero' := by simp <;> exact ⟨rfl,rfl⟩
+    map_add' := by intros; simp <;> exact ⟨rfl,rfl⟩ }
+  apply completedInnerObservation split small.observe _ y
+  intro w
+  have join : w ∈ Set.range split ↔ Sum.elim w.1 w.2 ∈ Set.range big.observe := by
+    constructor
+    · rintro ⟨z,rfl⟩
+      exact ⟨z,funext (fun v => by cases v <;> rfl)⟩
+    · rintro ⟨z,h⟩
+      exact ⟨z,Prod.ext (funext fun i => congrFun h (.inl i)) (funext fun o => congrFun h (.inr o))⟩
+  rw [join, BinaryDistrict.observe, BinaryDistrict.observe,
+    forestObservationRange _ _ _ _ _ _ big.connected, forestObservationRange _ _ _ _ _ _ small.connected]
+  simp [Fintype.sum_sum_type,innerRoots,outer]
+
+/-- Fixing any nonempty set removes the observational parity restriction
+on all other outcomes in a connected binary district. -/
+theorem forestInterventionSupport {V E : Type*} [Fintype V] [Fintype E] [DecidableEq V]
+    (g : BinaryDistrict V E) (fixed : Set V) [DecidablePred (· ∈ fixed)]
+    (nonempty : fixed.Nonempty) (assigned value : V → ZMod 2) :
+    (∃ z : E → ZMod 2, ∀ v, value v = if v ∈ fixed then assigned v else
+      (∑ u, if g.next u = some v then value u else 0) +
+      ∑ e, z e * ((if g.left e = v then 1 else 0) - (if g.right e = v then 1 else 0))) ↔
+    ∀ v ∈ fixed, value v = assigned v := by
+  constructor
+  · rintro ⟨z,fit⟩ v hv
+    simpa [hv] using fit v
+  · intro agrees
+    obtain ⟨a,ha⟩ := nonempty
+    let incoming := fun v => ∑ u, if g.next u = some v then value u else 0
+    let required := fun v => value v - incoming v
+    let bits := fun v => required v - (if a = v then ∑ u, required u else 0)
+    have even : ∑ v, bits v = 0 := by simp [bits,Finset.sum_sub_distrib]
+    obtain ⟨z,hz⟩ := districtNoiseSupport g.left g.right g.base g.connected bits even
+    refine ⟨z,fun v => ?_⟩
+    by_cases hv : v ∈ fixed
+    · simpa [hv] using agrees v hv
+    · have ne : a ≠ v := fun h => hv (h ▸ ha)
+      rw [if_neg hv, ← hz v]
+      change value v = incoming v + (required v - (if a = v then ∑ u, required u else 0))
+      simp [ne,required]
+
+/-- An intervention confined to outer vertices can separate the models on
+the joint inner root outcomes alone, at any assigned intervention values. -/
+theorem outerInterventionRootWitness {I O E H : Type*} [Fintype I] [Fintype O]
+    [Fintype E] [Fintype H] [DecidableEq I] [DecidableEq O]
+    (big : BinaryDistrict (I ⊕ O) E) (small : BinaryDistrict I H)
+    (r : I) (root : small.next r = none)
+    (fixed : Set (I ⊕ O)) [DecidablePred (· ∈ fixed)] (nonempty : fixed.Nonempty)
+    (outside : ∀ i, Sum.inl i ∉ fixed) (assigned : (I ⊕ O) → ZMod 2) :
+    (∃ value : (I ⊕ O) → ZMod 2, (∑ i, if small.next i = none then value (.inl i) else 0) = 1 ∧
+      ∃ z : E → ZMod 2, ∀ v, value v = if v ∈ fixed then assigned v else
+        (∑ u, if big.next u = some v then value u else 0) +
+        ∑ e, z e * ((if big.left e = v then 1 else 0) - (if big.right e = v then 1 else 0))) ∧
+    (∀ z : H → ZMod 2, (∑ i, if small.next i = none then small.observe z i else 0) = 0) := by
+  constructor
+  · let value : (I ⊕ O) → ZMod 2 := Sum.elim (fun i => if r = i then 1 else 0)
+        (fun o => assigned (.inr o))
+    refine ⟨value,?_,(forestInterventionSupport big fixed nonempty assigned value).mpr ?_⟩
+    · have term (i : I) : (if small.next i = none then value (.inl i) else 0) =
+          (if r = i then 1 else 0) := by
+        by_cases h : r = i
+        · subst i; simp [value,root]
+        · simp [value,h]
+      simp_rw [term]
+      simp
+    · intro v hv
+      cases v with
+      | inl i => exact (outside i hv).elim
+      | inr o => rfl
+  · intro z
+    have mem : small.observe z ∈ Set.range small.observe := ⟨z,rfl⟩
+    rw [BinaryDistrict.observe, forestObservationRange _ _ _ _ _ _ small.connected] at mem
+    exact mem
+
+/-- Route source bits along directed paths to queried outcomes in an
+intervention-free subgraph. Shared path segments need only one binary
+channel: incoming bits are added modulo two. -/
+theorem routeParityToOutcomes {V : Type*} [Fintype V] [DecidableEq V]
+    (edge : V → V → Prop) (rank : V → Nat)
+    (ordered : ∀ u v, edge u v → rank u < rank v)
+    (target : Set V) [DecidablePred (· ∈ target)]
+    (reach : ∀ v, ∃ t ∈ target, Relation.ReflTransGen edge v t) :
+    ∃ next : V → Option V, (∀ u v, next u = some v → edge u v) ∧
+      (∀ v, next v = none ↔ v ∈ target) ∧
+      ∀ source : V → ZMod 2, ∃ value : V → ZMod 2,
+        (∀ v, value v = (∑ u, if next u = some v then value u else 0) + source v) ∧
+        (∑ v, if v ∈ target then value v else 0) = ∑ v, source v := by
+  classical
+  have step (v : V) (h : v ∉ target) : ∃ u, edge v u := by
+    obtain ⟨t,ht,path⟩ := reach v
+    rcases path.cases_head with eq | ⟨u,first,_⟩
+    · exact (h (eq ▸ ht)).elim
+    · exact ⟨u,first⟩
+  let next := fun v => if h : v ∈ target then none else some (step v h).choose
+  have follows (u v : V) (hv : next u = some v) : edge u v := by
+    by_cases h : u ∈ target
+    · simp [next,h] at hv
+    · have eq : (step u h).choose = v := by simpa [next,h] using hv
+      exact eq ▸ (step u h).choose_spec
+  have sinks (v : V) : next v = none ↔ v ∈ target := by
+    by_cases h : v ∈ target <;> simp [next,h]
+  refine ⟨next,follows,sinks,fun source => ?_⟩
+  let order := fun u v h => ordered u v (follows u v h)
+  let value := forestResponse next rank order source
+  have eqs := (forestSolution next rank order source value).mpr rfl
+  refine ⟨value,eqs,?_⟩
+  have parity := forestRootParity (E := Empty) next Empty.elim Empty.elim Empty.elim value source
+    (fun v => by simpa using eqs v)
+  simpa only [sinks] using parity
+
+private theorem routedFiber {A W R : Type*} (f : A → W) (route : W → R) (w : W) (r : R) [DecidableEq R] :
+      Nat.card {a : A // (f a,route (f a)) = (w,r)} =
+        if route w = r then Nat.card {a : A // f a = w} else 0 := by
+  by_cases h : route w = r
+  · rw [if_pos h]
+    apply Nat.card_congr
+    exact Equiv.subtypeEquivRight fun a =>
+      ⟨fun eq => congrArg Prod.fst eq, fun eq => Prod.ext eq ((congrArg route eq).trans h)⟩
+  · rw [if_neg h]
+    haveI : IsEmpty {a : A // (f a,route (f a)) = (w,r)} := ⟨fun a => by
+      obtain ⟨hw,hr⟩ := Prod.mk.inj a.property
+      exact h ((congrArg route hw).symm.trans hr)⟩
+    exact Nat.card_of_isEmpty
+
+/-- Retaining the forest outcomes together with a deterministic routing
+coordinate preserves equality of observation probabilities. The two maps
+need only agree on the routing coordinate for observations in their support. -/
+theorem augmentedObservationLaw {U I W R : Type*} [Fintype U] [Fintype I]
+    (full : U → W) (inner : I → W) (route₁ route₂ : W → R)
+    (law : ∀ w, (Nat.card {u : U // full u = w} : ℚ) / Nat.card U =
+      (Nat.card {i : I // inner i = w} : ℚ) / Nat.card I)
+    (agree : ∀ w ∈ Set.range full ∪ Set.range inner, route₁ w = route₂ w)
+    (w : W) (r : R) :
+    (Nat.card {u : U // (full u,route₁ (full u)) = (w,r)} : ℚ) / Nat.card U =
+      (Nat.card {i : I // (inner i,route₂ (inner i)) = (w,r)} : ℚ) / Nat.card I := by
+  classical
+  rw [routedFiber full route₁ w r,routedFiber inner route₂ w r]
+  by_cases present : w ∈ Set.range full ∪ Set.range inner
+  · rw [agree w present]
+    split
+    · exact law w
+    · simp
+  · haveI : IsEmpty {u : U // full u = w} := ⟨fun u => present (Or.inl ⟨u.val,u.property⟩)⟩
+    haveI : IsEmpty {i : I // inner i = w} := ⟨fun i => present (Or.inr ⟨i.val,i.property⟩)⟩
+    simp
+
+/-- Appendix adjustment DAG X → A, X → Y, A → Y. At a fixed treatment
+level, its kernel selects mass p(x)q(a|x) in the observed arm. Standardizing
+its conditional mean back to the baseline distribution recovers the mean
+under intervention. Only positive-mass profiles require treatment support. -/
+theorem backDoor {X : Type*} [Fintype X] (p q y : X → ℝ)
+    (support : ∀ x, p x ≠ 0 → q x ≠ 0) :
+    (∑ x, p x * ((p x*q x*y x)/(p x*q x))) = ∑ x, p x*y x := by
+  apply Finset.sum_congr rfl
+  intro x _
+  by_cases h : p x = 0
+  · simp [h]
+  · field_simp [h, support x h]
+
+end CausalEconometrics.GraphIdentification

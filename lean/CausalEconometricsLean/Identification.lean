@@ -1,0 +1,124 @@
+import Mathlib
+
+namespace CausalEconometrics.Identification
+
+variable {X : Type*} [Fintype X]
+
+/-- Chapter 1, equations 1–4. The two numerators are the population
+effect totals in the two arms, expressed per member of the full population. -/
+theorem ateMixture (treatedTotal untreatedTotal share : ℝ)
+    (ht : 0 < share) (hc : share < 1) :
+    treatedTotal + untreatedTotal =
+      share * (treatedTotal / share) +
+      (1 - share) * (untreatedTotal / (1 - share)) := by
+  field_simp [ne_of_gt ht, ne_of_gt (sub_pos.mpr hc)]
+
+/-- Equations 7–10 for finite baseline profiles. The untreated potential-outcome
+total in each arm is its mass times its mean. Cross multiplication expresses
+mean exchangeability on common support. A profile absent among participants
+contributes zero; the comparison group needs support only on participant profiles. -/
+theorem attStandardization (pt pc y0t y0c : X → ℝ) (treatedObserved : ℝ)
+    (nonneg : ∀ x, 0 ≤ pt x)
+    (overlap : ∀ x, 0 < pt x → 0 < pc x)
+    (emptyTotal : ∀ x, pt x = 0 → y0t x = 0)
+    (exchange : ∀ x, 0 < pt x → y0t x * pc x = pt x * y0c x) :
+    treatedObserved - (∑ x, y0t x) / (∑ x, pt x) =
+      treatedObserved - (∑ x, pt x * (y0c x / pc x)) / (∑ x, pt x) := by
+  have cell (x : X) : y0t x = pt x * (y0c x / pc x) := by
+    rcases (nonneg x).eq_or_lt with h | h
+    · simp [h.symm, emptyTotal x h.symm]
+    · rw [← mul_div_assoc, eq_div_iff (ne_of_gt (overlap x h))]
+      exact exchange x h
+  simp_rw [cell]
+
+/-- Equations 12–13 for finite profiles. Exchangeability identifies each
+arm's population outcome total from its observed mean on target support. -/
+theorem ateStandardization (mass treated control totalOne totalZero obsOne obsZero : X → ℝ)
+    (nonneg : ∀ x, 0 ≤ mass x)
+    (support : ∀ x, 0 < mass x → 0 < treated x ∧ 0 < control x)
+    (empty : ∀ x, mass x = 0 → totalOne x = 0 ∧ totalZero x = 0)
+    (exchange : ∀ x, 0 < mass x →
+      totalOne x * treated x = mass x * obsOne x ∧
+      totalZero x * control x = mass x * obsZero x) :
+    (∑ x, totalOne x) - (∑ x, totalZero x) =
+      ∑ x, mass x * (obsOne x / treated x - obsZero x / control x) := by
+  rw [← Finset.sum_sub_distrib]
+  apply Finset.sum_congr rfl
+  intro x _
+  rcases (nonneg x).eq_or_lt with h | h
+  · simp [h.symm, (empty x h.symm).1, (empty x h.symm).2]
+  · rw [mul_sub, ← mul_div_assoc, ← mul_div_assoc]
+    exact congrArg₂ (· - ·)
+      ((eq_div_iff (ne_of_gt (support x h).1)).2 (exchange x h).1)
+      ((eq_div_iff (ne_of_gt (support x h).2)).2 (exchange x h).2)
+
+/-- Equation 11 conditional on nonempty arm sizes. Average the arm
+mean over assignments of fixed size k. Every person has the same inclusion
+probability k/N. Applying the identity to both arms gives unbiasedness
+of their difference for the finite-population average treatment effect. -/
+theorem randomizedArmMean {A : Type*} [Fintype A] (prob : A → ℝ)
+    (indicator : A → X → ℝ) (potential : X → ℝ) (k : ℝ) (hk : k ≠ 0)
+    (inclusion : ∀ x, ∑ a, prob a * indicator a x = k / Fintype.card X) :
+    (∑ a, prob a * ((∑ x, indicator a x * potential x) / k)) =
+      (∑ x, potential x) / Fintype.card X := by
+  simp_rw [← mul_div_assoc, Finset.mul_sum]
+  rw [← Finset.sum_div, Finset.sum_comm]
+  simp_rw [← mul_assoc, ← Finset.sum_mul, inclusion]
+  rw [← Finset.mul_sum]
+  field_simp
+  rw [mul_comm k, mul_div_mul_right _ _ hk]
+
+/-- Under uniform assignment of k+1 people, count the groups containing
+the distinguished person x by removing x and choosing k of the others. -/
+theorem completeRandomizationInclusion {I : Type*} [DecidableEq I] (s : Finset I)
+    (x : I) (fresh : x ∉ s) (k : ℕ) (fits : k ≤ s.card) :
+    let groups := (insert x s).powersetCard (k+1)
+    (((groups.filter fun t => x ∈ t).card : ℝ) / groups.card) =
+      (k+1 : ℕ) / (s.card+1 : ℝ) := by
+  intro groups
+  have count : (groups.filter fun t => x ∈ t).card = (s.powersetCard k).card := by
+    apply Finset.card_bij (fun t _ => t.erase x)
+    · intro t ht
+      obtain ⟨hg, hx⟩ := Finset.mem_filter.mp ht
+      obtain ⟨sub, size⟩ := Finset.mem_powersetCard.mp hg
+      apply Finset.mem_powersetCard.mpr
+      refine ⟨fun a ha => ?_, by simp [Finset.card_erase_of_mem hx, size]⟩
+      exact (Finset.mem_insert.mp (sub (Finset.mem_of_mem_erase ha))).resolve_left
+        (Finset.ne_of_mem_erase ha)
+    · intro t ht u hu eq
+      simpa [Finset.insert_erase (Finset.mem_filter.mp ht).2,
+        Finset.insert_erase (Finset.mem_filter.mp hu).2] using congrArg (insert x) eq
+    · intro u hu
+      obtain ⟨sub, size⟩ := Finset.mem_powersetCard.mp hu
+      have xu : x ∉ u := fun h => fresh (sub h)
+      exact ⟨insert x u, Finset.mem_filter.mpr ⟨Finset.mem_powersetCard.mpr
+        ⟨Finset.insert_subset_insert _ sub, by simp [xu, size]⟩, Finset.mem_insert_self ..⟩,
+        Finset.erase_insert xu⟩
+  rw [count]
+  simp only [groups, Finset.card_powersetCard, Finset.card_insert_of_not_mem fresh]
+  have pos := Nat.choose_pos (Nat.succ_le_succ fits)
+  apply (div_eq_div_iff (by exact_mod_cast pos.ne') (by positivity)).2
+  exact_mod_cast (by simpa [Nat.mul_comm] using Nat.succ_mul_choose_eq s.card k :
+    s.card.choose k * (s.card+1) = (k+1) * (s.card+1).choose (k+1))
+
+/-- Independent assignment at a common propensity is uniform over groups
+conditional on the number treated. The denominator sums Bernoulli assignment
+probabilities over exactly the groups compatible with that count. -/
+theorem bernoulliGivenCount {I : Type*} (s : Finset I) (k : ℕ) (p : ℝ)
+    (hp : 0 < p) (hq : p < 1) (t : Finset I) (ht : t ∈ s.powersetCard k) :
+    let weight := fun u : Finset I => p^u.card * (1-p)^(s.card-u.card)
+    weight t / (∑ u ∈ s.powersetCard k, weight u) = 1 / (s.card.choose k : ℝ) := by
+  intro weight
+  have cell {u} (hu : u ∈ s.powersetCard k) :
+      weight u = p^k*(1-p)^(s.card-k) := by simp [weight, (Finset.mem_powersetCard.mp hu).2]
+  rw [cell ht, Finset.sum_congr rfl (fun u hu => cell hu)]
+  simp only [Finset.sum_const, nsmul_eq_mul, Finset.card_powersetCard]
+  have pos := mul_pos (pow_pos hp k) (pow_pos (sub_pos.mpr hq) (s.card-k))
+  simpa only [one_mul] using mul_div_mul_right (1 : ℝ) (s.card.choose k : ℝ) pos.ne'
+
+/-- Chapter 1, the participant-weighted assets example (dollars). -/
+theorem participantAssets :
+    (3 / 4 : ℚ) * 40000 + (1 / 4 : ℚ) * 20000 = 35000 ∧
+    (38000 : ℚ) - 35000 = 3000 := by norm_num
+
+end CausalEconometrics.Identification

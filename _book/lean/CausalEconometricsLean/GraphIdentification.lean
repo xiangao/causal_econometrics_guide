@@ -923,4 +923,52 @@ theorem forestSinkLocalFlip {V : Type*} [Fintype V] [DecidableEq V]
     · simp [h]
   rw [inputs, ← add_assoc, ← (forestSolution next rank order src _).mpr rfl v]
 
+/-- Two coordinates on each observed vertex. The first follows the district
+forest. The second follows the routing forest and may also read its own
+vertex's first coordinate. Treatment fixes both coordinates. -/
+theorem coupledForestIntervention {V : Type*} [Fintype V] [DecidableEq V]
+    (district route : V → Option V) (rank : V → Nat)
+    (dord : ∀ u v, district u = some v → rank u < rank v)
+    (rord : ∀ u v, route u = some v → rank u < rank v)
+    (treated : V → Bool) (assigned : V → ZMod 2 × ZMod 2)
+    (bits noise : V → ZMod 2) (inject : V → ZMod 2 → ZMod 2) :
+    ∃! w : V → ZMod 2 × ZMod 2, ∀ v, w v =
+      if treated v then assigned v else
+        ((∑ u, if district u = some v then (w u).1 else 0) + bits v,
+         (∑ u, if route u = some v then (w u).2 else 0) + (inject v (w v).1 + noise v)) := by
+  let cut := fun (f : V → Option V) u => (f u).filter (fun v => !treated v)
+  have solve (f : V → Option V) (ord : ∀ u v, f u = some v → rank u < rank v)
+      (a s : V → ZMod 2) : ∃! x : V → ZMod 2, ∀ v,
+        x v = if treated v then a v else (∑ u, if f u = some v then x u else 0) + s v := by
+    let q := fun v => if treated v then a v else s v
+    have o : ∀ u v, cut f u = some v → rank u < rank v :=
+      fun u v h => ord u v (Option.filter_eq_some.mp h).1
+    have eqn (x : V → ZMod 2) (v : V) :
+        (∑ u, if cut f u = some v then x u else 0) + q v =
+        if treated v then a v else (∑ u, if f u = some v then x u else 0) + s v := by
+      cases h : treated v <;> simp [cut, q, Option.filter_eq_some, h]
+    refine ⟨forestResponse (cut f) rank o q, ?_, ?_⟩
+    · intro v
+      rw [← eqn]
+      exact (forestSolution ..).mpr rfl v
+    · intro x hx
+      apply (forestSolution ..).mp
+      intro v
+      rw [eqn, hx v]
+  obtain ⟨x,hx,ux⟩ := solve district dord (fun v => (assigned v).1) bits
+  obtain ⟨y,hy,uy⟩ := solve route rord (fun v => (assigned v).2) (fun v => inject v (x v) + noise v)
+  refine ⟨fun v => (x v,y v), ?_, ?_⟩
+  · intro v
+    by_cases h : treated v = true <;> simp only [h, if_true, if_false] <;> apply Prod.ext <;> first | simpa only [h, if_true, if_false] using hx v | simpa only [h, if_true, if_false] using hy v
+  · intro w hw
+    have first : (fun v => (w v).1) = x := ux _ (fun v => by
+      have h := congrArg Prod.fst (hw v)
+      by_cases t : treated v = true <;> simpa only [t, if_true, if_false] using h)
+    have second : (fun v => (w v).2) = y := uy _ (fun v => by
+      have h := congrArg Prod.snd (hw v)
+      have point := congrFun first v
+      by_cases t : treated v = true <;> simpa only [t, if_true, if_false, point] using h)
+    funext v
+    exact Prod.ext (congrFun first v) (congrFun second v)
+
 end CausalEconometrics.GraphIdentification

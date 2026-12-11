@@ -161,7 +161,7 @@ An edge is *removed* whenever a CI test fails to reject independence
 
 With $n = 2000$ and $p = 8$ we use $\alpha = 0.01$, a common default.
 
-GES does not use a significance level. It selects the graph that *minimizes*
+GES does not use a significance level. It searches greedily for improvements in
 the **Gaussian BIC**
 $$\text{BIC}(G) = -2 \,\ell(\hat\theta; G) + |G| \log n$$ {#eq-causal-discovery-4}
 (equivalently, maximizes the penalized log-likelihood
@@ -322,6 +322,32 @@ ig_cpdag_ges <- graphnel_to_ig(cpdag_ges)
 sprintf("GES:   skeleton F1 = %.3f   CPDAG F1 = %.3f   (score-based, no CI tests)",
         f1_ges["skeleton"], f1_ges["cpdag"])
 ```
+
+With eight variables we can also find the best score over all DAGs. Every DAG has a last vertex in a topological ordering. For each subset of vertices, we try each possible last vertex. Its parents can be any subset of the other vertices, whose best score we have already computed.
+
+```{r}
+#| code-summary: "Check the global optimum over all eight-node DAGs"
+bits <- bitwShiftL(1L, seq_len(n_vars) - 1L)
+members <- function(mask) which(bitwAnd(bits, mask) != 0L)
+full_mask <- 2^n_vars - 1L
+best_score <- numeric(full_mask + 1L)
+for (mask in seq_len(full_mask)) {
+  last_scores <- vapply(members(mask), function(last) {
+    previous <- mask - bits[last]
+    candidates <- 0:previous
+    parent_masks <- candidates[bitwAnd(candidates, previous) == candidates]
+    local_scores <- vapply(parent_masks, function(parents) {
+      score_ges$local.score(last, members(parents))
+    }, numeric(1))
+    best_score[previous + 1L] + max(local_scores)
+  }, numeric(1))
+  best_score[mask + 1L] <- max(last_scores)
+}
+c(GES = score_ges$global.score(ges_fit$repr), optimum = best_score[full_mask + 1L])
+```
+
+On these observations GES attains a penalized log-likelihood of −8104.914. The global maximum is −8094.794, an improvement of 10.120 in the same score units. Thus even with a score shared by every DAG in an equivalence class, the greedy search can stop short of the best class.
+
 
 GES gets a skeleton F1 of 0.800 and a CPDAG F1 of 0.720 on this dataset, both
 below PC's 0.952 and 0.857. Do not read that as a general ranking; the Monte

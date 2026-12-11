@@ -406,6 +406,25 @@ t(vapply(c(dose_2 = 2, dose_6 = 6, dose_10 = 10),
 
 At dose 2 the effective count is 954. At dose 6 it falls to 4.2. At dose 10, beyond the observed range, one subject supplies 96.5% of the residual correction’s weight. The outcome regression also extrapolates there. A smooth curve in this region gives little evidence about the response at those doses.
 
+We can calculate the conditional sampling standard deviation of the entire estimator in this simulation. Hold doses and covariates fixed. The fitted dose densities and kernel weights are then fixed too. Least squares makes the estimate a weighted sum of the observed outcomes. Its weights are the sum of the prediction weights and the residuals from projecting the normalized kernel weights onto the outcome design. These two vectors are orthogonal. Since the generating errors are independent with variance one, the squared lengths of the two vectors add to the conditional variance.
+
+```{r conditional-dose-uncertainty}
+design <- model.matrix(mu_fit)
+dose_sd <- function(d) {
+  target <- colMeans(model.matrix(formula(mu_fit), transform(df, D = d)))
+  pred <- drop(design %*% solve(crossprod(design), target))
+  kernel <- dnorm(df$D - d, sd = 0.5) / df$gps
+  residual <- lm.fit(design, kernel / sum(kernel))$residuals
+  total <- pred + residual
+  stopifnot(abs(sum(total*df$Y)-dr_estimate(d)) < 1e-8,
+            abs(sum(total^2)-sum(pred^2)-sum(residual^2)) < 1e-8)
+  sqrt(sum(total^2))
+}
+dose_sds <- vapply(c(2,6,10), dose_sd, numeric(1))
+```
+
+The conditional standard deviation is `r sprintf("%.3f",dose_sds[1])` at dose 2, `r sprintf("%.3f",dose_sds[2])` at dose 6 and `r sprintf("%.3f",dose_sds[3])` at dose 10. These values quantify outcome noise for the observed design. Drawing new doses and covariates would introduce additional variation.
+
 Read this as an illustrative kernel-AIPW construction rather than a
 turnkey doubly robust theorem. For continuous treatments, a formal
 doubly robust dose-response result -- consistency if either the

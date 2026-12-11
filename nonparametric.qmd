@@ -81,11 +81,12 @@ $$ {#eq-nonparametric-plugin}
 
 The middle term averages the outcome-regression error over $X$. Its absolute value is at most $\|\hat\mu-\mu\|_2$. A slow nuisance rate therefore allows a large plug-in bias, although positive and negative errors may cancel. A rate for the regression alone cannot tell us how large the average bias is.
 
-The third term is the empirical-process term, and it is negligible only
-conditionally. It is $o_P(n^{-1/2})$ under cross-fitting, or under a Donsker
-condition restricting the complexity of the class $\hat\mu$ is drawn from. Fit a
-flexible learner on the same data used to average, and it need not be small at
-all.
+For the third term, condition on a training fold and evaluate on independent
+held-out observations. Its conditional variance is the variance of the fitted
+regression error divided by the validation sample size. With a fixed number
+of comparable-sized folds, consistency in $L_2$ makes this term
+$o_P(n^{-1/2})$. When we fit and evaluate on the same observations, we need
+another argument, such as a Donsker condition together with $L_2$ consistency.
 
 Now do the same for the AIPW estimator of @eq-nonparametric-3. Evaluate it under
 the population distribution, holding the estimated nuisances fixed. Because
@@ -343,10 +344,11 @@ TMLE<- tmle(Y=data$Y,A=data$A,W=W, family="binomial", Q.SL.library=SL.library, g
 TMLE$estimates$ATE
 ```
 
-TMLE gives 0.1885 with an interval of $[0.1301, 0.2469]$, against AIPW's 0.1894
-and `npcausal`'s 0.1943. The three agree to well within a standard error, which
-is what the theory predicts: they share an efficient influence function and
-differ only in how they solve its estimating equation.
+TMLE gives 0.1885. The sample standard deviation of its fitted influence
+scores divided by $\sqrt{1000}$ gives a standard error of 0.02980 and a
+95% Wald interval of $[0.1301, 0.2469]$. AIPW gives 0.1894 and
+`npcausal` gives 0.1943 on this draw. All three target the same ATE.
+Under the conditions for asymptotic efficiency, their first-order expansions agree.
 
 ## DoubleML
 
@@ -441,6 +443,12 @@ obj_dml_irm$summary()
 
 ## Summary
 
-Flexible machine-learning nuisance models avoid having to guess a functional form, but a plug-in estimator built on them carries their regularisation bias into the average. Estimators based on the efficient influence function remove that bias to first order. AIPW, TMLE and DoubleML all do this. What remains is a product of the outcome-model error and the propensity-score error, so each nuisance needs to converge only faster than $n^{-1/4}$. Cross-fitting keeps the remaining empirical-process term small.
+A plug-in estimator averages the fitted outcome regression, so its error can
+contain a first-order contribution from fitting that regression. For the
+augmented ATE score, the population remainder is bounded by the product of
+the outcome and propensity errors under overlap. Their $L_2$ rates can differ:
+for root-$n$ inference we need their product to be $o_P(n^{-1/2})$. With
+consistent fitted scores, cross-fitting controls the empirical-process term.
+DoubleML's partially linear score has its own expansion and target.
 
 In the simulation the population ATE is 0.2028. The plug-in gives 0.1825, with no standard error. Cross-fitted AIPW from `npcausal` gives 0.1943 (0.0316), TMLE 0.1885 and DoubleML's interactive model gives 0.1811 (0.0338). DoubleML's partially linear model gives 0.1926 (0.0314) for its variance-weighted target of 0.2102.

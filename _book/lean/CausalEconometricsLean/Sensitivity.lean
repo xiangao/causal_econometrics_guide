@@ -187,6 +187,24 @@ theorem confidenceTreatmentThreshold (s d k : ℝ) (hs : 0 ≤ s)
   rw [← sq_le_sq₀ posL posR,mul_pow,sqL,sqR]
   constructor <;> intro h <;> nlinarith
 
+/-- Coordinates in an orthonormal residual basis: treatment, outcome after
+treatment, and a direction orthogonal to both. The resulting unit vector
+has exactly the specified two squared partial correlations. -/
+theorem confounderCoordinates (d y : ℝ) (hd : d ∈ Set.Ico (0 : ℝ) 1)
+    (hy : y ∈ Set.Icc (0 : ℝ) 1) :
+    let a := Real.sqrt d
+    let b := Real.sqrt (1-d) * Real.sqrt y
+    let c := Real.sqrt (1-d) * Real.sqrt (1-y)
+    a^2+b^2+c^2 = 1 ∧ a^2 = d ∧ b^2/(b^2+c^2) = y := by
+  intro a b c
+  have ha : a^2 = d := Real.sq_sqrt hd.1
+  have hb : b^2 = (1-d)*y := by simp [b,mul_pow,Real.sq_sqrt,hd.2.le,hy.1]
+  have hc : c^2 = (1-d)*(1-y) := by simp [c,mul_pow,Real.sq_sqrt,hd.2.le,hy.2]
+  rw [ha,hb,hc]
+  refine ⟨by ring,rfl,?_⟩
+  rw [show (1-d)*y+(1-d)*(1-y)=1-d by ring]
+  field_simp [(sub_pos.mpr hd.2).ne']
+
 /-- Chapter 5, Manski bounds. With p the treated share, b is the observed
 treated contribution minus the observed control contribution. The two free
 means u and v belong to the missing potential-outcome arms. -/

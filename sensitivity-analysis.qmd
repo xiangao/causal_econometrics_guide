@@ -436,7 +436,13 @@ At $\Lambda = 1$ both return the Hajek estimate. The sorting scan matches a
 search over every vertex of the weight box. Lemma 1 matches a direct linear
 programming solution of Dorn and Guo's problem. In a simulation where the
 model holds with $\Lambda = 1.5$, the interval at $\Lambda = 1.5$ covered the
-true ATE in 299 of 300 replications.
+true ATE in 299 of 300 replications. Covering the entire population
+identified interval is a stronger requirement. At a prespecified sensitivity
+level, it requires the lower endpoint to reach the population lower bound and
+the upper endpoint to reach the population upper bound in the same sample.
+If each misses in the adverse direction with probability at most 2.5%, the
+chance of either miss is at most 5%. The bootstrap percentiles estimate those
+endpoints. Their labels alone do not establish the two error rates.
 
 ```{r}
 #| label: msm-functions
@@ -540,6 +546,16 @@ cat(sprintf("Largest Lambda on the grid with the 95%% CI above zero: %.1f\n",
 ```
 
 At $\Lambda = 1$ both bounds equal the IPW estimate, 3.339 kg, with a bootstrap interval from 2.354 to 4.320 kg. The bounds widen quickly. At $\Lambda = 1.5$ the sharp bounds run from 1.035 to 5.725 kg and the lower end of the interval is 0.178 kg. At $\Lambda = 1.6$ the lower end is $-0.157$ kg. At $\Lambda = 1.6$, the estimated lower bound is still 0.681 kg. Its sampling uncertainty is large enough that the 95% interval includes zero. The estimated bounds themselves first include zero at $\Lambda = 1.9$ on this grid. The sharp point bounds stay above zero up to $\Lambda = 1.8$, the ZSB bounds only up to 1.7. The quantile-balancing bounds are narrower at every $\Lambda > 1$ on this grid; at $\Lambda = 2$ they are 7.961 kg wide against 8.672 kg.
+
+How much does the crossing depend on the bootstrap interval? We can use the same resamples to construct a basic bootstrap interval. For each estimated bound we reverse the bootstrap estimation errors around the point estimate. The lower endpoint uses the upper tail of the resampled lower bound, and the upper endpoint uses the lower tail of the resampled upper bound.
+
+```{r basic-bound-crossing}
+basic_lower <- 2 * msm_table$qb_lower - apply(boot[1, , ], 1, quantile, 0.975)
+basic_upper <- 2 * msm_table$qb_upper - apply(boot[2, , ], 1, quantile, 0.025)
+at_15 <- which.min(abs(lambdas - 1.5))
+```
+
+At $\Lambda=1.5$, the basic interval is [`r sprintf("%.3f", basic_lower[at_15])`, `r sprintf("%.3f", basic_upper[at_15])`] kg. Its largest grid value with a positive lower endpoint is `r max(lambdas[basic_lower > 0])`, compared with `r robust_lambda` for the percentile interval. We therefore report the interval construction alongside the threshold.
 
 The reported crossing also depends on the finite number of bootstrap draws. Conditional on the NHEFS data, let $p_\Lambda$ be the probability that a resampled lower bound is at or below zero. The ideal bootstrap 2.5th percentile is positive when $p_\Lambda<0.025$. We count these events and use exact binomial intervals, allocating the 5% Monte Carlo error probability across all 11 grid points because we inspected the whole grid.
 

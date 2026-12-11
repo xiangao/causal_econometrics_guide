@@ -848,14 +848,21 @@ from x,np,p: 6, 2000
 </div>
 </div>
 <p>In the generating population the contrast is exactly 1. The mean <span class="math inline">\(X_1\)</span> values are 0.75 and 0.25 in the two groups, and the effect increases by two units per unit of <span class="math inline">\(X_1\)</span>. For these observed profiles the true contrast is 1.021. The intervals in the table describe posterior uncertainty for that observed-profile contrast.</p>
-<p>We can also ask how much of the variation across profiles the two groups capture. In each draw, let <span class="math inline">\(p\)</span> be the observed high-group share and <span class="math inline">\(g\)</span> the difference between group means. The variance between the two group means is <span class="math inline">\(p(1-p)g^2\)</span>. Dividing by the variance across all observed profiles gives the fraction explained by this split.</p>
+<p>We can also ask how much of the variation across profiles the two groups capture. In each draw, let <span class="math inline">\(p\)</span> be the observed high-group share and <span class="math inline">\(g\)</span> the difference between group means. The variance between the two group means is <span class="math inline">\(p(1-p)g^2\)</span>. Dividing by the variance across all observed profiles gives the fraction explained by this split. We can check the calculation within each draw. Let <span class="math inline">\(V_H\)</span> and <span class="math inline">\(V_L\)</span> be the mean squared deviations from the respective group means, with each divisor equal to its group size. Then</p>
+<p><span class="math display">\[
+V_{\mathrm{total}} = p(1-p)g^2 + pV_H + (1-p)V_L.
+\]</span></p>
+<p>The last two terms measure how much the fitted effects still vary among people in the same group.</p>
 <div class="cell">
 <details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb35"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="va">group_fraction</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">draws</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">high_mean</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/colSums.html">rowMeans</a></span><span class="op">(</span><span class="va">draws</span><span class="op">[</span>, <span class="va">high</span>, drop <span class="op">=</span> <span class="cn">FALSE</span><span class="op">]</span><span class="op">)</span></span>
 <span>  <span class="va">low_mean</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/colSums.html">rowMeans</a></span><span class="op">(</span><span class="va">draws</span><span class="op">[</span>, <span class="op">!</span><span class="va">high</span>, drop <span class="op">=</span> <span class="cn">FALSE</span><span class="op">]</span><span class="op">)</span></span>
 <span>  <span class="va">between</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html">mean</a></span><span class="op">(</span><span class="va">high</span><span class="op">)</span><span class="op">*</span><span class="op">(</span><span class="fl">1</span><span class="op">-</span><span class="fu"><a href="https://rdrr.io/r/base/mean.html">mean</a></span><span class="op">(</span><span class="va">high</span><span class="op">)</span><span class="op">)</span><span class="op">*</span><span class="op">(</span><span class="va">high_mean</span><span class="op">-</span><span class="va">low_mean</span><span class="op">)</span><span class="op">^</span><span class="fl">2</span></span>
 <span>  <span class="va">total</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/colSums.html">rowMeans</a></span><span class="op">(</span><span class="op">(</span><span class="va">draws</span><span class="op">-</span><span class="fu"><a href="https://rdrr.io/r/base/colSums.html">rowMeans</a></span><span class="op">(</span><span class="va">draws</span><span class="op">)</span><span class="op">)</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span></span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/base/stopifnot.html">stopifnot</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/all.html">all</a></span><span class="op">(</span><span class="va">total</span> <span class="op">&gt;</span> <span class="fl">0</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/all.html">all</a></span><span class="op">(</span><span class="va">between</span> <span class="op">&lt;=</span> <span class="va">total</span> <span class="op">+</span> <span class="fl">1e-10</span><span class="op">)</span><span class="op">)</span></span>
+<span>  <span class="va">within_high</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/colSums.html">rowMeans</a></span><span class="op">(</span><span class="op">(</span><span class="va">draws</span><span class="op">[</span>, <span class="va">high</span>, drop <span class="op">=</span> <span class="cn">FALSE</span><span class="op">]</span> <span class="op">-</span> <span class="va">high_mean</span><span class="op">)</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span></span>
+<span>  <span class="va">within_low</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/colSums.html">rowMeans</a></span><span class="op">(</span><span class="op">(</span><span class="va">draws</span><span class="op">[</span>, <span class="op">!</span><span class="va">high</span>, drop <span class="op">=</span> <span class="cn">FALSE</span><span class="op">]</span> <span class="op">-</span> <span class="va">low_mean</span><span class="op">)</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span></span>
+<span>  <span class="va">within</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html">mean</a></span><span class="op">(</span><span class="va">high</span><span class="op">)</span> <span class="op">*</span> <span class="va">within_high</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html">mean</a></span><span class="op">(</span><span class="op">!</span><span class="va">high</span><span class="op">)</span> <span class="op">*</span> <span class="va">within_low</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/stopifnot.html">stopifnot</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/all.html">all</a></span><span class="op">(</span><span class="va">total</span> <span class="op">&gt;</span> <span class="fl">0</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/Extremes.html">max</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/MathFun.html">abs</a></span><span class="op">(</span><span class="va">total</span> <span class="op">-</span> <span class="va">between</span> <span class="op">-</span> <span class="va">within</span><span class="op">)</span><span class="op">)</span> <span class="op">&lt;</span> <span class="fl">1e-10</span><span class="op">)</span></span>
 <span>  <span class="va">between</span><span class="op">/</span><span class="va">total</span></span>
 <span><span class="op">}</span></span>
 <span><span class="va">fraction_summary</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">draws</span><span class="op">)</span> <span class="op">{</span></span>
@@ -1791,85 +1798,94 @@ McCandless, Lawrence C., Paul Gustafson, and Adrian Levy. 2007. <span>“Bayesia
 <span id="cb36-375"><a href="#cb36-375" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb36-376"><a href="#cb36-376" aria-hidden="true" tabindex="-1"></a>In the generating population the contrast is exactly 1. The mean $X_1$ values are 0.75 and 0.25 in the two groups, and the effect increases by two units per unit of $X_1$. For these observed profiles the true contrast is <span class="in">`r sprintf("%.3f",mean(tau[high])-mean(tau[!high]))`</span>. The intervals in the table describe posterior uncertainty for that observed-profile contrast.</span>
 <span id="cb36-377"><a href="#cb36-377" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb36-378"><a href="#cb36-378" aria-hidden="true" tabindex="-1"></a>We can also ask how much of the variation across profiles the two groups capture. In each draw, let $p$ be the observed high-group share and $g$ the difference between group means. The variance between the two group means is $p(1-p)g^2$. Dividing by the variance across all observed profiles gives the fraction explained by this split.</span>
+<span id="cb36-378"><a href="#cb36-378" aria-hidden="true" tabindex="-1"></a>We can also ask how much of the variation across profiles the two groups capture. In each draw, let $p$ be the observed high-group share and $g$ the difference between group means. The variance between the two group means is $p(1-p)g^2$. Dividing by the variance across all observed profiles gives the fraction explained by this split. We can check the calculation within each draw. Let $V_H$ and $V_L$ be the mean squared deviations from the respective group means, with each divisor equal to its group size. Then</span>
 <span id="cb36-379"><a href="#cb36-379" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb36-380"><a href="#cb36-380" aria-hidden="true" tabindex="-1"></a><span class="in">```{r group-effect-variation}</span></span>
-<span id="cb36-381"><a href="#cb36-381" aria-hidden="true" tabindex="-1"></a>group_fraction <span class="ot">&lt;-</span> <span class="cf">function</span>(draws) {</span>
-<span id="cb36-382"><a href="#cb36-382" aria-hidden="true" tabindex="-1"></a>  high_mean <span class="ot">&lt;-</span> <span class="fu">rowMeans</span>(draws[, high, <span class="at">drop =</span> <span class="cn">FALSE</span>])</span>
-<span id="cb36-383"><a href="#cb36-383" aria-hidden="true" tabindex="-1"></a>  low_mean <span class="ot">&lt;-</span> <span class="fu">rowMeans</span>(draws[, <span class="sc">!</span>high, <span class="at">drop =</span> <span class="cn">FALSE</span>])</span>
-<span id="cb36-384"><a href="#cb36-384" aria-hidden="true" tabindex="-1"></a>  between <span class="ot">&lt;-</span> <span class="fu">mean</span>(high)<span class="sc">*</span>(<span class="dv">1</span><span class="sc">-</span><span class="fu">mean</span>(high))<span class="sc">*</span>(high_mean<span class="sc">-</span>low_mean)<span class="sc">^</span><span class="dv">2</span></span>
-<span id="cb36-385"><a href="#cb36-385" aria-hidden="true" tabindex="-1"></a>  total <span class="ot">&lt;-</span> <span class="fu">rowMeans</span>((draws<span class="sc">-</span><span class="fu">rowMeans</span>(draws))<span class="sc">^</span><span class="dv">2</span>)</span>
-<span id="cb36-386"><a href="#cb36-386" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stopifnot</span>(<span class="fu">all</span>(total <span class="sc">&gt;</span> <span class="dv">0</span>), <span class="fu">all</span>(between <span class="sc">&lt;=</span> total <span class="sc">+</span> <span class="fl">1e-10</span>))</span>
-<span id="cb36-387"><a href="#cb36-387" aria-hidden="true" tabindex="-1"></a>  between<span class="sc">/</span>total</span>
-<span id="cb36-388"><a href="#cb36-388" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb36-389"><a href="#cb36-389" aria-hidden="true" tabindex="-1"></a>fraction_summary <span class="ot">&lt;-</span> <span class="cf">function</span>(draws) {</span>
-<span id="cb36-390"><a href="#cb36-390" aria-hidden="true" tabindex="-1"></a>  fraction <span class="ot">&lt;-</span> <span class="fu">group_fraction</span>(draws)</span>
-<span id="cb36-391"><a href="#cb36-391" aria-hidden="true" tabindex="-1"></a>  <span class="fu">c</span>(<span class="at">mean =</span> <span class="fu">mean</span>(fraction), <span class="at">lower =</span> <span class="fu">unname</span>(<span class="fu">quantile</span>(fraction,.<span class="dv">025</span>)),</span>
-<span id="cb36-392"><a href="#cb36-392" aria-hidden="true" tabindex="-1"></a>    <span class="at">upper =</span> <span class="fu">unname</span>(<span class="fu">quantile</span>(fraction,.<span class="dv">975</span>)))</span>
-<span id="cb36-393"><a href="#cb36-393" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb36-394"><a href="#cb36-394" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(<span class="fu">rbind</span>(<span class="at">BART=</span><span class="fu">fraction_summary</span>(tau_post),</span>
-<span id="cb36-395"><a href="#cb36-395" aria-hidden="true" tabindex="-1"></a>                   <span class="at">BCF=</span><span class="fu">fraction_summary</span>(tau_post_bcf)), <span class="at">digits=</span><span class="dv">3</span>)</span>
-<span id="cb36-396"><a href="#cb36-396" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb36-397"><a href="#cb36-397" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb36-398"><a href="#cb36-398" aria-hidden="true" tabindex="-1"></a>The true fraction on these profiles is <span class="in">`r sprintf("%.3f",group_fraction(matrix(tau,nrow=1)))`</span>. The table summarizes how much variation the split explains within each posterior effect surface. Variation in the group contrast across draws measures posterior uncertainty about that contrast.</span>
-<span id="cb36-399"><a href="#cb36-399" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb36-400"><a href="#cb36-400" aria-hidden="true" tabindex="-1"></a>Both sets of numbers here are reproducible. BART is seeded in this session, and</span>
-<span id="cb36-401"><a href="#cb36-401" aria-hidden="true" tabindex="-1"></a>the BCF worker seeds itself --- a seed set in the parent session does not reach</span>
-<span id="cb36-402"><a href="#cb36-402" aria-hidden="true" tabindex="-1"></a>a separate R process, so the <span class="in">`set.seed(42)`</span> inside the <span class="in">`Rscript`</span> call is what</span>
-<span id="cb36-403"><a href="#cb36-403" aria-hidden="true" tabindex="-1"></a>makes the posterior stable across renders.</span>
-<span id="cb36-404"><a href="#cb36-404" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb36-405"><a href="#cb36-405" aria-hidden="true" tabindex="-1"></a><span class="fu">## When to use Bayesian methods</span></span>
+<span id="cb36-380"><a href="#cb36-380" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb36-381"><a href="#cb36-381" aria-hidden="true" tabindex="-1"></a>V_{\mathrm{total}} = p(1-p)g^2 + pV_H + (1-p)V_L.</span>
+<span id="cb36-382"><a href="#cb36-382" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb36-383"><a href="#cb36-383" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb36-384"><a href="#cb36-384" aria-hidden="true" tabindex="-1"></a>The last two terms measure how much the fitted effects still vary among people in the same group.</span>
+<span id="cb36-385"><a href="#cb36-385" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb36-386"><a href="#cb36-386" aria-hidden="true" tabindex="-1"></a><span class="in">```{r group-effect-variation}</span></span>
+<span id="cb36-387"><a href="#cb36-387" aria-hidden="true" tabindex="-1"></a>group_fraction <span class="ot">&lt;-</span> <span class="cf">function</span>(draws) {</span>
+<span id="cb36-388"><a href="#cb36-388" aria-hidden="true" tabindex="-1"></a>  high_mean <span class="ot">&lt;-</span> <span class="fu">rowMeans</span>(draws[, high, <span class="at">drop =</span> <span class="cn">FALSE</span>])</span>
+<span id="cb36-389"><a href="#cb36-389" aria-hidden="true" tabindex="-1"></a>  low_mean <span class="ot">&lt;-</span> <span class="fu">rowMeans</span>(draws[, <span class="sc">!</span>high, <span class="at">drop =</span> <span class="cn">FALSE</span>])</span>
+<span id="cb36-390"><a href="#cb36-390" aria-hidden="true" tabindex="-1"></a>  between <span class="ot">&lt;-</span> <span class="fu">mean</span>(high)<span class="sc">*</span>(<span class="dv">1</span><span class="sc">-</span><span class="fu">mean</span>(high))<span class="sc">*</span>(high_mean<span class="sc">-</span>low_mean)<span class="sc">^</span><span class="dv">2</span></span>
+<span id="cb36-391"><a href="#cb36-391" aria-hidden="true" tabindex="-1"></a>  total <span class="ot">&lt;-</span> <span class="fu">rowMeans</span>((draws<span class="sc">-</span><span class="fu">rowMeans</span>(draws))<span class="sc">^</span><span class="dv">2</span>)</span>
+<span id="cb36-392"><a href="#cb36-392" aria-hidden="true" tabindex="-1"></a>  within_high <span class="ot">&lt;-</span> <span class="fu">rowMeans</span>((draws[, high, <span class="at">drop =</span> <span class="cn">FALSE</span>] <span class="sc">-</span> high_mean)<span class="sc">^</span><span class="dv">2</span>)</span>
+<span id="cb36-393"><a href="#cb36-393" aria-hidden="true" tabindex="-1"></a>  within_low <span class="ot">&lt;-</span> <span class="fu">rowMeans</span>((draws[, <span class="sc">!</span>high, <span class="at">drop =</span> <span class="cn">FALSE</span>] <span class="sc">-</span> low_mean)<span class="sc">^</span><span class="dv">2</span>)</span>
+<span id="cb36-394"><a href="#cb36-394" aria-hidden="true" tabindex="-1"></a>  within <span class="ot">&lt;-</span> <span class="fu">mean</span>(high) <span class="sc">*</span> within_high <span class="sc">+</span> <span class="fu">mean</span>(<span class="sc">!</span>high) <span class="sc">*</span> within_low</span>
+<span id="cb36-395"><a href="#cb36-395" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stopifnot</span>(<span class="fu">all</span>(total <span class="sc">&gt;</span> <span class="dv">0</span>), <span class="fu">max</span>(<span class="fu">abs</span>(total <span class="sc">-</span> between <span class="sc">-</span> within)) <span class="sc">&lt;</span> <span class="fl">1e-10</span>)</span>
+<span id="cb36-396"><a href="#cb36-396" aria-hidden="true" tabindex="-1"></a>  between<span class="sc">/</span>total</span>
+<span id="cb36-397"><a href="#cb36-397" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb36-398"><a href="#cb36-398" aria-hidden="true" tabindex="-1"></a>fraction_summary <span class="ot">&lt;-</span> <span class="cf">function</span>(draws) {</span>
+<span id="cb36-399"><a href="#cb36-399" aria-hidden="true" tabindex="-1"></a>  fraction <span class="ot">&lt;-</span> <span class="fu">group_fraction</span>(draws)</span>
+<span id="cb36-400"><a href="#cb36-400" aria-hidden="true" tabindex="-1"></a>  <span class="fu">c</span>(<span class="at">mean =</span> <span class="fu">mean</span>(fraction), <span class="at">lower =</span> <span class="fu">unname</span>(<span class="fu">quantile</span>(fraction,.<span class="dv">025</span>)),</span>
+<span id="cb36-401"><a href="#cb36-401" aria-hidden="true" tabindex="-1"></a>    <span class="at">upper =</span> <span class="fu">unname</span>(<span class="fu">quantile</span>(fraction,.<span class="dv">975</span>)))</span>
+<span id="cb36-402"><a href="#cb36-402" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb36-403"><a href="#cb36-403" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(<span class="fu">rbind</span>(<span class="at">BART=</span><span class="fu">fraction_summary</span>(tau_post),</span>
+<span id="cb36-404"><a href="#cb36-404" aria-hidden="true" tabindex="-1"></a>                   <span class="at">BCF=</span><span class="fu">fraction_summary</span>(tau_post_bcf)), <span class="at">digits=</span><span class="dv">3</span>)</span>
+<span id="cb36-405"><a href="#cb36-405" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb36-406"><a href="#cb36-406" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb36-407"><a href="#cb36-407" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Reason to use Bayesian <span class="pp">|</span> Reason to use Frequentist <span class="pp">|</span></span>
-<span id="cb36-408"><a href="#cb36-408" aria-hidden="true" tabindex="-1"></a><span class="pp">|---|---|</span></span>
-<span id="cb36-409"><a href="#cb36-409" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Prior information matters <span class="pp">|</span> Asymptotic theory is well-understood <span class="pp">|</span></span>
-<span id="cb36-410"><a href="#cb36-410" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Need full posterior (e.g. for downstream decisions) <span class="pp">|</span> Computational cost matters (BART is slow on large $n$) <span class="pp">|</span></span>
-<span id="cb36-411"><a href="#cb36-411" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Hierarchical / multilevel data structure <span class="pp">|</span> Effects are simple averages <span class="pp">|</span></span>
-<span id="cb36-412"><a href="#cb36-412" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Small sample, weak identification <span class="pp">|</span> Effects are well-identified <span class="pp">|</span></span>
-<span id="cb36-413"><a href="#cb36-413" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Want posterior intervals for conditional effects <span class="pp">|</span> Existing frequentist toolkit is sufficient <span class="pp">|</span></span>
-<span id="cb36-414"><a href="#cb36-414" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb36-415"><a href="#cb36-415" aria-hidden="true" tabindex="-1"></a>Bayesian methods are most useful when the posterior itself will be used:</span>
-<span id="cb36-416"><a href="#cb36-416" aria-hidden="true" tabindex="-1"></a>for treatment decisions by covariate profile, policy values, or hierarchical models.</span>
-<span id="cb36-417"><a href="#cb36-417" aria-hidden="true" tabindex="-1"></a>If the target is just a well-identified ATE in a large sample, the</span>
-<span id="cb36-418"><a href="#cb36-418" aria-hidden="true" tabindex="-1"></a>frequentist methods in earlier chapters are often simpler.</span>
-<span id="cb36-419"><a href="#cb36-419" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb36-420"><a href="#cb36-420" aria-hidden="true" tabindex="-1"></a><span class="fu">## Practical guidance</span></span>
-<span id="cb36-421"><a href="#cb36-421" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb36-422"><a href="#cb36-422" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Start with BCF if the goal is heterogeneous effects.</span>
-<span id="cb36-423"><a href="#cb36-423" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Check MCMC diagnostics. A bad chain makes the posterior summaries useless.</span>
-<span id="cb36-424"><a href="#cb36-424" aria-hidden="true" tabindex="-1"></a>  Note that the fit above cannot support them: it runs a single chain with a</span>
-<span id="cb36-425"><a href="#cb36-425" aria-hidden="true" tabindex="-1"></a>  200-iteration burn-in, short of the package's own recommendation, so BCF</span>
-<span id="cb36-426"><a href="#cb36-426" aria-hidden="true" tabindex="-1"></a>  emits a warning and no between-chain diagnostic is available. Treat it as a</span>
-<span id="cb36-427"><a href="#cb36-427" aria-hidden="true" tabindex="-1"></a>  deterministic rendering demonstration. Its posterior intervals show the shape</span>
-<span id="cb36-428"><a href="#cb36-428" aria-hidden="true" tabindex="-1"></a>  of the output, not the precision of a production analysis, which would use</span>
-<span id="cb36-429"><a href="#cb36-429" aria-hidden="true" tabindex="-1"></a>  the recommended burn-in and several chains.</span>
-<span id="cb36-430"><a href="#cb36-430" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>For BCF, pay attention to <span class="in">`piHat`</span>; it is part of the model input.</span>
-<span id="cb36-431"><a href="#cb36-431" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Report posterior mean, posterior SD, and credible intervals for ATE and</span>
-<span id="cb36-432"><a href="#cb36-432" aria-hidden="true" tabindex="-1"></a>  meaningful CATE summaries.</span>
-<span id="cb36-433"><a href="#cb36-433" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb36-434"><a href="#cb36-434" aria-hidden="true" tabindex="-1"></a><span class="fu">## Connections</span></span>
-<span id="cb36-435"><a href="#cb36-435" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb36-436"><a href="#cb36-436" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>The <span class="co">[</span><span class="ot">Heterogeneous Treatment Effects</span><span class="co">](heterogeneous-effects.qmd)</span></span>
-<span id="cb36-437"><a href="#cb36-437" aria-hidden="true" tabindex="-1"></a>  chapter covers frequentist meta-learners (S/T/X/R/DR) and causal</span>
-<span id="cb36-438"><a href="#cb36-438" aria-hidden="true" tabindex="-1"></a>  forests via <span class="in">`grf`</span>. BCF can be viewed as the Bayesian counterpart to</span>
-<span id="cb36-439"><a href="#cb36-439" aria-hidden="true" tabindex="-1"></a>  causal forests: both use ensembles of trees, but BCF puts priors on</span>
-<span id="cb36-440"><a href="#cb36-440" aria-hidden="true" tabindex="-1"></a>  the trees while <span class="in">`grf`</span> uses honest sample-splitting.</span>
-<span id="cb36-441"><a href="#cb36-441" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>The <span class="co">[</span><span class="ot">Sensitivity Analysis</span><span class="co">](sensitivity-analysis.qmd)</span> chapter's</span>
-<span id="cb36-442"><a href="#cb36-442" aria-hidden="true" tabindex="-1"></a>  Cinelli-Hazlett bounds are frequentist; the Bayesian analog is a</span>
-<span id="cb36-443"><a href="#cb36-443" aria-hidden="true" tabindex="-1"></a>  prior on the unmeasured-confounder strength <span class="co">[</span><span class="ot">cf. @mccandless-gustafson-levy-2007</span><span class="co">]</span>.</span>
-<span id="cb36-444"><a href="#cb36-444" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>For Bayesian *Numpyro*-style hierarchical models, see the [companion</span>
-<span id="cb36-445"><a href="#cb36-445" aria-hidden="true" tabindex="-1"></a>  blog chapter](https://xiangao.github.io/blog_book/numpyro.html).</span>
-<span id="cb36-446"><a href="#cb36-446" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb36-447"><a href="#cb36-447" aria-hidden="true" tabindex="-1"></a><span class="fu">## Summary</span></span>
-<span id="cb36-448"><a href="#cb36-448" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb36-449"><a href="#cb36-449" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>BART estimates counterfactual outcomes by fitting a flexible outcome model.</span>
-<span id="cb36-450"><a href="#cb36-450" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>BCF separates baseline outcome prediction from treatment-effect</span>
-<span id="cb36-451"><a href="#cb36-451" aria-hidden="true" tabindex="-1"></a>  heterogeneity.</span>
-<span id="cb36-452"><a href="#cb36-452" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>The main output is the posterior, especially for conditional average effects</span>
-<span id="cb36-453"><a href="#cb36-453" aria-hidden="true" tabindex="-1"></a>  or policy decisions. An individual-effect reading needs a model linking the two</span>
-<span id="cb36-454"><a href="#cb36-454" aria-hidden="true" tabindex="-1"></a>  potential outcomes.</span>
-<span id="cb36-455"><a href="#cb36-455" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Computation is the main cost. For very large data, frequentist HTE methods</span>
-<span id="cb36-456"><a href="#cb36-456" aria-hidden="true" tabindex="-1"></a>  are usually easier.</span>
+<span id="cb36-407"><a href="#cb36-407" aria-hidden="true" tabindex="-1"></a>The true fraction on these profiles is <span class="in">`r sprintf("%.3f",group_fraction(matrix(tau,nrow=1)))`</span>. The table summarizes how much variation the split explains within each posterior effect surface. Variation in the group contrast across draws measures posterior uncertainty about that contrast.</span>
+<span id="cb36-408"><a href="#cb36-408" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb36-409"><a href="#cb36-409" aria-hidden="true" tabindex="-1"></a>Both sets of numbers here are reproducible. BART is seeded in this session, and</span>
+<span id="cb36-410"><a href="#cb36-410" aria-hidden="true" tabindex="-1"></a>the BCF worker seeds itself --- a seed set in the parent session does not reach</span>
+<span id="cb36-411"><a href="#cb36-411" aria-hidden="true" tabindex="-1"></a>a separate R process, so the <span class="in">`set.seed(42)`</span> inside the <span class="in">`Rscript`</span> call is what</span>
+<span id="cb36-412"><a href="#cb36-412" aria-hidden="true" tabindex="-1"></a>makes the posterior stable across renders.</span>
+<span id="cb36-413"><a href="#cb36-413" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb36-414"><a href="#cb36-414" aria-hidden="true" tabindex="-1"></a><span class="fu">## When to use Bayesian methods</span></span>
+<span id="cb36-415"><a href="#cb36-415" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb36-416"><a href="#cb36-416" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Reason to use Bayesian <span class="pp">|</span> Reason to use Frequentist <span class="pp">|</span></span>
+<span id="cb36-417"><a href="#cb36-417" aria-hidden="true" tabindex="-1"></a><span class="pp">|---|---|</span></span>
+<span id="cb36-418"><a href="#cb36-418" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Prior information matters <span class="pp">|</span> Asymptotic theory is well-understood <span class="pp">|</span></span>
+<span id="cb36-419"><a href="#cb36-419" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Need full posterior (e.g. for downstream decisions) <span class="pp">|</span> Computational cost matters (BART is slow on large $n$) <span class="pp">|</span></span>
+<span id="cb36-420"><a href="#cb36-420" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Hierarchical / multilevel data structure <span class="pp">|</span> Effects are simple averages <span class="pp">|</span></span>
+<span id="cb36-421"><a href="#cb36-421" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Small sample, weak identification <span class="pp">|</span> Effects are well-identified <span class="pp">|</span></span>
+<span id="cb36-422"><a href="#cb36-422" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Want posterior intervals for conditional effects <span class="pp">|</span> Existing frequentist toolkit is sufficient <span class="pp">|</span></span>
+<span id="cb36-423"><a href="#cb36-423" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb36-424"><a href="#cb36-424" aria-hidden="true" tabindex="-1"></a>Bayesian methods are most useful when the posterior itself will be used:</span>
+<span id="cb36-425"><a href="#cb36-425" aria-hidden="true" tabindex="-1"></a>for treatment decisions by covariate profile, policy values, or hierarchical models.</span>
+<span id="cb36-426"><a href="#cb36-426" aria-hidden="true" tabindex="-1"></a>If the target is just a well-identified ATE in a large sample, the</span>
+<span id="cb36-427"><a href="#cb36-427" aria-hidden="true" tabindex="-1"></a>frequentist methods in earlier chapters are often simpler.</span>
+<span id="cb36-428"><a href="#cb36-428" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb36-429"><a href="#cb36-429" aria-hidden="true" tabindex="-1"></a><span class="fu">## Practical guidance</span></span>
+<span id="cb36-430"><a href="#cb36-430" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb36-431"><a href="#cb36-431" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Start with BCF if the goal is heterogeneous effects.</span>
+<span id="cb36-432"><a href="#cb36-432" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Check MCMC diagnostics. A bad chain makes the posterior summaries useless.</span>
+<span id="cb36-433"><a href="#cb36-433" aria-hidden="true" tabindex="-1"></a>  Note that the fit above cannot support them: it runs a single chain with a</span>
+<span id="cb36-434"><a href="#cb36-434" aria-hidden="true" tabindex="-1"></a>  200-iteration burn-in, short of the package's own recommendation, so BCF</span>
+<span id="cb36-435"><a href="#cb36-435" aria-hidden="true" tabindex="-1"></a>  emits a warning and no between-chain diagnostic is available. Treat it as a</span>
+<span id="cb36-436"><a href="#cb36-436" aria-hidden="true" tabindex="-1"></a>  deterministic rendering demonstration. Its posterior intervals show the shape</span>
+<span id="cb36-437"><a href="#cb36-437" aria-hidden="true" tabindex="-1"></a>  of the output, not the precision of a production analysis, which would use</span>
+<span id="cb36-438"><a href="#cb36-438" aria-hidden="true" tabindex="-1"></a>  the recommended burn-in and several chains.</span>
+<span id="cb36-439"><a href="#cb36-439" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>For BCF, pay attention to <span class="in">`piHat`</span>; it is part of the model input.</span>
+<span id="cb36-440"><a href="#cb36-440" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Report posterior mean, posterior SD, and credible intervals for ATE and</span>
+<span id="cb36-441"><a href="#cb36-441" aria-hidden="true" tabindex="-1"></a>  meaningful CATE summaries.</span>
+<span id="cb36-442"><a href="#cb36-442" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb36-443"><a href="#cb36-443" aria-hidden="true" tabindex="-1"></a><span class="fu">## Connections</span></span>
+<span id="cb36-444"><a href="#cb36-444" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb36-445"><a href="#cb36-445" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>The <span class="co">[</span><span class="ot">Heterogeneous Treatment Effects</span><span class="co">](heterogeneous-effects.qmd)</span></span>
+<span id="cb36-446"><a href="#cb36-446" aria-hidden="true" tabindex="-1"></a>  chapter covers frequentist meta-learners (S/T/X/R/DR) and causal</span>
+<span id="cb36-447"><a href="#cb36-447" aria-hidden="true" tabindex="-1"></a>  forests via <span class="in">`grf`</span>. BCF can be viewed as the Bayesian counterpart to</span>
+<span id="cb36-448"><a href="#cb36-448" aria-hidden="true" tabindex="-1"></a>  causal forests: both use ensembles of trees, but BCF puts priors on</span>
+<span id="cb36-449"><a href="#cb36-449" aria-hidden="true" tabindex="-1"></a>  the trees while <span class="in">`grf`</span> uses honest sample-splitting.</span>
+<span id="cb36-450"><a href="#cb36-450" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>The <span class="co">[</span><span class="ot">Sensitivity Analysis</span><span class="co">](sensitivity-analysis.qmd)</span> chapter's</span>
+<span id="cb36-451"><a href="#cb36-451" aria-hidden="true" tabindex="-1"></a>  Cinelli-Hazlett bounds are frequentist; the Bayesian analog is a</span>
+<span id="cb36-452"><a href="#cb36-452" aria-hidden="true" tabindex="-1"></a>  prior on the unmeasured-confounder strength <span class="co">[</span><span class="ot">cf. @mccandless-gustafson-levy-2007</span><span class="co">]</span>.</span>
+<span id="cb36-453"><a href="#cb36-453" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>For Bayesian *Numpyro*-style hierarchical models, see the [companion</span>
+<span id="cb36-454"><a href="#cb36-454" aria-hidden="true" tabindex="-1"></a>  blog chapter](https://xiangao.github.io/blog_book/numpyro.html).</span>
+<span id="cb36-455"><a href="#cb36-455" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb36-456"><a href="#cb36-456" aria-hidden="true" tabindex="-1"></a><span class="fu">## Summary</span></span>
+<span id="cb36-457"><a href="#cb36-457" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb36-458"><a href="#cb36-458" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>BART estimates counterfactual outcomes by fitting a flexible outcome model.</span>
+<span id="cb36-459"><a href="#cb36-459" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>BCF separates baseline outcome prediction from treatment-effect</span>
+<span id="cb36-460"><a href="#cb36-460" aria-hidden="true" tabindex="-1"></a>  heterogeneity.</span>
+<span id="cb36-461"><a href="#cb36-461" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>The main output is the posterior, especially for conditional average effects</span>
+<span id="cb36-462"><a href="#cb36-462" aria-hidden="true" tabindex="-1"></a>  or policy decisions. An individual-effect reading needs a model linking the two</span>
+<span id="cb36-463"><a href="#cb36-463" aria-hidden="true" tabindex="-1"></a>  potential outcomes.</span>
+<span id="cb36-464"><a href="#cb36-464" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Computation is the main cost. For very large data, frequentist HTE methods</span>
+<span id="cb36-465"><a href="#cb36-465" aria-hidden="true" tabindex="-1"></a>  are usually easier.</span>
 </code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
 </div></div></div></div></div>
 </div> <!-- /content -->

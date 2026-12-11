@@ -359,7 +359,13 @@ knitr::kable(group_table, digits = 3)
 
 In the generating population the contrast is exactly 1. The mean $X_1$ values are 0.75 and 0.25 in the two groups, and the effect increases by two units per unit of $X_1$. For these observed profiles the true contrast is `r sprintf("%.3f",mean(tau[high])-mean(tau[!high]))`. The intervals in the table describe posterior uncertainty for that observed-profile contrast.
 
-We can also ask how much of the variation across profiles the two groups capture. In each draw, let $p$ be the observed high-group share and $g$ the difference between group means. The variance between the two group means is $p(1-p)g^2$. Dividing by the variance across all observed profiles gives the fraction explained by this split.
+We can also ask how much of the variation across profiles the two groups capture. In each draw, let $p$ be the observed high-group share and $g$ the difference between group means. The variance between the two group means is $p(1-p)g^2$. Dividing by the variance across all observed profiles gives the fraction explained by this split. We can check the calculation within each draw. Let $V_H$ and $V_L$ be the mean squared deviations from the respective group means, with each divisor equal to its group size. Then
+
+$$
+V_{\mathrm{total}} = p(1-p)g^2 + pV_H + (1-p)V_L.
+$$
+
+The last two terms measure how much the fitted effects still vary among people in the same group.
 
 ```{r group-effect-variation}
 group_fraction <- function(draws) {
@@ -367,7 +373,10 @@ group_fraction <- function(draws) {
   low_mean <- rowMeans(draws[, !high, drop = FALSE])
   between <- mean(high)*(1-mean(high))*(high_mean-low_mean)^2
   total <- rowMeans((draws-rowMeans(draws))^2)
-  stopifnot(all(total > 0), all(between <= total + 1e-10))
+  within_high <- rowMeans((draws[, high, drop = FALSE] - high_mean)^2)
+  within_low <- rowMeans((draws[, !high, drop = FALSE] - low_mean)^2)
+  within <- mean(high) * within_high + mean(!high) * within_low
+  stopifnot(all(total > 0), max(abs(total - between - within)) < 1e-10)
   between/total
 }
 fraction_summary <- function(draws) {

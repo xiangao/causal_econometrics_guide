@@ -4086,6 +4086,33 @@ theorem reportedPositiveRootTable (g : ADMG) (fuel : Nat) (vs y x : List Nat) (p
     reportedPositiveRootContrast g fuel vs y x p inside enough outcome untreated big small reported rank ordered
   exact ⟨r,outer,inner,free,so,si,tables⟩
 
+theorem districtCellMassTotal {vs forest : List Nat} {g : ADMG}
+    (model : GraphIdentification.BinaryDistrict (DistrictVertex forest) (DistrictEdge g forest)) :
+    ∑ w, districtCellMass (vs := vs) model w = 1 := by
+  classical
+  let f := fullDistrictObservation (vs := vs) model
+  have fibers := Finset.card_eq_sum_card_fiberwise (f := ⇑f) (s := Finset.univ)
+    (t := Finset.univ) (by simp)
+  simp only [districtCellMass, Nat.card_eq_fintype_card, Fintype.card_subtype, ← Finset.sum_div,
+    ← Nat.cast_sum]
+  rw [div_eq_one_iff_eq (by positivity)]
+  exact_mod_cast fibers.symm
+
+theorem rootFlipJointTotal {I T : Type*} [Fintype I] [DecidableEq I] [Fintype T]
+    (r : I) (P : (I → ZMod 2) → ℚ) (prob : ∑ w, P w = 1)
+    (flip : ZMod 2 → ℚ) (norm : ∑ b, flip b = 1)
+    (K : (I → ZMod 2) → T → ℚ) (rows : ∀ w, ∑ t, K w t = 1) :
+    (∑ w : I → ZMod 2, ∑ t, (∑ b, flip b * P (fun i => w i - if i = r then b else 0)) *
+      K w t) = 1 := by
+  simp_rw [← Finset.mul_sum, rows, mul_one]
+  rw [Finset.sum_comm]
+  have perm (b : ZMod 2) : (∑ w : I → ZMod 2, P (fun i => w i - if i = r then b else 0)) = 1 := by
+    let e : (I → ZMod 2) ≃ (I → ZMod 2) :=
+      Equiv.subRight (fun i => if i = r then b else 0)
+    exact (e.sum_comp P).trans prob
+  simp_rw [← Finset.mul_sum,perm,mul_one]
+  exact norm
+
 /-- Positive probability for every combination of district and downstream
 observations, using the same route that transmits the root parity. -/
 theorem reportedPositiveJointTable (g : ADMG) (fuel : Nat) (vs y x : List Nat) (p : Expr)
@@ -4145,7 +4172,8 @@ theorem reportedPositiveJointTable (g : ADMG) (fuel : Nat) (vs y x : List Nat) (
         let joint := fun (P : W → ℚ) (w : W) t =>
           (∑ b, flip b * P (fun i => w i - if i = r then b else 0)) * K w t
         joint (districtCellMass outer) = joint (districtCellMass inner) ∧
-          ∀ w t, 0 < joint (districtCellMass outer) w t := by
+          (∀ w t, 0 < joint (districtCellMass outer) w t) ∧
+          ((∑ b, flip b = 1) → ∑ w, ∑ t, joint (districtCellMass outer) w t = 1) := by
   classical
   intro D W
   obtain ⟨roots,r,outer,inner,free,so,si,member,routing,risk,tables⟩ :=
@@ -4180,7 +4208,8 @@ theorem reportedPositiveJointTable (g : ADMG) (fuel : Nat) (vs y x : List Nat) (
   constructor
   · funext w t
     exact congrArg (fun a => a * K w t) (congrFun equal w)
-  · intro w t
-    exact mul_pos (positive w) (kp w t)
+  · refine ⟨fun w t => mul_pos (positive w) (kp w t), ?_⟩
+    intro norm
+    exact rootFlipJointTotal r _ (districtCellMassTotal outer) flip norm K knorm
 
 end CausalEconometrics.GraphID

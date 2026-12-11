@@ -284,4 +284,25 @@ theorem treeOracleGainBound {lo hi width gain : ℝ}
     rw [add_mul]
     exact add_le_add (il h hu) (ir h hv)
 
+/-- In a paired comparison of binary policies, the raw second moment uses
+only the rows where their recommendations differ. Centering uses all rows. -/
+theorem pairedPolicyDispersion {I : Type*} [Fintype I] (left right : I → Bool)
+    (control treated : I → ℝ) :
+    let diff := fun i => (if left i then treated i else control i) -
+      (if right i then treated i else control i)
+    let n : ℝ := Fintype.card I
+    ∀ avg : ℝ, (∑ i, diff i) = n*avg →
+      (∑ i, (diff i-avg)^2) =
+        (∑ i ∈ Finset.univ.filter (fun i => left i ≠ right i), (treated i-control i)^2) -
+        n*avg^2 := by
+  intro diff n avg total
+  have square (i) : diff i^2 = if left i ≠ right i then (treated i-control i)^2 else 0 := by
+    cases hl : left i <;> cases hr : right i <;> simp [diff,hl,hr] <;> ring
+  simp_rw [show ∀ i, (diff i-avg)^2 = diff i^2 - 2*diff i*avg + avg^2 by intro; ring]
+  rw [Finset.sum_add_distrib,Finset.sum_sub_distrib,← Finset.sum_mul,← Finset.mul_sum,total]
+  simp_rw [square]
+  rw [Finset.sum_filter]
+  simp [n]
+  ring
+
 end CausalEconometrics.HeterogeneousEffects

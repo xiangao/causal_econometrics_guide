@@ -212,4 +212,27 @@ theorem defierWaldSensitivity (stage d cap complier defier G : ℝ)
   rw [eqn,abs_div,abs_mul,abs_of_nonneg hd,abs_of_pos hs]
   exact div_le_div_of_nonneg_right (mul_le_mul hc gap (abs_nonneg _) (hd.trans hc)) hs.le
 
+/-- Without exclusion, telescope each assignment contrast through its
+treatment under assignment one. Under monotonic uptake, only compliers
+contribute to the treatment contrast evaluated at assignment zero. -/
+theorem directAssignmentWald {I : Type*} [Fintype I] (w : I → ℝ) (d₀ d₁ : I → Bool)
+    (y : I → Bool → Bool → ℝ) (mono : ∀ i, d₀ i = true → d₁ i = true) :
+    let c := fun i => !d₀ i && d₁ i
+    let stage := ∑ i, if c i then w i else 0
+    let direct := ∑ i, w i*(y i (d₁ i) true-y i (d₁ i) false)
+    let treatment := ∑ i, if c i then w i*(y i true false-y i false false) else 0
+    ∀ B : ℝ, 0 < stage → |direct| ≤ B →
+      |(∑ i, w i*(y i (d₁ i) true-y i (d₀ i) false))/stage-treatment/stage| ≤ B/stage := by
+  intro c stage direct treatment B pos bound
+  have cell (i : I) : w i*(y i (d₁ i) true-y i (d₀ i) false) =
+      w i*(y i (d₁ i) true-y i (d₁ i) false) +
+      (if c i then w i*(y i true false-y i false false) else 0) := by
+    cases h : d₀ i <;> cases k : d₁ i <;> simp [c,h,k] <;> first | ring | simp [k] at *
+    all_goals have contra := mono i h; simp [k] at contra
+  simp_rw [cell]
+  rw [Finset.sum_add_distrib]
+  change |(direct+treatment)/stage-treatment/stage| ≤ _
+  rw [← sub_div,add_sub_cancel_right,abs_div,abs_of_pos pos]
+  exact div_le_div_of_nonneg_right bound pos.le
+
 end CausalEconometrics.InstrumentCutoff

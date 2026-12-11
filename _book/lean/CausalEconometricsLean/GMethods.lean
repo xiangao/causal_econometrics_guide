@@ -226,4 +226,26 @@ theorem additiveMSMContrast (w₀ w₁ w₂ w₃ m₀ m₁ m₂ m₃ a b c : ℝ
   field_simp [den.ne']
   ring
 
+/-- At a fixed past treatment history, uncapped stabilized weights give the
+same treated fraction in every positive-mass covariate subgroup. -/
+theorem stabilizedSubgroupBalance {H : Type*} (group : Finset H)
+    (mass propensity : H → ℝ) (q : ℝ)
+    (overlap : ∀ h ∈ group, 0 < propensity h ∧ propensity h < 1)
+    (positiveMass : 0 < ∑ h ∈ group, mass h) :
+    let treated := ∑ h ∈ group, mass h * propensity h * (q / propensity h)
+    let untreated := ∑ h ∈ group, mass h * (1-propensity h) * ((1-q)/(1-propensity h))
+    treated / (treated + untreated) = q := by
+  have cancel (p n : H → ℝ) (a : ℝ) (hp : ∀ h ∈ group, p h ≠ 0) :
+      (∑ h ∈ group, n h * p h * (a / p h)) = (∑ h ∈ group, n h) * a := by
+    rw [Finset.sum_mul]
+    apply Finset.sum_congr rfl
+    intro h hh
+    field_simp [hp h hh]
+    ring
+  dsimp only
+  rw [cancel propensity mass q (fun h hh => (overlap h hh).1.ne'),
+      cancel (fun h => 1-propensity h) mass (1-q) (fun h hh => sub_ne_zero.mpr (overlap h hh).2.ne')]
+  rw [← mul_add]
+  simp [positiveMass.ne']
+
 end CausalEconometrics.GMethods

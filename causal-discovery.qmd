@@ -398,7 +398,24 @@ par(op)
 - **CPDAG F1** additionally rewards correctly oriented edges and penalizes wrongly oriented ones (leaving an edge undirected is not penalized under our scoring).
 - **CI tests** is reported only for PC — GES is score-based and does not perform CI tests.
 
-On this dataset PC comes out ahead on both metrics: GES's backward phase prunes or merges a few true adjacencies, which costs it skeleton F1 and, through the lost edges, CPDAG F1 as well. There is no general ranking — both algorithms target the *same* CPDAG, and the BIC score carries no orientation information beyond the conditional-independence structure (all DAGs in one Markov equivalence class receive the same score). Which one gets closer in finite samples depends on the DGP, the sample size, and the tuning ($\alpha$ vs. the BIC penalty).
+On this dataset PC has higher skeleton and CPDAG F1. We can locate the skeleton errors by stopping GES after its forward phase.
+
+```{r}
+#| code-summary: "Compare the forward and final GES skeletons"
+forward_fit <- ges(score_ges, phase = "forward", iterate = FALSE)
+forward_adj <- amat_from_graph(as(forward_fit$essgraph, "graphNEL"))
+edge_pairs <- function(adj) {
+  pairs <- which(upper.tri(adj) & (adj != 0 | t(adj) != 0), arr.ind = TRUE)
+  paste(labels[pairs[, 1]], labels[pairs[, 2]], sep = "-")
+}
+forward_edges <- edge_pairs(forward_adj)
+true_edges <- edge_pairs(adj_true)
+list(missed = setdiff(true_edges, forward_edges),
+     extra = setdiff(forward_edges, true_edges),
+     same_final_skeleton = setequal(forward_edges, edge_pairs(amat_ges)))
+```
+
+The forward phase already misses X3–X7 and includes four extra pairs. The final skeleton is identical. Which method comes closer to the generating graph in finite samples depends on the data-generating process, sample size and tuning.
 
 ## Monte Carlo Evaluation
 

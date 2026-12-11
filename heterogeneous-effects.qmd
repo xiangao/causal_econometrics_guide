@@ -523,6 +523,33 @@ paired_gain <- gain1 - gain2
 
 The fresh-profile mean gain is `r sprintf("%.4f", mean(gain1))` for depth one and `r sprintf("%.4f", mean(gain2))` for depth two. The shallower tree gains an additional `r sprintf("%.4f", mean(paired_gain))` outcome units per person (paired Monte Carlo standard error `r sprintf("%.4f", sd(paired_gain)/sqrt(length(paired_gain)))`). This comparison holds the two learned rules fixed. It measures their performance on new profiles under the generating model. Comparing the learning procedures across training samples would require refitting the trees.
 
+We can also integrate over each tree leaf exactly. Each leaf is a rectangle in the unit cube, so its probability is the product of its side lengths. In a control leaf with $X_1$ between $a$ and $b$, the average gain over treating everyone is $1-a-b$. A treatment leaf contributes zero.
+
+```{r exact-policy-values}
+population_gain <- function(policy) {
+  visit <- function(index, lower, upper) {
+    node <- policy$nodes[[index]]
+    if (node$is_leaf) {
+      if (node$action == 2) return(0)
+      return(prod(upper-lower)*(1-lower[1]-upper[1]))
+    }
+    j <- node$split_variable
+    cut <- node$split_value
+    stopifnot(lower[j] <= cut, cut <= upper[j])
+    left_upper <- upper
+    left_upper[j] <- cut
+    right_lower <- lower
+    right_lower[j] <- cut
+    visit(node$left_child, lower, left_upper) +
+      visit(node$right_child, right_lower, upper)
+  }
+  visit(1, rep(0, p), rep(1, p))
+}
+exact_gain <- c(shallow = population_gain(tree1), deep = population_gain(tree))
+```
+
+The exact population gains are `r sprintf("%.5f", exact_gain[1])` for depth one and `r sprintf("%.5f", exact_gain[2])` for depth two. The optimal rule gains 0.25. These values use the fitted trees’ full-precision cutoffs.
+
 For an extended walkthrough of policy trees with IPW and AIPW losses,
 see the [companion blog chapter on `policytree`](https://xiangao.github.io/blog_book/policytree.html).
 For a comparison of CATE estimators across software ecosystems

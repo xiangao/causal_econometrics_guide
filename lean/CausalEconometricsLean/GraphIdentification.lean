@@ -107,6 +107,33 @@ theorem frontDoorMissingCellRange (effect : ℝ) :
     rw [contrast]
     ring
 
+/-- Binary front-door contrast with M always zero under control. The one
+missing risk has coefficient (1-p)*m, where p is treatment prevalence and
+m is mediator uptake among treated subjects. -/
+theorem frontDoorSingleCellBounds (p m y₀₀ y₁₀ y₁₁ effect : ℝ)
+    (hp : p ∈ Set.Icc 0 1) (hm : m ∈ Set.Icc 0 1) :
+    let lower := m*(p*(y₁₁-y₁₀)-(1-p)*y₀₀)
+    (∃ risk ∈ Set.Icc (0 : ℝ) 1,
+      effect = m*((1-p)*(risk-y₀₀)+p*(y₁₁-y₁₀))) ↔
+      effect ∈ Set.Icc lower (lower+(1-p)*m) := by
+  intro lower
+  let w := (1-p)*m
+  have hw : 0 ≤ w := mul_nonneg (sub_nonneg.mpr hp.2) hm.1
+  have split (r : ℝ) : m*((1-p)*(r-y₀₀)+p*(y₁₁-y₁₀)) = lower+w*r := by
+    dsimp [lower,w]; ring
+  simp_rw [split]
+  change _ ↔ effect ∈ Set.Icc lower (lower+w)
+  constructor
+  · rintro ⟨r,hr,rfl⟩
+    constructor <;> nlinarith only [mul_nonneg hw hr.1,mul_nonneg hw (sub_nonneg.mpr hr.2)]
+  · intro h
+    rcases hw.eq_or_lt with e | pos
+    · refine ⟨0,⟨le_rfl,zero_le_one⟩,?_⟩
+      linarith [h.1,h.2]
+    · refine ⟨(effect-lower)/w,⟨div_nonneg (sub_nonneg.mpr h.1) hw,
+        (div_le_one pos).2 (by linarith [h.2])⟩,?_⟩
+      field_simp
+
 /-- Binary bow model. U is fair, A = U observationally. Conditional on
 the assigned A and U, Y is Bernoulli with the given success probability. -/
 def bowRisk (t : ℚ) (a u : Bool) : ℚ :=

@@ -69,6 +69,29 @@ theorem attStandardization (pt pc y0t y0c : X → ℝ) (treatedObserved : ℝ)
       exact exchange x h
   simp_rw [cell]
 
+open MeasureTheory in
+/-- Equations 7–9 with general measurable covariates. The two measures are
+the within-arm population laws. Overlap makes the transported mean independent
+of the version of the control regression on control-null profile sets. -/
+theorem transportedControlMean {Ω S : Type*} [mΩ : MeasurableSpace Ω] [MeasurableSpace S]
+    (participants controls : Measure Ω) [IsProbabilityMeasure participants]
+    [IsProbabilityMeasure controls] (profile : Ω → S) (hx : Measurable profile)
+    (y₀ : Ω → ℝ) (fitted reference : S → ℝ) (hm : Measurable reference)
+    (overlap : participants.map profile ≪ controls.map profile)
+    (version : fitted =ᵐ[controls.map profile] reference)
+    (exchange : participants[y₀ | MeasurableSpace.comap profile ‹MeasurableSpace S›]
+      =ᵐ[participants] fun ω => reference (profile ω))
+    (hy : Integrable y₀ participants) :
+    (∫ ω, y₀ ω ∂participants) = ∫ x, fitted x ∂(participants.map profile) := by
+  have sub : MeasurableSpace.comap profile ‹MeasurableSpace S› ≤ mΩ := hx.comap_le
+  calc
+    _ = ∫ ω, (participants[y₀ | MeasurableSpace.comap profile ‹MeasurableSpace S›]) ω ∂participants :=
+      by simpa using (setIntegral_condExp sub hy (MeasurableSet.univ)).symm
+    _ = ∫ ω, reference (profile ω) ∂participants := integral_congr_ae exchange
+    _ = ∫ x, reference x ∂(participants.map profile) :=
+      (integral_map hx.aemeasurable hm.aestronglyMeasurable).symm
+    _ = _ := integral_congr_ae (overlap.ae_eq version).symm
+
 /-- Equations 12–13 for finite profiles. Exchangeability identifies each
 arm's population outcome total from its observed mean on target support. -/
 theorem ateStandardization (mass treated control totalOne totalZero obsOne obsZero : X → ℝ)

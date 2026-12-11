@@ -178,4 +178,20 @@ theorem profileVarianceSplit {I : Type*} [Fintype I] (wH wL effect : I → ℝ)
   dsimp [avg]
   ring
 
+/-- Averaging between-group variation over posterior draws includes
+posterior uncertainty in the group contrast itself. -/
+theorem posteriorGroupVariation {S : Type*} [Fintype S] (w gap : S → ℝ)
+    (unit : ∑ s, w s = 1) (p : ℝ) :
+    let avg := ∑ s, w s * gap s
+    (∑ s, w s * (p*(1-p)*(gap s)^2)) =
+      p*(1-p)*avg^2 + p*(1-p)*∑ s, w s*(gap s-avg)^2 := by
+  intro avg
+  have cell (s) : w s*(gap s-avg)^2 =
+      w s*(gap s)^2 - 2*(w s*gap s)*avg + w s*avg^2 := by ring
+  simp_rw [cell,show ∀ s, w s*(p*(1-p)*gap s^2) = p*(1-p)*(w s*gap s^2) by intro;ring]
+  rw [Finset.sum_add_distrib,Finset.sum_sub_distrib,← Finset.sum_mul,← Finset.sum_mul,
+    ← Finset.mul_sum,← Finset.mul_sum,unit]
+  dsimp [avg]
+  ring
+
 end CausalEconometrics.BayesianEffects

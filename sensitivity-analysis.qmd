@@ -352,12 +352,13 @@ overturn the conclusion. We can locate the crossing directly using the finite-sa
 diffs <- paired_diff[paired_diff != 0]
 rank2 <- as.integer(2 * rank(abs(diffs)))
 observed <- sum(rank2[diffs > 0])
-exact_tail <- function(gamma) {
-  p <- gamma / (1 + gamma)
+exact_tail <- function(gamma, baseline_odds = rep(1, length(rank2))) {
+  odds <- gamma * baseline_odds
+  p <- odds / (1 + odds)
   mass <- 1
-  for (r in rank2) {
-    zeros <- numeric(r)
-    mass <- (1 - p) * c(mass, zeros) + p * c(zeros, mass)
+  for (i in seq_along(rank2)) {
+    zeros <- numeric(rank2[i])
+    mass <- (1 - p[i]) * c(mass, zeros) + p[i] * c(zeros, mass)
   }
   sum(mass[seq.int(observed + 1L, length(mass))])
 }
@@ -367,6 +368,21 @@ uniroot(function(g) exact_tail(g) - 0.05, c(1.5, 1.75), tol = 1e-8)$root
 The exact one-sided tail reaches 0.05 at $\Gamma=1.5357$. The normal approximation crosses at 1.5343. Both give the same decision at each reported grid point: 1.50 is the last grid value that rejects and 1.75 is the first that does not.
 
 At $\Gamma = 1.50$, one person in a pair could have 50% higher odds of quitting and the one-sided test would still reject at 5%. At $\Gamma = 1.75$, it no longer rejects under the worst assignment allowed by the model.
+
+The conventional calculation centers the assignment odds at one in every pair. Nearest-neighbor matching leaves some observed differences. The median ratio of the larger fitted treatment odds to the smaller is 1.001, but the maximum is 4.56. Three pairs exceed 1.5357 on fitted odds alone. Thus interpreting the whole allowance as hidden bias requires an assumption about residual imbalance in the observed covariates.
+
+As a diagnostic, take the fitted odds ratio as the baseline within each pair. Under the sharp null the outcomes are fixed, so orient the ratio toward the member with the larger outcome. Allow hidden bias to multiply that ratio by up to $\Gamma$. Conditional on one quitter per pair and independent assignments before conditioning, baseline odds $o$ then give an upper sign probability $\Gamma o/(1+\Gamma o)$.
+
+```{r paired-odds-diagnostic}
+unit_odds <- nhefs$ps / (1 - nhefs$ps)
+pair_odds <- with(matched_pairs, unit_odds[t_idx] / unit_odds[c_idx])
+keep <- paired_diff != 0
+positive_odds <- ifelse(diffs > 0, pair_odds[keep], 1 / pair_odds[keep])
+uniroot(function(g) exact_tail(g, positive_odds) - 0.05,
+        c(1.4, 1.7), tol = 1e-8)$root
+```
+
+The crossing moves to 1.5481 under this working assignment model. This calculation treats the estimated propensity scores as fixed. The conventional matched-pair result above uses the original assignment model.
 
 ## The marginal sensitivity model (weighting estimators)
 

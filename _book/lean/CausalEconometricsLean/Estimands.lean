@@ -693,6 +693,26 @@ theorem chapterTwoPopulationHarmUpper {U : Type*} [MeasurableSpace U]
     have bound := gaussianHarmUpper ν (fun u => Y₀ (x,u)) (fun u => Y₁ (x,u)) (x/2) (1+5*x/2) v hv ⟨h₀.comp pair,hx.1⟩ ⟨h₁.comp pair,hx.2⟩
     simpa only [show (x/2-(1+5*x/2))/2 = -(1+2*x)/2 by ring] using bound
 
+/-- Integrating the centered Gaussian CDF reduces to two endpoint values. -/
+theorem gaussianCDFInterval (v : NNReal) (hv : v ≠ 0) (a b : ℝ) :
+    (∫ t in a..b, cdf (gaussianReal 0 v) t) =
+      (b * cdf (gaussianReal 0 v) b + v * gaussianPDFReal 0 v b) -
+      (a * cdf (gaussianReal 0 v) a + v * gaussianPDFReal 0 v a) := by
+  have nz : (v : ℝ) ≠ 0 := by exact_mod_cast hv
+  have density (t : ℝ) : HasDerivAt (gaussianPDFReal 0 v)
+      (-(t / v) * gaussianPDFReal 0 v t) t := by
+    rw [gaussianPDFReal_def]
+    simp only [sub_zero]
+    convert ((((hasDerivAt_id t).pow 2).neg.div_const (2 * (v : ℝ))).exp.const_mul
+      (Real.sqrt (2 * Real.pi * v))⁻¹) using 1 <;> simp [id] <;> field_simp <;> ring
+  have derivative (t : ℝ) : HasDerivAt
+      (fun x => x * cdf (gaussianReal 0 v) x + v * gaussianPDFReal 0 v x)
+      (cdf (gaussianReal 0 v) t) t := by
+    convert ((hasDerivAt_id t).mul (gaussianCDFDerivative 0 v hv t)).add
+      ((density t).const_mul (v : ℝ)) using 1 <;> simp [id] <;> field_simp <;> ring
+  exact intervalIntegral.integral_eq_sub_of_hasDerivAt (fun t _ => derivative t)
+    ((continuous_iff_continuousAt.mpr (fun t => (gaussianCDFDerivative 0 v hv t).continuousAt)).intervalIntegrable a b)
+
 /-- Adding an independent nondegenerate Gaussian gives positive probability
 to every open interval, for any measurable baseline signal. -/
 theorem gaussianOutcomeSupport {Ω : Type*} [MeasurableSpace Ω] (μ : Measure Ω)

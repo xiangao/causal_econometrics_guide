@@ -510,12 +510,18 @@ lesson is to fit the shallower tree as well and compare them out of sample,
 rather than by their training objective. The point of a shallow tree is
 interpretability; here it also happens to be the better rule.
 
-The split between learning and evaluation is doing more work than it looks.
-Value the depth-2 rule on the rows it was trained on and the same scores report a
-larger gain, because the tree was chosen to make exactly those rows look good.
-Honest forest scores control nuisance overfitting, not policy overfitting. Only
-holding out observations does that, and without it a policy-value number is a
-training objective wearing the clothes of an evaluation.
+We can evaluate the two fitted policies independently because we know the simulation law. We draw 100,000 new covariate profiles and apply both trees to each profile. Whenever a tree withholds treatment, its expected gain over treating everyone is the treatment cost minus the conditional treatment effect. When it treats, the two actions agree and the gain is zero.
+
+```{r fresh-policy-values}
+set.seed(901)
+fresh <- matrix(runif(100000*p), ncol = p, dimnames = list(NULL, colnames(X)))
+saved <- cost - (1 + 2*fresh[, 1])
+gain1 <- saved * (predict(tree1, fresh) == 1)
+gain2 <- saved * (predict(tree, fresh) == 1)
+paired_gain <- gain1 - gain2
+```
+
+The fresh-profile mean gain is `r sprintf("%.4f", mean(gain1))` for depth one and `r sprintf("%.4f", mean(gain2))` for depth two. The shallower tree gains an additional `r sprintf("%.4f", mean(paired_gain))` outcome units per person (paired Monte Carlo standard error `r sprintf("%.4f", sd(paired_gain)/sqrt(length(paired_gain)))`). This comparison holds the two learned rules fixed. It measures their performance on new profiles under the generating model. Comparing the learning procedures across training samples would require refitting the trees.
 
 For an extended walkthrough of policy trees with IPW and AIPW losses,
 see the [companion blog chapter on `policytree`](https://xiangao.github.io/blog_book/policytree.html).

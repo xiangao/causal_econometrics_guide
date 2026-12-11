@@ -345,6 +345,18 @@ theorem scoreAtClipBoundary (a y m₁ m₀ lower upper : ℝ)
       simp [f,min_eq_right (h.trans (le_max_left _ _))]
     exact (hasDerivWithinAt_const upper _ _).congr eq (eq upper (by simp))
 
+/-- A uniform margin around a fitted propensity vector makes clipping
+inactive for every perturbation smaller than that margin at each row. -/
+theorem clippingMargin {I : Type*} (p q : I → ℝ) (lower upper margin : ℝ)
+    (low : ∀ i, lower + margin ≤ p i) (high : ∀ i, p i ≤ upper - margin)
+    (near : ∀ i, |q i - p i| < margin) :
+    ∀ i, lower < q i ∧ q i < upper ∧ min (max (q i) lower) upper = q i := by
+  intro i
+  obtain ⟨left,right⟩ := abs_lt.mp (near i)
+  have hl : lower < q i := by linarith [low i]
+  have hu : q i < upper := by linarith [high i]
+  exact ⟨hl,hu,by rw [max_eq_left hl.le,min_eq_left hu.le]⟩
+
 /-- The sample variance of the pseudovalues divided by n equals the
 usual delete-one jackknife variance, for arbitrary leave-one-out refits. -/
 theorem jackknifeRefitVariance {n : Nat} (hn : 1 < n) (estimate : ℝ)

@@ -781,10 +781,15 @@ Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1</code></pre>
 </section><section id="variable-importance" class="level2" data-number="9.5"><h2 data-number="9.5" class="anchored" data-anchor-id="variable-importance">
 <span class="header-section-number">9.5</span> Variable importance</h2>
 <p><code>grf</code> also reports variable importance. It answers a different question from the BLP, and the two are easy to run together and confuse.</p>
-<p>The BLP is a statement about the population. Its target, <a href="#eq-heterogeneous-effects-5" class="quarto-xref">Equation&nbsp;<span>9.5</span></a>, is defined without reference to any forest: it is the best linear approximation to <span class="math inline">\(\tau(x)\)</span>, it comes in the units of the outcome, it has a sign, and it has a standard error we can test against zero. Variable importance is a statement about the fitted forest. It counts how often each variable was split on, weighted towards splits near the root. There is no population target behind it, no units, no sign, and no standard error. It cannot say whether a variable raises or lowers the treatment effect, only that the trees found it useful for splitting.</p>
-<p>That difference is why the two can disagree. A variable that modifies the effect non-monotonically — large effects at both ends of its range, small in the middle — gets a BLP coefficient near zero and a high importance score, because the projection sees no linear trend while the trees see plenty to split on. Correlation between covariates moves them the other way: if two covariates carry the same information, whichever is split on first absorbs the importance and the other looks irrelevant, while the projection divides the coefficient between them. Here <span class="math inline">\(\tau(x) = 1 + 2x_1\)</span> is linear in one covariate drawn independently of the rest, which is exactly the case where both tools agree.</p>
+<p>The BLP is a statement about the population. Its target, <a href="#eq-heterogeneous-effects-5" class="quarto-xref">Equation&nbsp;<span>9.5</span></a>, is defined without reference to any forest: it is the best linear approximation to <span class="math inline">\(\tau(x)\)</span>, it comes in the units of the outcome, it has a sign, and it has a standard error we can test against zero. Variable importance summarizes how the fitted forest uses each covariate. With the defaults, <code>grf</code> computes each variable’s share of splits at each of the first four depths. It averages these shares with weights proportional to <span class="math inline">\(1,1/4,1/9,1/16\)</span>, starting at the root. The resulting score has no outcome units or direction.</p>
+<p>The two summaries can disagree. If the effect is symmetric around the middle of a symmetrically distributed covariate, its linear slope can be zero while splits on that covariate predict large differences in effects. Correlated covariates can also substitute for one another in forest splits. In the extreme case of two identical columns, a linear projection identifies only their combined coefficient (assuming the other columns have full rank with one copy retained). Adding any amount to one coefficient and subtracting it from the other leaves every prediction unchanged. Here <span class="math inline">\(\tau(x) = 1 + 2x_1\)</span> is linear in one covariate drawn independently of the rest, which is exactly the case where both tools agree.</p>
 <div class="cell">
 <details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb25"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="va">vi</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/grf/man/variable_importance.html">variable_importance</a></span><span class="op">(</span><span class="va">cf</span><span class="op">)</span></span>
+<span><span class="va">splits</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/grf/man/split_frequencies.html">split_frequencies</a></span><span class="op">(</span><span class="va">cf</span>, max.depth <span class="op">=</span> <span class="fl">4</span><span class="op">)</span></span>
+<span><span class="va">depth_weights</span> <span class="op">&lt;-</span> <span class="op">(</span><span class="fl">1</span><span class="op">:</span><span class="fl">4</span><span class="op">)</span><span class="op">^</span><span class="op">-</span><span class="fl">2</span></span>
+<span><span class="va">shares</span> <span class="op">&lt;-</span> <span class="va">splits</span> <span class="op">/</span> <span class="fu"><a href="https://rdrr.io/r/base/Extremes.html">pmax</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fu"><a href="https://rdrr.io/r/base/colSums.html">rowSums</a></span><span class="op">(</span><span class="va">splits</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/stopifnot.html">stopifnot</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Logic.html">isTRUE</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/all.equal.html">all.equal</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/numeric.html">as.numeric</a></span><span class="op">(</span><span class="va">vi</span><span class="op">)</span>,</span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/drop.html">drop</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/crossprod.html">crossprod</a></span><span class="op">(</span><span class="va">shares</span>, <span class="va">depth_weights</span><span class="op">)</span><span class="op">)</span><span class="op">/</span><span class="fu"><a href="https://rdrr.io/r/base/sum.html">sum</a></span><span class="op">(</span><span class="va">depth_weights</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">vi_df</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://tibble.tidyverse.org/reference/tibble.html">tibble</a></span><span class="op">(</span>variable <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html">paste0</a></span><span class="op">(</span><span class="st">"X"</span>, <span class="fl">1</span><span class="op">:</span><span class="va">p</span><span class="op">)</span>, importance <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/numeric.html">as.numeric</a></span><span class="op">(</span><span class="va">vi</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/arrange.html">arrange</a></span><span class="op">(</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/desc.html">desc</a></span><span class="op">(</span><span class="va">importance</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/print.html">print</a></span><span class="op">(</span><span class="va">vi_df</span><span class="op">)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -799,7 +804,7 @@ Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1</code></pre>
 5 X2           0.0572</code></pre>
 </div>
 </div>
-<p><span class="math inline">\(X_1\)</span> takes 0.720 of the importance. The other four sit between 0.057 and 0.084, well below the 0.2 each would receive if the forest split at random. The forest found the effect modifier without being told which one it was.</p>
+<p><span class="math inline">\(X_1\)</span> takes 0.720 of the importance. The other four sit between 0.057 and 0.084, below the equal-share benchmark of 0.2. The forest found the effect modifier without being told which one it was.</p>
 </section><section id="policy-trees-who-should-we-treat" class="level2" data-number="9.6"><h2 data-number="9.6" class="anchored" data-anchor-id="policy-trees-who-should-we-treat">
 <span class="header-section-number">9.6</span> Policy trees: who should we treat?</h2>
 <p>A CATE estimate is not yet a policy. If treatment has a cost, the policy question is who should be treated. A policy tree turns estimated treatment effects into a simple treatment rule.</p>
@@ -1966,351 +1971,345 @@ Nie, Xinkun, and Stefan Wager. 2021. <span>“Quasi-Oracle Estimation of Heterog
 <span id="cb47-435"><a href="#cb47-435" aria-hidden="true" tabindex="-1"></a>@eq-heterogeneous-effects-5, is defined without reference to any forest: it is</span>
 <span id="cb47-436"><a href="#cb47-436" aria-hidden="true" tabindex="-1"></a>the best linear approximation to $\tau(x)$, it comes in the units of the</span>
 <span id="cb47-437"><a href="#cb47-437" aria-hidden="true" tabindex="-1"></a>outcome, it has a sign, and it has a standard error we can test against zero.</span>
-<span id="cb47-438"><a href="#cb47-438" aria-hidden="true" tabindex="-1"></a>Variable importance is a statement about the fitted forest. It counts how often</span>
-<span id="cb47-439"><a href="#cb47-439" aria-hidden="true" tabindex="-1"></a>each variable was split on, weighted towards splits near the root. There is no</span>
-<span id="cb47-440"><a href="#cb47-440" aria-hidden="true" tabindex="-1"></a>population target behind it, no units, no sign, and no standard error. It cannot</span>
-<span id="cb47-441"><a href="#cb47-441" aria-hidden="true" tabindex="-1"></a>say whether a variable raises or lowers the treatment effect, only that the</span>
-<span id="cb47-442"><a href="#cb47-442" aria-hidden="true" tabindex="-1"></a>trees found it useful for splitting.</span>
-<span id="cb47-443"><a href="#cb47-443" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-444"><a href="#cb47-444" aria-hidden="true" tabindex="-1"></a>That difference is why the two can disagree. A variable that modifies the effect</span>
-<span id="cb47-445"><a href="#cb47-445" aria-hidden="true" tabindex="-1"></a>non-monotonically --- large effects at both ends of its range, small in the</span>
-<span id="cb47-446"><a href="#cb47-446" aria-hidden="true" tabindex="-1"></a>middle --- gets a BLP coefficient near zero and a high importance score, because</span>
-<span id="cb47-447"><a href="#cb47-447" aria-hidden="true" tabindex="-1"></a>the projection sees no linear trend while the trees see plenty to split on.</span>
-<span id="cb47-448"><a href="#cb47-448" aria-hidden="true" tabindex="-1"></a>Correlation between covariates moves them the other way: if two covariates carry</span>
-<span id="cb47-449"><a href="#cb47-449" aria-hidden="true" tabindex="-1"></a>the same information, whichever is split on first absorbs the importance and the</span>
-<span id="cb47-450"><a href="#cb47-450" aria-hidden="true" tabindex="-1"></a>other looks irrelevant, while the projection divides the coefficient between</span>
-<span id="cb47-451"><a href="#cb47-451" aria-hidden="true" tabindex="-1"></a>them. Here $\tau(x) = 1 + 2x_1$ is linear in one covariate drawn independently</span>
-<span id="cb47-452"><a href="#cb47-452" aria-hidden="true" tabindex="-1"></a>of the rest, which is exactly the case where both tools agree.</span>
-<span id="cb47-453"><a href="#cb47-453" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-456"><a href="#cb47-456" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb47-457"><a href="#cb47-457" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: var-imp</span></span>
-<span id="cb47-458"><a href="#cb47-458" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb47-438"><a href="#cb47-438" aria-hidden="true" tabindex="-1"></a>Variable importance summarizes how the fitted forest uses each covariate. With the defaults, <span class="in">`grf`</span> computes each variable’s share of splits at each of the first four depths. It averages these shares with weights proportional to $1,1/4,1/9,1/16$, starting at the root. The resulting score has no outcome units or direction.</span>
+<span id="cb47-439"><a href="#cb47-439" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb47-440"><a href="#cb47-440" aria-hidden="true" tabindex="-1"></a>The two summaries can disagree. If the effect is symmetric around the middle of a symmetrically distributed covariate, its linear slope can be zero while splits on that covariate predict large differences in effects. Correlated covariates can also substitute for one another in forest splits. In the extreme case of two identical columns, a linear projection identifies only their combined coefficient (assuming the other columns have full rank with one copy retained). Adding any amount to one coefficient and subtracting it from the other leaves every prediction unchanged. Here $\tau(x) = 1 + 2x_1$ is linear in one covariate drawn independently</span>
+<span id="cb47-441"><a href="#cb47-441" aria-hidden="true" tabindex="-1"></a>of the rest, which is exactly the case where both tools agree.</span>
+<span id="cb47-442"><a href="#cb47-442" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb47-445"><a href="#cb47-445" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb47-446"><a href="#cb47-446" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: var-imp</span></span>
+<span id="cb47-447"><a href="#cb47-447" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb47-448"><a href="#cb47-448" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb47-449"><a href="#cb47-449" aria-hidden="true" tabindex="-1"></a>vi <span class="ot">&lt;-</span> <span class="fu">variable_importance</span>(cf)</span>
+<span id="cb47-450"><a href="#cb47-450" aria-hidden="true" tabindex="-1"></a>splits <span class="ot">&lt;-</span> <span class="fu">split_frequencies</span>(cf, <span class="at">max.depth =</span> <span class="dv">4</span>)</span>
+<span id="cb47-451"><a href="#cb47-451" aria-hidden="true" tabindex="-1"></a>depth_weights <span class="ot">&lt;-</span> (<span class="dv">1</span><span class="sc">:</span><span class="dv">4</span>)<span class="sc">^-</span><span class="dv">2</span></span>
+<span id="cb47-452"><a href="#cb47-452" aria-hidden="true" tabindex="-1"></a>shares <span class="ot">&lt;-</span> splits <span class="sc">/</span> <span class="fu">pmax</span>(<span class="dv">1</span>, <span class="fu">rowSums</span>(splits))</span>
+<span id="cb47-453"><a href="#cb47-453" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="fu">isTRUE</span>(<span class="fu">all.equal</span>(<span class="fu">as.numeric</span>(vi),</span>
+<span id="cb47-454"><a href="#cb47-454" aria-hidden="true" tabindex="-1"></a>  <span class="fu">drop</span>(<span class="fu">crossprod</span>(shares, depth_weights))<span class="sc">/</span><span class="fu">sum</span>(depth_weights))))</span>
+<span id="cb47-455"><a href="#cb47-455" aria-hidden="true" tabindex="-1"></a>vi_df <span class="ot">&lt;-</span> <span class="fu">tibble</span>(<span class="at">variable =</span> <span class="fu">paste0</span>(<span class="st">"X"</span>, <span class="dv">1</span><span class="sc">:</span>p), <span class="at">importance =</span> <span class="fu">as.numeric</span>(vi)) <span class="sc">|&gt;</span></span>
+<span id="cb47-456"><a href="#cb47-456" aria-hidden="true" tabindex="-1"></a>  <span class="fu">arrange</span>(<span class="fu">desc</span>(importance))</span>
+<span id="cb47-457"><a href="#cb47-457" aria-hidden="true" tabindex="-1"></a><span class="fu">print</span>(vi_df)</span>
+<span id="cb47-458"><a href="#cb47-458" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb47-459"><a href="#cb47-459" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-460"><a href="#cb47-460" aria-hidden="true" tabindex="-1"></a>vi <span class="ot">&lt;-</span> <span class="fu">variable_importance</span>(cf)</span>
-<span id="cb47-461"><a href="#cb47-461" aria-hidden="true" tabindex="-1"></a>vi_df <span class="ot">&lt;-</span> <span class="fu">tibble</span>(<span class="at">variable =</span> <span class="fu">paste0</span>(<span class="st">"X"</span>, <span class="dv">1</span><span class="sc">:</span>p), <span class="at">importance =</span> <span class="fu">as.numeric</span>(vi)) <span class="sc">|&gt;</span></span>
-<span id="cb47-462"><a href="#cb47-462" aria-hidden="true" tabindex="-1"></a>  <span class="fu">arrange</span>(<span class="fu">desc</span>(importance))</span>
-<span id="cb47-463"><a href="#cb47-463" aria-hidden="true" tabindex="-1"></a><span class="fu">print</span>(vi_df)</span>
-<span id="cb47-464"><a href="#cb47-464" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb47-460"><a href="#cb47-460" aria-hidden="true" tabindex="-1"></a>$X_1$ takes 0.720 of the importance. The other four sit between 0.057 and</span>
+<span id="cb47-461"><a href="#cb47-461" aria-hidden="true" tabindex="-1"></a>0.084, below the equal-share benchmark of 0.2.</span>
+<span id="cb47-462"><a href="#cb47-462" aria-hidden="true" tabindex="-1"></a>The forest found the effect modifier without being told which one it was.</span>
+<span id="cb47-463"><a href="#cb47-463" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb47-464"><a href="#cb47-464" aria-hidden="true" tabindex="-1"></a><span class="fu">## Policy trees: who should we treat?</span></span>
 <span id="cb47-465"><a href="#cb47-465" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-466"><a href="#cb47-466" aria-hidden="true" tabindex="-1"></a>$X_1$ takes 0.720 of the importance. The other four sit between 0.057 and</span>
-<span id="cb47-467"><a href="#cb47-467" aria-hidden="true" tabindex="-1"></a>0.084, well below the 0.2 each would receive if the forest split at random.</span>
-<span id="cb47-468"><a href="#cb47-468" aria-hidden="true" tabindex="-1"></a>The forest found the effect modifier without being told which one it was.</span>
+<span id="cb47-466"><a href="#cb47-466" aria-hidden="true" tabindex="-1"></a>A CATE estimate is not yet a policy. If treatment has a cost, the policy</span>
+<span id="cb47-467"><a href="#cb47-467" aria-hidden="true" tabindex="-1"></a>question is who should be treated. A policy tree turns estimated treatment</span>
+<span id="cb47-468"><a href="#cb47-468" aria-hidden="true" tabindex="-1"></a>effects into a simple treatment rule.</span>
 <span id="cb47-469"><a href="#cb47-469" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-470"><a href="#cb47-470" aria-hidden="true" tabindex="-1"></a><span class="fu">## Policy trees: who should we treat?</span></span>
-<span id="cb47-471"><a href="#cb47-471" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-472"><a href="#cb47-472" aria-hidden="true" tabindex="-1"></a>A CATE estimate is not yet a policy. If treatment has a cost, the policy</span>
-<span id="cb47-473"><a href="#cb47-473" aria-hidden="true" tabindex="-1"></a>question is who should be treated. A policy tree turns estimated treatment</span>
-<span id="cb47-474"><a href="#cb47-474" aria-hidden="true" tabindex="-1"></a>effects into a simple treatment rule.</span>
+<span id="cb47-472"><a href="#cb47-472" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb47-473"><a href="#cb47-473" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: policy-tree</span></span>
+<span id="cb47-474"><a href="#cb47-474" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
 <span id="cb47-475"><a href="#cb47-475" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-478"><a href="#cb47-478" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb47-479"><a href="#cb47-479" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: policy-tree</span></span>
-<span id="cb47-480"><a href="#cb47-480" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb47-476"><a href="#cb47-476" aria-hidden="true" tabindex="-1"></a><span class="co"># double_robust_scores() returns an n x 2 matrix of AIPW scores,</span></span>
+<span id="cb47-477"><a href="#cb47-477" aria-hidden="true" tabindex="-1"></a><span class="co"># one column per action: Gamma_i(control), Gamma_i(treated)</span></span>
+<span id="cb47-478"><a href="#cb47-478" aria-hidden="true" tabindex="-1"></a>Gamma <span class="ot">&lt;-</span> <span class="fu">double_robust_scores</span>(cf)   <span class="co"># fitted on ALL rows: see the caveat below.</span></span>
+<span id="cb47-479"><a href="#cb47-479" aria-hidden="true" tabindex="-1"></a><span class="co"># For a clean evaluation, fit the forest and the scores within each split.</span></span>
+<span id="cb47-480"><a href="#cb47-480" aria-hidden="true" tabindex="-1"></a>cost <span class="ot">&lt;-</span> <span class="dv">2</span>     <span class="co"># cost of treating one unit, in outcome units</span></span>
 <span id="cb47-481"><a href="#cb47-481" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-482"><a href="#cb47-482" aria-hidden="true" tabindex="-1"></a><span class="co"># double_robust_scores() returns an n x 2 matrix of AIPW scores,</span></span>
-<span id="cb47-483"><a href="#cb47-483" aria-hidden="true" tabindex="-1"></a><span class="co"># one column per action: Gamma_i(control), Gamma_i(treated)</span></span>
-<span id="cb47-484"><a href="#cb47-484" aria-hidden="true" tabindex="-1"></a>Gamma <span class="ot">&lt;-</span> <span class="fu">double_robust_scores</span>(cf)   <span class="co"># fitted on ALL rows: see the caveat below.</span></span>
-<span id="cb47-485"><a href="#cb47-485" aria-hidden="true" tabindex="-1"></a><span class="co"># For a clean evaluation, fit the forest and the scores within each split.</span></span>
-<span id="cb47-486"><a href="#cb47-486" aria-hidden="true" tabindex="-1"></a>cost <span class="ot">&lt;-</span> <span class="dv">2</span>     <span class="co"># cost of treating one unit, in outcome units</span></span>
-<span id="cb47-487"><a href="#cb47-487" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-488"><a href="#cb47-488" aria-hidden="true" tabindex="-1"></a><span class="co"># Net value of each action: control stays as is, treating pays the cost.</span></span>
-<span id="cb47-489"><a href="#cb47-489" aria-hidden="true" tabindex="-1"></a><span class="co"># With tau(x) = 1 + 2*x1 in [1, 3], the optimal rule is: treat iff x1 &gt; 0.5.</span></span>
-<span id="cb47-490"><a href="#cb47-490" aria-hidden="true" tabindex="-1"></a>Gamma[, <span class="st">"treated"</span>] <span class="ot">&lt;-</span> Gamma[, <span class="st">"treated"</span>] <span class="sc">-</span> cost</span>
+<span id="cb47-482"><a href="#cb47-482" aria-hidden="true" tabindex="-1"></a><span class="co"># Net value of each action: control stays as is, treating pays the cost.</span></span>
+<span id="cb47-483"><a href="#cb47-483" aria-hidden="true" tabindex="-1"></a><span class="co"># With tau(x) = 1 + 2*x1 in [1, 3], the optimal rule is: treat iff x1 &gt; 0.5.</span></span>
+<span id="cb47-484"><a href="#cb47-484" aria-hidden="true" tabindex="-1"></a>Gamma[, <span class="st">"treated"</span>] <span class="ot">&lt;-</span> Gamma[, <span class="st">"treated"</span>] <span class="sc">-</span> cost</span>
+<span id="cb47-485"><a href="#cb47-485" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb47-486"><a href="#cb47-486" aria-hidden="true" tabindex="-1"></a><span class="co"># A policy that is learned and valued on the same rows is scoring its own</span></span>
+<span id="cb47-487"><a href="#cb47-487" aria-hidden="true" tabindex="-1"></a><span class="co"># homework. Split first: learn the rule on one half, value it on the other.</span></span>
+<span id="cb47-488"><a href="#cb47-488" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">99</span>)</span>
+<span id="cb47-489"><a href="#cb47-489" aria-hidden="true" tabindex="-1"></a>learn <span class="ot">&lt;-</span> <span class="fu">sample</span>(<span class="fu">nrow</span>(X), <span class="fu">nrow</span>(X) <span class="sc">%/%</span> <span class="dv">2</span>)</span>
+<span id="cb47-490"><a href="#cb47-490" aria-hidden="true" tabindex="-1"></a>hold  <span class="ot">&lt;-</span> <span class="fu">setdiff</span>(<span class="fu">seq_len</span>(<span class="fu">nrow</span>(X)), learn)</span>
 <span id="cb47-491"><a href="#cb47-491" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-492"><a href="#cb47-492" aria-hidden="true" tabindex="-1"></a><span class="co"># A policy that is learned and valued on the same rows is scoring its own</span></span>
-<span id="cb47-493"><a href="#cb47-493" aria-hidden="true" tabindex="-1"></a><span class="co"># homework. Split first: learn the rule on one half, value it on the other.</span></span>
-<span id="cb47-494"><a href="#cb47-494" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">99</span>)</span>
-<span id="cb47-495"><a href="#cb47-495" aria-hidden="true" tabindex="-1"></a>learn <span class="ot">&lt;-</span> <span class="fu">sample</span>(<span class="fu">nrow</span>(X), <span class="fu">nrow</span>(X) <span class="sc">%/%</span> <span class="dv">2</span>)</span>
-<span id="cb47-496"><a href="#cb47-496" aria-hidden="true" tabindex="-1"></a>hold  <span class="ot">&lt;-</span> <span class="fu">setdiff</span>(<span class="fu">seq_len</span>(<span class="fu">nrow</span>(X)), learn)</span>
-<span id="cb47-497"><a href="#cb47-497" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-498"><a href="#cb47-498" aria-hidden="true" tabindex="-1"></a><span class="co"># Fit a depth-2 policy tree (shallow for interpretability) on the learning half</span></span>
-<span id="cb47-499"><a href="#cb47-499" aria-hidden="true" tabindex="-1"></a>tree <span class="ot">&lt;-</span> <span class="fu">policy_tree</span>(X[learn, ], Gamma[learn, ], <span class="at">depth =</span> <span class="dv">2</span>)</span>
-<span id="cb47-500"><a href="#cb47-500" aria-hidden="true" tabindex="-1"></a><span class="fu">print</span>(tree)</span>
-<span id="cb47-501"><a href="#cb47-501" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-502"><a href="#cb47-502" aria-hidden="true" tabindex="-1"></a><span class="co"># Recommended action for each held-out unit (1 = control, 2 = treated)</span></span>
-<span id="cb47-503"><a href="#cb47-503" aria-hidden="true" tabindex="-1"></a>actions <span class="ot">&lt;-</span> <span class="fu">predict</span>(tree, X[hold, ])</span>
-<span id="cb47-504"><a href="#cb47-504" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"</span><span class="sc">\n</span><span class="st">Treatment rate on the held-out half: %.1f%% (optimal: %.1f%%)</span><span class="sc">\n</span><span class="st">"</span>,</span>
-<span id="cb47-505"><a href="#cb47-505" aria-hidden="true" tabindex="-1"></a>            <span class="fu">mean</span>(actions <span class="sc">==</span> <span class="dv">2</span>) <span class="sc">*</span> <span class="dv">100</span>, <span class="fu">mean</span>(X[hold, <span class="dv">1</span>] <span class="sc">&gt;</span> <span class="fl">0.5</span>) <span class="sc">*</span> <span class="dv">100</span>))</span>
-<span id="cb47-506"><a href="#cb47-506" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-507"><a href="#cb47-507" aria-hidden="true" tabindex="-1"></a><span class="co"># Held-out value of the learned rule against treating everyone. Both are</span></span>
-<span id="cb47-508"><a href="#cb47-508" aria-hidden="true" tabindex="-1"></a><span class="co"># averages of the same doubly-robust scores, so the per-unit difference gives</span></span>
-<span id="cb47-509"><a href="#cb47-509" aria-hidden="true" tabindex="-1"></a><span class="co"># the standard error of the gain directly.</span></span>
-<span id="cb47-510"><a href="#cb47-510" aria-hidden="true" tabindex="-1"></a>val_tree <span class="ot">&lt;-</span> <span class="fu">ifelse</span>(actions <span class="sc">==</span> <span class="dv">2</span>, Gamma[hold, <span class="st">"treated"</span>], Gamma[hold, <span class="st">"control"</span>])</span>
-<span id="cb47-511"><a href="#cb47-511" aria-hidden="true" tabindex="-1"></a>val_all  <span class="ot">&lt;-</span> Gamma[hold, <span class="st">"treated"</span>]</span>
-<span id="cb47-512"><a href="#cb47-512" aria-hidden="true" tabindex="-1"></a>gain     <span class="ot">&lt;-</span> val_tree <span class="sc">-</span> val_all</span>
-<span id="cb47-513"><a href="#cb47-513" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"Held-out value: tree %.3f vs treat-everyone %.3f; gain %.3f (se %.3f)</span><span class="sc">\n</span><span class="st">"</span>,</span>
-<span id="cb47-514"><a href="#cb47-514" aria-hidden="true" tabindex="-1"></a>            <span class="fu">mean</span>(val_tree), <span class="fu">mean</span>(val_all), <span class="fu">mean</span>(gain),</span>
-<span id="cb47-515"><a href="#cb47-515" aria-hidden="true" tabindex="-1"></a>            <span class="fu">sd</span>(gain) <span class="sc">/</span> <span class="fu">sqrt</span>(<span class="fu">length</span>(gain))))</span>
-<span id="cb47-516"><a href="#cb47-516" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-517"><a href="#cb47-517" aria-hidden="true" tabindex="-1"></a><span class="co"># The same comparison for a depth-1 tree, the better-specified model for this DGP</span></span>
-<span id="cb47-518"><a href="#cb47-518" aria-hidden="true" tabindex="-1"></a>tree1 <span class="ot">&lt;-</span> <span class="fu">policy_tree</span>(X[learn, ], Gamma[learn, ], <span class="at">depth =</span> <span class="dv">1</span>)</span>
-<span id="cb47-519"><a href="#cb47-519" aria-hidden="true" tabindex="-1"></a>a1    <span class="ot">&lt;-</span> <span class="fu">predict</span>(tree1, X[hold, ])</span>
-<span id="cb47-520"><a href="#cb47-520" aria-hidden="true" tabindex="-1"></a>g1    <span class="ot">&lt;-</span> <span class="fu">ifelse</span>(a1 <span class="sc">==</span> <span class="dv">2</span>, Gamma[hold, <span class="st">"treated"</span>], Gamma[hold, <span class="st">"control"</span>]) <span class="sc">-</span> val_all</span>
-<span id="cb47-521"><a href="#cb47-521" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"Depth-1 tree: gain %.3f (se %.3f)</span><span class="sc">\n</span><span class="st">"</span>,</span>
-<span id="cb47-522"><a href="#cb47-522" aria-hidden="true" tabindex="-1"></a>            <span class="fu">mean</span>(g1), <span class="fu">sd</span>(g1) <span class="sc">/</span> <span class="fu">sqrt</span>(<span class="fu">length</span>(g1))))</span>
-<span id="cb47-523"><a href="#cb47-523" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb47-524"><a href="#cb47-524" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-525"><a href="#cb47-525" aria-hidden="true" tabindex="-1"></a>The first split is on $X_5$, which is not an effect modifier at all --- only</span>
-<span id="cb47-526"><a href="#cb47-526" aria-hidden="true" tabindex="-1"></a>$X_1$ is --- and $X_1$ then appears in both branches, at $0.394$ and $0.626$. So</span>
-<span id="cb47-527"><a href="#cb47-527" aria-hidden="true" tabindex="-1"></a>the fitted rule makes the treatment threshold depend on a noise covariate. That</span>
-<span id="cb47-528"><a href="#cb47-528" aria-hidden="true" tabindex="-1"></a>is overfitting, and it is visible here only because the rule was learned on one</span>
-<span id="cb47-529"><a href="#cb47-529" aria-hidden="true" tabindex="-1"></a>half of the sample and valued on the other. The split is not a fully independent</span>
-<span id="cb47-530"><a href="#cb47-530" aria-hidden="true" tabindex="-1"></a>test. The forest and the scores $\Gamma$ were fitted on all rows before the split;</span>
-<span id="cb47-531"><a href="#cb47-531" aria-hidden="true" tabindex="-1"></a>the scores are out-of-bag, which limits the reuse but does not remove it. A</span>
-<span id="cb47-532"><a href="#cb47-532" aria-hidden="true" tabindex="-1"></a>clean evaluation splits before fitting the forest. On the held-out half it treats 42.7%</span>
-<span id="cb47-533"><a href="#cb47-533" aria-hidden="true" tabindex="-1"></a>of units against an optimal 49.7%.</span>
-<span id="cb47-534"><a href="#cb47-534" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-535"><a href="#cb47-535" aria-hidden="true" tabindex="-1"></a>The depth-2 tree has an estimated net value of 0.477 on the evaluation rows, compared with 0.265 for treating everyone. The difference is 0.212, with a reported standard error of 0.032. The forest used all rows to estimate the scores, so we read this as a descriptive comparison. The simulation gives a separate benchmark: at cost 2 the optimal rule treats when $X_1&gt;0.5$, and its population gain over treating everyone is $\int_0^{0.5}(1-2x)\,dx=0.25$.</span>
-<span id="cb47-536"><a href="#cb47-536" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-537"><a href="#cb47-537" aria-hidden="true" tabindex="-1"></a>The depth-1 tree, fitted on the same half, does better: a held-out gain of</span>
-<span id="cb47-538"><a href="#cb47-538" aria-hidden="true" tabindex="-1"></a>$0.243$ with a standard error of $0.030$, from one split rather than three. For</span>
-<span id="cb47-539"><a href="#cb47-539" aria-hidden="true" tabindex="-1"></a>this DGP the optimal rule is a single threshold at $x_1 = 0.5$, so the extra</span>
-<span id="cb47-540"><a href="#cb47-540" aria-hidden="true" tabindex="-1"></a>depth is spent on noise, and the held-out comparison prices it. The practical</span>
-<span id="cb47-541"><a href="#cb47-541" aria-hidden="true" tabindex="-1"></a>lesson is to fit the shallower tree as well and compare them out of sample,</span>
-<span id="cb47-542"><a href="#cb47-542" aria-hidden="true" tabindex="-1"></a>rather than by their training objective. The point of a shallow tree is</span>
-<span id="cb47-543"><a href="#cb47-543" aria-hidden="true" tabindex="-1"></a>interpretability; here it also happens to be the better rule.</span>
-<span id="cb47-544"><a href="#cb47-544" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-545"><a href="#cb47-545" aria-hidden="true" tabindex="-1"></a>The split between learning and evaluation is doing more work than it looks.</span>
-<span id="cb47-546"><a href="#cb47-546" aria-hidden="true" tabindex="-1"></a>Value the depth-2 rule on the rows it was trained on and the same scores report a</span>
-<span id="cb47-547"><a href="#cb47-547" aria-hidden="true" tabindex="-1"></a>larger gain, because the tree was chosen to make exactly those rows look good.</span>
-<span id="cb47-548"><a href="#cb47-548" aria-hidden="true" tabindex="-1"></a>Honest forest scores control nuisance overfitting, not policy overfitting. Only</span>
-<span id="cb47-549"><a href="#cb47-549" aria-hidden="true" tabindex="-1"></a>holding out observations does that, and without it a policy-value number is a</span>
-<span id="cb47-550"><a href="#cb47-550" aria-hidden="true" tabindex="-1"></a>training objective wearing the clothes of an evaluation.</span>
+<span id="cb47-492"><a href="#cb47-492" aria-hidden="true" tabindex="-1"></a><span class="co"># Fit a depth-2 policy tree (shallow for interpretability) on the learning half</span></span>
+<span id="cb47-493"><a href="#cb47-493" aria-hidden="true" tabindex="-1"></a>tree <span class="ot">&lt;-</span> <span class="fu">policy_tree</span>(X[learn, ], Gamma[learn, ], <span class="at">depth =</span> <span class="dv">2</span>)</span>
+<span id="cb47-494"><a href="#cb47-494" aria-hidden="true" tabindex="-1"></a><span class="fu">print</span>(tree)</span>
+<span id="cb47-495"><a href="#cb47-495" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb47-496"><a href="#cb47-496" aria-hidden="true" tabindex="-1"></a><span class="co"># Recommended action for each held-out unit (1 = control, 2 = treated)</span></span>
+<span id="cb47-497"><a href="#cb47-497" aria-hidden="true" tabindex="-1"></a>actions <span class="ot">&lt;-</span> <span class="fu">predict</span>(tree, X[hold, ])</span>
+<span id="cb47-498"><a href="#cb47-498" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"</span><span class="sc">\n</span><span class="st">Treatment rate on the held-out half: %.1f%% (optimal: %.1f%%)</span><span class="sc">\n</span><span class="st">"</span>,</span>
+<span id="cb47-499"><a href="#cb47-499" aria-hidden="true" tabindex="-1"></a>            <span class="fu">mean</span>(actions <span class="sc">==</span> <span class="dv">2</span>) <span class="sc">*</span> <span class="dv">100</span>, <span class="fu">mean</span>(X[hold, <span class="dv">1</span>] <span class="sc">&gt;</span> <span class="fl">0.5</span>) <span class="sc">*</span> <span class="dv">100</span>))</span>
+<span id="cb47-500"><a href="#cb47-500" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb47-501"><a href="#cb47-501" aria-hidden="true" tabindex="-1"></a><span class="co"># Held-out value of the learned rule against treating everyone. Both are</span></span>
+<span id="cb47-502"><a href="#cb47-502" aria-hidden="true" tabindex="-1"></a><span class="co"># averages of the same doubly-robust scores, so the per-unit difference gives</span></span>
+<span id="cb47-503"><a href="#cb47-503" aria-hidden="true" tabindex="-1"></a><span class="co"># the standard error of the gain directly.</span></span>
+<span id="cb47-504"><a href="#cb47-504" aria-hidden="true" tabindex="-1"></a>val_tree <span class="ot">&lt;-</span> <span class="fu">ifelse</span>(actions <span class="sc">==</span> <span class="dv">2</span>, Gamma[hold, <span class="st">"treated"</span>], Gamma[hold, <span class="st">"control"</span>])</span>
+<span id="cb47-505"><a href="#cb47-505" aria-hidden="true" tabindex="-1"></a>val_all  <span class="ot">&lt;-</span> Gamma[hold, <span class="st">"treated"</span>]</span>
+<span id="cb47-506"><a href="#cb47-506" aria-hidden="true" tabindex="-1"></a>gain     <span class="ot">&lt;-</span> val_tree <span class="sc">-</span> val_all</span>
+<span id="cb47-507"><a href="#cb47-507" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"Held-out value: tree %.3f vs treat-everyone %.3f; gain %.3f (se %.3f)</span><span class="sc">\n</span><span class="st">"</span>,</span>
+<span id="cb47-508"><a href="#cb47-508" aria-hidden="true" tabindex="-1"></a>            <span class="fu">mean</span>(val_tree), <span class="fu">mean</span>(val_all), <span class="fu">mean</span>(gain),</span>
+<span id="cb47-509"><a href="#cb47-509" aria-hidden="true" tabindex="-1"></a>            <span class="fu">sd</span>(gain) <span class="sc">/</span> <span class="fu">sqrt</span>(<span class="fu">length</span>(gain))))</span>
+<span id="cb47-510"><a href="#cb47-510" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb47-511"><a href="#cb47-511" aria-hidden="true" tabindex="-1"></a><span class="co"># The same comparison for a depth-1 tree, the better-specified model for this DGP</span></span>
+<span id="cb47-512"><a href="#cb47-512" aria-hidden="true" tabindex="-1"></a>tree1 <span class="ot">&lt;-</span> <span class="fu">policy_tree</span>(X[learn, ], Gamma[learn, ], <span class="at">depth =</span> <span class="dv">1</span>)</span>
+<span id="cb47-513"><a href="#cb47-513" aria-hidden="true" tabindex="-1"></a>a1    <span class="ot">&lt;-</span> <span class="fu">predict</span>(tree1, X[hold, ])</span>
+<span id="cb47-514"><a href="#cb47-514" aria-hidden="true" tabindex="-1"></a>g1    <span class="ot">&lt;-</span> <span class="fu">ifelse</span>(a1 <span class="sc">==</span> <span class="dv">2</span>, Gamma[hold, <span class="st">"treated"</span>], Gamma[hold, <span class="st">"control"</span>]) <span class="sc">-</span> val_all</span>
+<span id="cb47-515"><a href="#cb47-515" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"Depth-1 tree: gain %.3f (se %.3f)</span><span class="sc">\n</span><span class="st">"</span>,</span>
+<span id="cb47-516"><a href="#cb47-516" aria-hidden="true" tabindex="-1"></a>            <span class="fu">mean</span>(g1), <span class="fu">sd</span>(g1) <span class="sc">/</span> <span class="fu">sqrt</span>(<span class="fu">length</span>(g1))))</span>
+<span id="cb47-517"><a href="#cb47-517" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb47-518"><a href="#cb47-518" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb47-519"><a href="#cb47-519" aria-hidden="true" tabindex="-1"></a>The first split is on $X_5$, which is not an effect modifier at all --- only</span>
+<span id="cb47-520"><a href="#cb47-520" aria-hidden="true" tabindex="-1"></a>$X_1$ is --- and $X_1$ then appears in both branches, at $0.394$ and $0.626$. So</span>
+<span id="cb47-521"><a href="#cb47-521" aria-hidden="true" tabindex="-1"></a>the fitted rule makes the treatment threshold depend on a noise covariate. That</span>
+<span id="cb47-522"><a href="#cb47-522" aria-hidden="true" tabindex="-1"></a>is overfitting, and it is visible here only because the rule was learned on one</span>
+<span id="cb47-523"><a href="#cb47-523" aria-hidden="true" tabindex="-1"></a>half of the sample and valued on the other. The split is not a fully independent</span>
+<span id="cb47-524"><a href="#cb47-524" aria-hidden="true" tabindex="-1"></a>test. The forest and the scores $\Gamma$ were fitted on all rows before the split;</span>
+<span id="cb47-525"><a href="#cb47-525" aria-hidden="true" tabindex="-1"></a>the scores are out-of-bag, which limits the reuse but does not remove it. A</span>
+<span id="cb47-526"><a href="#cb47-526" aria-hidden="true" tabindex="-1"></a>clean evaluation splits before fitting the forest. On the held-out half it treats 42.7%</span>
+<span id="cb47-527"><a href="#cb47-527" aria-hidden="true" tabindex="-1"></a>of units against an optimal 49.7%.</span>
+<span id="cb47-528"><a href="#cb47-528" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb47-529"><a href="#cb47-529" aria-hidden="true" tabindex="-1"></a>The depth-2 tree has an estimated net value of 0.477 on the evaluation rows, compared with 0.265 for treating everyone. The difference is 0.212, with a reported standard error of 0.032. The forest used all rows to estimate the scores, so we read this as a descriptive comparison. The simulation gives a separate benchmark: at cost 2 the optimal rule treats when $X_1&gt;0.5$, and its population gain over treating everyone is $\int_0^{0.5}(1-2x)\,dx=0.25$.</span>
+<span id="cb47-530"><a href="#cb47-530" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb47-531"><a href="#cb47-531" aria-hidden="true" tabindex="-1"></a>The depth-1 tree, fitted on the same half, does better: a held-out gain of</span>
+<span id="cb47-532"><a href="#cb47-532" aria-hidden="true" tabindex="-1"></a>$0.243$ with a standard error of $0.030$, from one split rather than three. For</span>
+<span id="cb47-533"><a href="#cb47-533" aria-hidden="true" tabindex="-1"></a>this DGP the optimal rule is a single threshold at $x_1 = 0.5$, so the extra</span>
+<span id="cb47-534"><a href="#cb47-534" aria-hidden="true" tabindex="-1"></a>depth is spent on noise, and the held-out comparison prices it. The practical</span>
+<span id="cb47-535"><a href="#cb47-535" aria-hidden="true" tabindex="-1"></a>lesson is to fit the shallower tree as well and compare them out of sample,</span>
+<span id="cb47-536"><a href="#cb47-536" aria-hidden="true" tabindex="-1"></a>rather than by their training objective. The point of a shallow tree is</span>
+<span id="cb47-537"><a href="#cb47-537" aria-hidden="true" tabindex="-1"></a>interpretability; here it also happens to be the better rule.</span>
+<span id="cb47-538"><a href="#cb47-538" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb47-539"><a href="#cb47-539" aria-hidden="true" tabindex="-1"></a>The split between learning and evaluation is doing more work than it looks.</span>
+<span id="cb47-540"><a href="#cb47-540" aria-hidden="true" tabindex="-1"></a>Value the depth-2 rule on the rows it was trained on and the same scores report a</span>
+<span id="cb47-541"><a href="#cb47-541" aria-hidden="true" tabindex="-1"></a>larger gain, because the tree was chosen to make exactly those rows look good.</span>
+<span id="cb47-542"><a href="#cb47-542" aria-hidden="true" tabindex="-1"></a>Honest forest scores control nuisance overfitting, not policy overfitting. Only</span>
+<span id="cb47-543"><a href="#cb47-543" aria-hidden="true" tabindex="-1"></a>holding out observations does that, and without it a policy-value number is a</span>
+<span id="cb47-544"><a href="#cb47-544" aria-hidden="true" tabindex="-1"></a>training objective wearing the clothes of an evaluation.</span>
+<span id="cb47-545"><a href="#cb47-545" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb47-546"><a href="#cb47-546" aria-hidden="true" tabindex="-1"></a>For an extended walkthrough of policy trees with IPW and AIPW losses,</span>
+<span id="cb47-547"><a href="#cb47-547" aria-hidden="true" tabindex="-1"></a>see the <span class="co">[</span><span class="ot">companion blog chapter on `policytree`</span><span class="co">](https://xiangao.github.io/blog_book/policytree.html)</span>.</span>
+<span id="cb47-548"><a href="#cb47-548" aria-hidden="true" tabindex="-1"></a>For a comparison of CATE estimators across software ecosystems</span>
+<span id="cb47-549"><a href="#cb47-549" aria-hidden="true" tabindex="-1"></a>(including Stata 19's new <span class="in">`cate`</span> command), see the</span>
+<span id="cb47-550"><a href="#cb47-550" aria-hidden="true" tabindex="-1"></a><span class="co">[</span><span class="ot">Stata CATE blog chapter</span><span class="co">](https://xiangao.github.io/blog_book/stata-cate.html)</span>.</span>
 <span id="cb47-551"><a href="#cb47-551" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-552"><a href="#cb47-552" aria-hidden="true" tabindex="-1"></a>For an extended walkthrough of policy trees with IPW and AIPW losses,</span>
-<span id="cb47-553"><a href="#cb47-553" aria-hidden="true" tabindex="-1"></a>see the <span class="co">[</span><span class="ot">companion blog chapter on `policytree`</span><span class="co">](https://xiangao.github.io/blog_book/policytree.html)</span>.</span>
-<span id="cb47-554"><a href="#cb47-554" aria-hidden="true" tabindex="-1"></a>For a comparison of CATE estimators across software ecosystems</span>
-<span id="cb47-555"><a href="#cb47-555" aria-hidden="true" tabindex="-1"></a>(including Stata 19's new <span class="in">`cate`</span> command), see the</span>
-<span id="cb47-556"><a href="#cb47-556" aria-hidden="true" tabindex="-1"></a><span class="co">[</span><span class="ot">Stata CATE blog chapter</span><span class="co">](https://xiangao.github.io/blog_book/stata-cate.html)</span>.</span>
-<span id="cb47-557"><a href="#cb47-557" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-558"><a href="#cb47-558" aria-hidden="true" tabindex="-1"></a><span class="fu">## GATES: sorted group ATEs</span></span>
-<span id="cb47-559"><a href="#cb47-559" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-560"><a href="#cb47-560" aria-hidden="true" tabindex="-1"></a>GATES (group average treatment effects) is a simple way to report</span>
-<span id="cb47-561"><a href="#cb47-561" aria-hidden="true" tabindex="-1"></a>heterogeneity <span class="co">[</span><span class="ot">@chernozhukov-2018-generic-ml</span><span class="co">]</span>. Sort observations by</span>
-<span id="cb47-562"><a href="#cb47-562" aria-hidden="true" tabindex="-1"></a>predicted CATE, split them into bins, and estimate the ATE in each bin. If</span>
-<span id="cb47-563"><a href="#cb47-563" aria-hidden="true" tabindex="-1"></a>the bin ATEs differ, the heterogeneity is not just a graph. (The same</span>
-<span id="cb47-564"><a href="#cb47-564" aria-hidden="true" tabindex="-1"></a>paper's CLAN — classification analysis — is the natural companion: compare</span>
-<span id="cb47-565"><a href="#cb47-565" aria-hidden="true" tabindex="-1"></a>average *covariates* between the most- and least-affected bins; here that</span>
-<span id="cb47-566"><a href="#cb47-566" aria-hidden="true" tabindex="-1"></a>comparison would show high $X_1$ in the top quintile and low $X_1$ in the</span>
-<span id="cb47-567"><a href="#cb47-567" aria-hidden="true" tabindex="-1"></a>bottom one.)</span>
+<span id="cb47-552"><a href="#cb47-552" aria-hidden="true" tabindex="-1"></a><span class="fu">## GATES: sorted group ATEs</span></span>
+<span id="cb47-553"><a href="#cb47-553" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb47-554"><a href="#cb47-554" aria-hidden="true" tabindex="-1"></a>GATES (group average treatment effects) is a simple way to report</span>
+<span id="cb47-555"><a href="#cb47-555" aria-hidden="true" tabindex="-1"></a>heterogeneity <span class="co">[</span><span class="ot">@chernozhukov-2018-generic-ml</span><span class="co">]</span>. Sort observations by</span>
+<span id="cb47-556"><a href="#cb47-556" aria-hidden="true" tabindex="-1"></a>predicted CATE, split them into bins, and estimate the ATE in each bin. If</span>
+<span id="cb47-557"><a href="#cb47-557" aria-hidden="true" tabindex="-1"></a>the bin ATEs differ, the heterogeneity is not just a graph. (The same</span>
+<span id="cb47-558"><a href="#cb47-558" aria-hidden="true" tabindex="-1"></a>paper's CLAN — classification analysis — is the natural companion: compare</span>
+<span id="cb47-559"><a href="#cb47-559" aria-hidden="true" tabindex="-1"></a>average *covariates* between the most- and least-affected bins; here that</span>
+<span id="cb47-560"><a href="#cb47-560" aria-hidden="true" tabindex="-1"></a>comparison would show high $X_1$ in the top quintile and low $X_1$ in the</span>
+<span id="cb47-561"><a href="#cb47-561" aria-hidden="true" tabindex="-1"></a>bottom one.)</span>
+<span id="cb47-562"><a href="#cb47-562" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb47-565"><a href="#cb47-565" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb47-566"><a href="#cb47-566" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: clan</span></span>
+<span id="cb47-567"><a href="#cb47-567" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
 <span id="cb47-568"><a href="#cb47-568" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-571"><a href="#cb47-571" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb47-572"><a href="#cb47-572" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: clan</span></span>
-<span id="cb47-573"><a href="#cb47-573" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
-<span id="cb47-574"><a href="#cb47-574" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-575"><a href="#cb47-575" aria-hidden="true" tabindex="-1"></a><span class="co"># Sort by predicted CATE, split into 5 quintiles</span></span>
-<span id="cb47-576"><a href="#cb47-576" aria-hidden="true" tabindex="-1"></a>nq <span class="ot">&lt;-</span> <span class="dv">5</span></span>
-<span id="cb47-577"><a href="#cb47-577" aria-hidden="true" tabindex="-1"></a>quintile <span class="ot">&lt;-</span> <span class="fu">cut</span>(tau_cf, <span class="at">breaks =</span> <span class="fu">quantile</span>(tau_cf, <span class="at">probs =</span> <span class="fu">seq</span>(<span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">1</span><span class="sc">/</span>nq)),</span>
-<span id="cb47-578"><a href="#cb47-578" aria-hidden="true" tabindex="-1"></a>                <span class="at">include.lowest =</span> <span class="cn">TRUE</span>, <span class="at">labels =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb47-569"><a href="#cb47-569" aria-hidden="true" tabindex="-1"></a><span class="co"># Sort by predicted CATE, split into 5 quintiles</span></span>
+<span id="cb47-570"><a href="#cb47-570" aria-hidden="true" tabindex="-1"></a>nq <span class="ot">&lt;-</span> <span class="dv">5</span></span>
+<span id="cb47-571"><a href="#cb47-571" aria-hidden="true" tabindex="-1"></a>quintile <span class="ot">&lt;-</span> <span class="fu">cut</span>(tau_cf, <span class="at">breaks =</span> <span class="fu">quantile</span>(tau_cf, <span class="at">probs =</span> <span class="fu">seq</span>(<span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">1</span><span class="sc">/</span>nq)),</span>
+<span id="cb47-572"><a href="#cb47-572" aria-hidden="true" tabindex="-1"></a>                <span class="at">include.lowest =</span> <span class="cn">TRUE</span>, <span class="at">labels =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb47-573"><a href="#cb47-573" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb47-574"><a href="#cb47-574" aria-hidden="true" tabindex="-1"></a><span class="co"># Compute AIPW ATE within each quintile</span></span>
+<span id="cb47-575"><a href="#cb47-575" aria-hidden="true" tabindex="-1"></a>get_ate <span class="ot">&lt;-</span> <span class="cf">function</span>(idx) {</span>
+<span id="cb47-576"><a href="#cb47-576" aria-hidden="true" tabindex="-1"></a>  ate <span class="ot">&lt;-</span> <span class="fu">average_treatment_effect</span>(cf, <span class="at">subset =</span> idx)</span>
+<span id="cb47-577"><a href="#cb47-577" aria-hidden="true" tabindex="-1"></a>  <span class="fu">c</span>(<span class="at">est =</span> ate[<span class="st">"estimate"</span>], <span class="at">se =</span> ate[<span class="st">"std.err"</span>])</span>
+<span id="cb47-578"><a href="#cb47-578" aria-hidden="true" tabindex="-1"></a>}</span>
 <span id="cb47-579"><a href="#cb47-579" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-580"><a href="#cb47-580" aria-hidden="true" tabindex="-1"></a><span class="co"># Compute AIPW ATE within each quintile</span></span>
-<span id="cb47-581"><a href="#cb47-581" aria-hidden="true" tabindex="-1"></a>get_ate <span class="ot">&lt;-</span> <span class="cf">function</span>(idx) {</span>
-<span id="cb47-582"><a href="#cb47-582" aria-hidden="true" tabindex="-1"></a>  ate <span class="ot">&lt;-</span> <span class="fu">average_treatment_effect</span>(cf, <span class="at">subset =</span> idx)</span>
-<span id="cb47-583"><a href="#cb47-583" aria-hidden="true" tabindex="-1"></a>  <span class="fu">c</span>(<span class="at">est =</span> ate[<span class="st">"estimate"</span>], <span class="at">se =</span> ate[<span class="st">"std.err"</span>])</span>
-<span id="cb47-584"><a href="#cb47-584" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb47-580"><a href="#cb47-580" aria-hidden="true" tabindex="-1"></a>clan <span class="ot">&lt;-</span> <span class="fu">t</span>(<span class="fu">sapply</span>(<span class="dv">1</span><span class="sc">:</span>nq, <span class="cf">function</span>(q) <span class="fu">get_ate</span>(quintile <span class="sc">==</span> q)))</span>
+<span id="cb47-581"><a href="#cb47-581" aria-hidden="true" tabindex="-1"></a>clan_df <span class="ot">&lt;-</span> <span class="fu">as_tibble</span>(clan) <span class="sc">|&gt;</span></span>
+<span id="cb47-582"><a href="#cb47-582" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">quintile =</span> <span class="dv">1</span><span class="sc">:</span>nq,</span>
+<span id="cb47-583"><a href="#cb47-583" aria-hidden="true" tabindex="-1"></a>         <span class="at">lo =</span> est.estimate <span class="sc">-</span> <span class="fl">1.96</span> <span class="sc">*</span> se.std.err,</span>
+<span id="cb47-584"><a href="#cb47-584" aria-hidden="true" tabindex="-1"></a>         <span class="at">hi =</span> est.estimate <span class="sc">+</span> <span class="fl">1.96</span> <span class="sc">*</span> se.std.err)</span>
 <span id="cb47-585"><a href="#cb47-585" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-586"><a href="#cb47-586" aria-hidden="true" tabindex="-1"></a>clan <span class="ot">&lt;-</span> <span class="fu">t</span>(<span class="fu">sapply</span>(<span class="dv">1</span><span class="sc">:</span>nq, <span class="cf">function</span>(q) <span class="fu">get_ate</span>(quintile <span class="sc">==</span> q)))</span>
-<span id="cb47-587"><a href="#cb47-587" aria-hidden="true" tabindex="-1"></a>clan_df <span class="ot">&lt;-</span> <span class="fu">as_tibble</span>(clan) <span class="sc">|&gt;</span></span>
-<span id="cb47-588"><a href="#cb47-588" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">quintile =</span> <span class="dv">1</span><span class="sc">:</span>nq,</span>
-<span id="cb47-589"><a href="#cb47-589" aria-hidden="true" tabindex="-1"></a>         <span class="at">lo =</span> est.estimate <span class="sc">-</span> <span class="fl">1.96</span> <span class="sc">*</span> se.std.err,</span>
-<span id="cb47-590"><a href="#cb47-590" aria-hidden="true" tabindex="-1"></a>         <span class="at">hi =</span> est.estimate <span class="sc">+</span> <span class="fl">1.96</span> <span class="sc">*</span> se.std.err)</span>
+<span id="cb47-586"><a href="#cb47-586" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(clan_df[, <span class="fu">c</span>(<span class="st">"quintile"</span>, <span class="st">"est.estimate"</span>, <span class="st">"se.std.err"</span>, <span class="st">"lo"</span>, <span class="st">"hi"</span>)],</span>
+<span id="cb47-587"><a href="#cb47-587" aria-hidden="true" tabindex="-1"></a>             <span class="at">col.names =</span> <span class="fu">c</span>(<span class="st">"Quintile"</span>, <span class="st">"ATE"</span>, <span class="st">"SE"</span>, <span class="st">"95% LB"</span>, <span class="st">"95% UB"</span>),</span>
+<span id="cb47-588"><a href="#cb47-588" aria-hidden="true" tabindex="-1"></a>             <span class="at">digits =</span> <span class="dv">3</span>,</span>
+<span id="cb47-589"><a href="#cb47-589" aria-hidden="true" tabindex="-1"></a>             <span class="at">caption =</span> <span class="st">"GATES: quintile-specific ATEs sorted by predicted CATE. Heterogeneity is evident if quintile estimates differ."</span>)</span>
+<span id="cb47-590"><a href="#cb47-590" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb47-591"><a href="#cb47-591" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-592"><a href="#cb47-592" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(clan_df[, <span class="fu">c</span>(<span class="st">"quintile"</span>, <span class="st">"est.estimate"</span>, <span class="st">"se.std.err"</span>, <span class="st">"lo"</span>, <span class="st">"hi"</span>)],</span>
-<span id="cb47-593"><a href="#cb47-593" aria-hidden="true" tabindex="-1"></a>             <span class="at">col.names =</span> <span class="fu">c</span>(<span class="st">"Quintile"</span>, <span class="st">"ATE"</span>, <span class="st">"SE"</span>, <span class="st">"95% LB"</span>, <span class="st">"95% UB"</span>),</span>
-<span id="cb47-594"><a href="#cb47-594" aria-hidden="true" tabindex="-1"></a>             <span class="at">digits =</span> <span class="dv">3</span>,</span>
-<span id="cb47-595"><a href="#cb47-595" aria-hidden="true" tabindex="-1"></a>             <span class="at">caption =</span> <span class="st">"GATES: quintile-specific ATEs sorted by predicted CATE. Heterogeneity is evident if quintile estimates differ."</span>)</span>
-<span id="cb47-596"><a href="#cb47-596" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb47-597"><a href="#cb47-597" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-598"><a href="#cb47-598" aria-hidden="true" tabindex="-1"></a>The estimated quintile means rise from 1.272 to 2.819, a difference of 1.547.</span>
-<span id="cb47-599"><a href="#cb47-599" aria-hidden="true" tabindex="-1"></a>Their individual standard errors are about 0.068. The table gives no standard</span>
-<span id="cb47-600"><a href="#cb47-600" aria-hidden="true" tabindex="-1"></a>error for the difference.</span>
-<span id="cb47-601"><a href="#cb47-601" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-602"><a href="#cb47-602" aria-hidden="true" tabindex="-1"></a>We know the true effect for each simulated person, so we can check the ranking</span>
-<span id="cb47-603"><a href="#cb47-603" aria-hidden="true" tabindex="-1"></a>separately from the estimation of the group means.</span>
-<span id="cb47-604"><a href="#cb47-604" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-607"><a href="#cb47-607" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb47-608"><a href="#cb47-608" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: gates-ranking-check</span></span>
-<span id="cb47-609"><a href="#cb47-609" aria-hidden="true" tabindex="-1"></a>true_quintile <span class="ot">&lt;-</span> <span class="fu">cut</span>(tau, <span class="at">breaks =</span> <span class="fu">quantile</span>(tau, <span class="at">probs =</span> <span class="dv">0</span><span class="sc">:</span><span class="dv">5</span> <span class="sc">/</span> <span class="dv">5</span>),</span>
-<span id="cb47-610"><a href="#cb47-610" aria-hidden="true" tabindex="-1"></a>                     <span class="at">include.lowest =</span> <span class="cn">TRUE</span>, <span class="at">labels =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb47-611"><a href="#cb47-611" aria-hidden="true" tabindex="-1"></a>group_gap <span class="ot">&lt;-</span> <span class="cf">function</span>(group) <span class="fu">mean</span>(tau[group <span class="sc">==</span> <span class="dv">5</span>]) <span class="sc">-</span> <span class="fu">mean</span>(tau[group <span class="sc">==</span> <span class="dv">1</span>])</span>
-<span id="cb47-612"><a href="#cb47-612" aria-hidden="true" tabindex="-1"></a>oracle_gap <span class="ot">&lt;-</span> <span class="fu">group_gap</span>(true_quintile)</span>
-<span id="cb47-613"><a href="#cb47-613" aria-hidden="true" tabindex="-1"></a>forest_gap <span class="ot">&lt;-</span> <span class="fu">group_gap</span>(quintile)</span>
-<span id="cb47-614"><a href="#cb47-614" aria-hidden="true" tabindex="-1"></a>estimated_gap <span class="ot">&lt;-</span> clan_df<span class="sc">$</span>est.estimate[<span class="dv">5</span>] <span class="sc">-</span> clan_df<span class="sc">$</span>est.estimate[<span class="dv">1</span>]</span>
-<span id="cb47-615"><a href="#cb47-615" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb47-616"><a href="#cb47-616" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-617"><a href="#cb47-617" aria-hidden="true" tabindex="-1"></a>Sorting these same people by their true effects gives a gap of</span>
-<span id="cb47-618"><a href="#cb47-618" aria-hidden="true" tabindex="-1"></a><span class="in">`r sprintf("%.3f", oracle_gap)`</span>, compared with 1.600 in the population.</span>
-<span id="cb47-619"><a href="#cb47-619" aria-hidden="true" tabindex="-1"></a>Sorting by forest predictions and retaining the true effects gives</span>
-<span id="cb47-620"><a href="#cb47-620" aria-hidden="true" tabindex="-1"></a><span class="in">`r sprintf("%.3f", forest_gap)`</span>. On this draw, using the forest ranking</span>
-<span id="cb47-621"><a href="#cb47-621" aria-hidden="true" tabindex="-1"></a>reduces the gap by <span class="in">`r sprintf("%.3f", oracle_gap - forest_gap)`</span>. Estimating</span>
-<span id="cb47-622"><a href="#cb47-622" aria-hidden="true" tabindex="-1"></a>the two group means reduces it by another</span>
-<span id="cb47-623"><a href="#cb47-623" aria-hidden="true" tabindex="-1"></a><span class="in">`r sprintf("%.3f", forest_gap - estimated_gap)`</span>. For inference about a</span>
-<span id="cb47-624"><a href="#cb47-624" aria-hidden="true" tabindex="-1"></a>learned ranking, we can train it on separate data and evaluate it on</span>
-<span id="cb47-625"><a href="#cb47-625" aria-hidden="true" tabindex="-1"></a>held-out observations.</span>
+<span id="cb47-592"><a href="#cb47-592" aria-hidden="true" tabindex="-1"></a>The estimated quintile means rise from 1.272 to 2.819, a difference of 1.547.</span>
+<span id="cb47-593"><a href="#cb47-593" aria-hidden="true" tabindex="-1"></a>Their individual standard errors are about 0.068. The table gives no standard</span>
+<span id="cb47-594"><a href="#cb47-594" aria-hidden="true" tabindex="-1"></a>error for the difference.</span>
+<span id="cb47-595"><a href="#cb47-595" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb47-596"><a href="#cb47-596" aria-hidden="true" tabindex="-1"></a>We know the true effect for each simulated person, so we can check the ranking</span>
+<span id="cb47-597"><a href="#cb47-597" aria-hidden="true" tabindex="-1"></a>separately from the estimation of the group means.</span>
+<span id="cb47-598"><a href="#cb47-598" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb47-601"><a href="#cb47-601" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb47-602"><a href="#cb47-602" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: gates-ranking-check</span></span>
+<span id="cb47-603"><a href="#cb47-603" aria-hidden="true" tabindex="-1"></a>true_quintile <span class="ot">&lt;-</span> <span class="fu">cut</span>(tau, <span class="at">breaks =</span> <span class="fu">quantile</span>(tau, <span class="at">probs =</span> <span class="dv">0</span><span class="sc">:</span><span class="dv">5</span> <span class="sc">/</span> <span class="dv">5</span>),</span>
+<span id="cb47-604"><a href="#cb47-604" aria-hidden="true" tabindex="-1"></a>                     <span class="at">include.lowest =</span> <span class="cn">TRUE</span>, <span class="at">labels =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb47-605"><a href="#cb47-605" aria-hidden="true" tabindex="-1"></a>group_gap <span class="ot">&lt;-</span> <span class="cf">function</span>(group) <span class="fu">mean</span>(tau[group <span class="sc">==</span> <span class="dv">5</span>]) <span class="sc">-</span> <span class="fu">mean</span>(tau[group <span class="sc">==</span> <span class="dv">1</span>])</span>
+<span id="cb47-606"><a href="#cb47-606" aria-hidden="true" tabindex="-1"></a>oracle_gap <span class="ot">&lt;-</span> <span class="fu">group_gap</span>(true_quintile)</span>
+<span id="cb47-607"><a href="#cb47-607" aria-hidden="true" tabindex="-1"></a>forest_gap <span class="ot">&lt;-</span> <span class="fu">group_gap</span>(quintile)</span>
+<span id="cb47-608"><a href="#cb47-608" aria-hidden="true" tabindex="-1"></a>estimated_gap <span class="ot">&lt;-</span> clan_df<span class="sc">$</span>est.estimate[<span class="dv">5</span>] <span class="sc">-</span> clan_df<span class="sc">$</span>est.estimate[<span class="dv">1</span>]</span>
+<span id="cb47-609"><a href="#cb47-609" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb47-610"><a href="#cb47-610" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb47-611"><a href="#cb47-611" aria-hidden="true" tabindex="-1"></a>Sorting these same people by their true effects gives a gap of</span>
+<span id="cb47-612"><a href="#cb47-612" aria-hidden="true" tabindex="-1"></a><span class="in">`r sprintf("%.3f", oracle_gap)`</span>, compared with 1.600 in the population.</span>
+<span id="cb47-613"><a href="#cb47-613" aria-hidden="true" tabindex="-1"></a>Sorting by forest predictions and retaining the true effects gives</span>
+<span id="cb47-614"><a href="#cb47-614" aria-hidden="true" tabindex="-1"></a><span class="in">`r sprintf("%.3f", forest_gap)`</span>. On this draw, using the forest ranking</span>
+<span id="cb47-615"><a href="#cb47-615" aria-hidden="true" tabindex="-1"></a>reduces the gap by <span class="in">`r sprintf("%.3f", oracle_gap - forest_gap)`</span>. Estimating</span>
+<span id="cb47-616"><a href="#cb47-616" aria-hidden="true" tabindex="-1"></a>the two group means reduces it by another</span>
+<span id="cb47-617"><a href="#cb47-617" aria-hidden="true" tabindex="-1"></a><span class="in">`r sprintf("%.3f", forest_gap - estimated_gap)`</span>. For inference about a</span>
+<span id="cb47-618"><a href="#cb47-618" aria-hidden="true" tabindex="-1"></a>learned ranking, we can train it on separate data and evaluate it on</span>
+<span id="cb47-619"><a href="#cb47-619" aria-hidden="true" tabindex="-1"></a>held-out observations.</span>
+<span id="cb47-620"><a href="#cb47-620" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb47-621"><a href="#cb47-621" aria-hidden="true" tabindex="-1"></a><span class="fu">## Causal forests with panel data</span></span>
+<span id="cb47-622"><a href="#cb47-622" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb47-623"><a href="#cb47-623" aria-hidden="true" tabindex="-1"></a>With panel data, unit effects can be correlated with treatment and</span>
+<span id="cb47-624"><a href="#cb47-624" aria-hidden="true" tabindex="-1"></a>covariates. A cross-sectional causal forest can then be biased. Two</span>
+<span id="cb47-625"><a href="#cb47-625" aria-hidden="true" tabindex="-1"></a>practical fixes are:</span>
 <span id="cb47-626"><a href="#cb47-626" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-627"><a href="#cb47-627" aria-hidden="true" tabindex="-1"></a><span class="fu">## Causal forests with panel data</span></span>
-<span id="cb47-628"><a href="#cb47-628" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-629"><a href="#cb47-629" aria-hidden="true" tabindex="-1"></a>With panel data, unit effects can be correlated with treatment and</span>
-<span id="cb47-630"><a href="#cb47-630" aria-hidden="true" tabindex="-1"></a>covariates. A cross-sectional causal forest can then be biased. Two</span>
-<span id="cb47-631"><a href="#cb47-631" aria-hidden="true" tabindex="-1"></a>practical fixes are:</span>
-<span id="cb47-632"><a href="#cb47-632" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-633"><a href="#cb47-633" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>**Demean by fixed effects** before running the causal forest.</span>
-<span id="cb47-634"><a href="#cb47-634" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>**Pass a `clusters` argument** to <span class="in">`causal_forest`</span> so that observations</span>
-<span id="cb47-635"><a href="#cb47-635" aria-hidden="true" tabindex="-1"></a>   from the same unit are kept in the same training fold during honest</span>
-<span id="cb47-636"><a href="#cb47-636" aria-hidden="true" tabindex="-1"></a>   sample-splitting.</span>
-<span id="cb47-637"><a href="#cb47-637" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-638"><a href="#cb47-638" aria-hidden="true" tabindex="-1"></a>To show what each fix does and does not do, we simulate a panel of 200 firms</span>
-<span id="cb47-639"><a href="#cb47-639" aria-hidden="true" tabindex="-1"></a>observed over 5 periods, 1,000 observations in all. Each firm draws a unit</span>
-<span id="cb47-640"><a href="#cb47-640" aria-hidden="true" tabindex="-1"></a>effect $\alpha_i \sim N(0, 1.5^2)$ and a firm-level covariate</span>
-<span id="cb47-641"><a href="#cb47-641" aria-hidden="true" tabindex="-1"></a>$V_{1,i} \sim N(0,1)$, and the observed covariate adds within-firm noise,</span>
-<span id="cb47-642"><a href="#cb47-642" aria-hidden="true" tabindex="-1"></a>$V_{1,it} = V_{1,i} + N(0, 0.3^2)$. Treatment is</span>
-<span id="cb47-643"><a href="#cb47-643" aria-hidden="true" tabindex="-1"></a>$W_{it} \sim \text{Bernoulli}(\Lambda(0.3 V_{1,i} + 0.5\alpha_i))$, so the unit</span>
-<span id="cb47-644"><a href="#cb47-644" aria-hidden="true" tabindex="-1"></a>effect drives treatment. The CATE is $\tau_{it} = 0.5 + V_{1,it}$, and the</span>
-<span id="cb47-645"><a href="#cb47-645" aria-hidden="true" tabindex="-1"></a>outcome is $Y_{it} = \alpha_i + V_{1,it} + \tau_{it} W_{it} + N(0,1)$.</span>
-<span id="cb47-646"><a href="#cb47-646" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-647"><a href="#cb47-647" aria-hidden="true" tabindex="-1"></a>The unit effect raises both the treatment probability and the outcome, and the</span>
-<span id="cb47-648"><a href="#cb47-648" aria-hidden="true" tabindex="-1"></a>forest never sees it. That is textbook fixed-effect confounding. The true ATE</span>
-<span id="cb47-649"><a href="#cb47-649" aria-hidden="true" tabindex="-1"></a>is 0.566 in this draw.</span>
+<span id="cb47-627"><a href="#cb47-627" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>**Demean by fixed effects** before running the causal forest.</span>
+<span id="cb47-628"><a href="#cb47-628" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>**Pass a `clusters` argument** to <span class="in">`causal_forest`</span> so that observations</span>
+<span id="cb47-629"><a href="#cb47-629" aria-hidden="true" tabindex="-1"></a>   from the same unit are kept in the same training fold during honest</span>
+<span id="cb47-630"><a href="#cb47-630" aria-hidden="true" tabindex="-1"></a>   sample-splitting.</span>
+<span id="cb47-631"><a href="#cb47-631" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb47-632"><a href="#cb47-632" aria-hidden="true" tabindex="-1"></a>To show what each fix does and does not do, we simulate a panel of 200 firms</span>
+<span id="cb47-633"><a href="#cb47-633" aria-hidden="true" tabindex="-1"></a>observed over 5 periods, 1,000 observations in all. Each firm draws a unit</span>
+<span id="cb47-634"><a href="#cb47-634" aria-hidden="true" tabindex="-1"></a>effect $\alpha_i \sim N(0, 1.5^2)$ and a firm-level covariate</span>
+<span id="cb47-635"><a href="#cb47-635" aria-hidden="true" tabindex="-1"></a>$V_{1,i} \sim N(0,1)$, and the observed covariate adds within-firm noise,</span>
+<span id="cb47-636"><a href="#cb47-636" aria-hidden="true" tabindex="-1"></a>$V_{1,it} = V_{1,i} + N(0, 0.3^2)$. Treatment is</span>
+<span id="cb47-637"><a href="#cb47-637" aria-hidden="true" tabindex="-1"></a>$W_{it} \sim \text{Bernoulli}(\Lambda(0.3 V_{1,i} + 0.5\alpha_i))$, so the unit</span>
+<span id="cb47-638"><a href="#cb47-638" aria-hidden="true" tabindex="-1"></a>effect drives treatment. The CATE is $\tau_{it} = 0.5 + V_{1,it}$, and the</span>
+<span id="cb47-639"><a href="#cb47-639" aria-hidden="true" tabindex="-1"></a>outcome is $Y_{it} = \alpha_i + V_{1,it} + \tau_{it} W_{it} + N(0,1)$.</span>
+<span id="cb47-640"><a href="#cb47-640" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb47-641"><a href="#cb47-641" aria-hidden="true" tabindex="-1"></a>The unit effect raises both the treatment probability and the outcome, and the</span>
+<span id="cb47-642"><a href="#cb47-642" aria-hidden="true" tabindex="-1"></a>forest never sees it. That is textbook fixed-effect confounding. The true ATE</span>
+<span id="cb47-643"><a href="#cb47-643" aria-hidden="true" tabindex="-1"></a>is 0.566 in this draw.</span>
+<span id="cb47-644"><a href="#cb47-644" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb47-647"><a href="#cb47-647" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb47-648"><a href="#cb47-648" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: panel-dgp</span></span>
+<span id="cb47-649"><a href="#cb47-649" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
 <span id="cb47-650"><a href="#cb47-650" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-653"><a href="#cb47-653" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb47-654"><a href="#cb47-654" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: panel-dgp</span></span>
-<span id="cb47-655"><a href="#cb47-655" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
-<span id="cb47-656"><a href="#cb47-656" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-657"><a href="#cb47-657" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">2024</span>)</span>
-<span id="cb47-658"><a href="#cb47-658" aria-hidden="true" tabindex="-1"></a>n_firms <span class="ot">&lt;-</span> <span class="dv">200</span></span>
-<span id="cb47-659"><a href="#cb47-659" aria-hidden="true" tabindex="-1"></a>n_t     <span class="ot">&lt;-</span> <span class="dv">5</span></span>
-<span id="cb47-660"><a href="#cb47-660" aria-hidden="true" tabindex="-1"></a>n_total <span class="ot">&lt;-</span> n_firms <span class="sc">*</span> n_t</span>
-<span id="cb47-661"><a href="#cb47-661" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-662"><a href="#cb47-662" aria-hidden="true" tabindex="-1"></a><span class="co"># Panel data with a unit effect that drives BOTH treatment and the outcome</span></span>
-<span id="cb47-663"><a href="#cb47-663" aria-hidden="true" tabindex="-1"></a><span class="co"># (classic fixed-effect confounding; unit_fe is unobserved to the forest)</span></span>
-<span id="cb47-664"><a href="#cb47-664" aria-hidden="true" tabindex="-1"></a>firm_id  <span class="ot">&lt;-</span> <span class="fu">rep</span>(<span class="dv">1</span><span class="sc">:</span>n_firms, <span class="at">each =</span> n_t)</span>
-<span id="cb47-665"><a href="#cb47-665" aria-hidden="true" tabindex="-1"></a>unit_fe  <span class="ot">&lt;-</span> <span class="fu">rnorm</span>(n_firms, <span class="at">sd =</span> <span class="fl">1.5</span>)[firm_id]</span>
-<span id="cb47-666"><a href="#cb47-666" aria-hidden="true" tabindex="-1"></a>V1_firm  <span class="ot">&lt;-</span> <span class="fu">rnorm</span>(n_firms, <span class="at">sd =</span> <span class="fl">1.0</span>)[firm_id]   <span class="co"># firm-level covariate</span></span>
-<span id="cb47-667"><a href="#cb47-667" aria-hidden="true" tabindex="-1"></a>V1       <span class="ot">&lt;-</span> V1_firm <span class="sc">+</span> <span class="fu">rnorm</span>(n_total, <span class="at">sd =</span> <span class="fl">0.3</span>)  <span class="co"># within-firm variation</span></span>
-<span id="cb47-668"><a href="#cb47-668" aria-hidden="true" tabindex="-1"></a>W        <span class="ot">&lt;-</span> <span class="fu">rbinom</span>(n_total, <span class="dv">1</span>, <span class="fu">plogis</span>(<span class="fl">0.3</span> <span class="sc">*</span> V1_firm <span class="sc">+</span> <span class="fl">0.5</span> <span class="sc">*</span> unit_fe))</span>
-<span id="cb47-669"><a href="#cb47-669" aria-hidden="true" tabindex="-1"></a><span class="co"># True CATE varies linearly with V1</span></span>
-<span id="cb47-670"><a href="#cb47-670" aria-hidden="true" tabindex="-1"></a>tau_panel <span class="ot">&lt;-</span> <span class="fl">0.5</span> <span class="sc">+</span> <span class="fl">1.0</span> <span class="sc">*</span> V1</span>
-<span id="cb47-671"><a href="#cb47-671" aria-hidden="true" tabindex="-1"></a>Y_panel  <span class="ot">&lt;-</span> unit_fe <span class="sc">+</span> V1 <span class="sc">+</span> tau_panel <span class="sc">*</span> W <span class="sc">+</span> <span class="fu">rnorm</span>(n_total)</span>
-<span id="cb47-672"><a href="#cb47-672" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-673"><a href="#cb47-673" aria-hidden="true" tabindex="-1"></a>df_panel <span class="ot">&lt;-</span> <span class="fu">tibble</span>(<span class="at">firm =</span> firm_id, <span class="at">V1 =</span> V1, <span class="at">W =</span> W, <span class="at">Y =</span> Y_panel)</span>
-<span id="cb47-674"><a href="#cb47-674" aria-hidden="true" tabindex="-1"></a><span class="fu">glimpse</span>(df_panel)</span>
-<span id="cb47-675"><a href="#cb47-675" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb47-676"><a href="#cb47-676" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-677"><a href="#cb47-677" aria-hidden="true" tabindex="-1"></a>A naive causal forest ignores the firm effects. Because <span class="in">`unit_fe`</span> raises</span>
-<span id="cb47-678"><a href="#cb47-678" aria-hidden="true" tabindex="-1"></a>both the treatment probability and the outcome, and is not in $X$, the</span>
-<span id="cb47-679"><a href="#cb47-679" aria-hidden="true" tabindex="-1"></a>naive estimate is badly biased upward:</span>
-<span id="cb47-680"><a href="#cb47-680" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-683"><a href="#cb47-683" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb47-684"><a href="#cb47-684" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: cf-naive</span></span>
-<span id="cb47-685"><a href="#cb47-685" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
-<span id="cb47-686"><a href="#cb47-686" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">21</span>)</span>
+<span id="cb47-651"><a href="#cb47-651" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">2024</span>)</span>
+<span id="cb47-652"><a href="#cb47-652" aria-hidden="true" tabindex="-1"></a>n_firms <span class="ot">&lt;-</span> <span class="dv">200</span></span>
+<span id="cb47-653"><a href="#cb47-653" aria-hidden="true" tabindex="-1"></a>n_t     <span class="ot">&lt;-</span> <span class="dv">5</span></span>
+<span id="cb47-654"><a href="#cb47-654" aria-hidden="true" tabindex="-1"></a>n_total <span class="ot">&lt;-</span> n_firms <span class="sc">*</span> n_t</span>
+<span id="cb47-655"><a href="#cb47-655" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb47-656"><a href="#cb47-656" aria-hidden="true" tabindex="-1"></a><span class="co"># Panel data with a unit effect that drives BOTH treatment and the outcome</span></span>
+<span id="cb47-657"><a href="#cb47-657" aria-hidden="true" tabindex="-1"></a><span class="co"># (classic fixed-effect confounding; unit_fe is unobserved to the forest)</span></span>
+<span id="cb47-658"><a href="#cb47-658" aria-hidden="true" tabindex="-1"></a>firm_id  <span class="ot">&lt;-</span> <span class="fu">rep</span>(<span class="dv">1</span><span class="sc">:</span>n_firms, <span class="at">each =</span> n_t)</span>
+<span id="cb47-659"><a href="#cb47-659" aria-hidden="true" tabindex="-1"></a>unit_fe  <span class="ot">&lt;-</span> <span class="fu">rnorm</span>(n_firms, <span class="at">sd =</span> <span class="fl">1.5</span>)[firm_id]</span>
+<span id="cb47-660"><a href="#cb47-660" aria-hidden="true" tabindex="-1"></a>V1_firm  <span class="ot">&lt;-</span> <span class="fu">rnorm</span>(n_firms, <span class="at">sd =</span> <span class="fl">1.0</span>)[firm_id]   <span class="co"># firm-level covariate</span></span>
+<span id="cb47-661"><a href="#cb47-661" aria-hidden="true" tabindex="-1"></a>V1       <span class="ot">&lt;-</span> V1_firm <span class="sc">+</span> <span class="fu">rnorm</span>(n_total, <span class="at">sd =</span> <span class="fl">0.3</span>)  <span class="co"># within-firm variation</span></span>
+<span id="cb47-662"><a href="#cb47-662" aria-hidden="true" tabindex="-1"></a>W        <span class="ot">&lt;-</span> <span class="fu">rbinom</span>(n_total, <span class="dv">1</span>, <span class="fu">plogis</span>(<span class="fl">0.3</span> <span class="sc">*</span> V1_firm <span class="sc">+</span> <span class="fl">0.5</span> <span class="sc">*</span> unit_fe))</span>
+<span id="cb47-663"><a href="#cb47-663" aria-hidden="true" tabindex="-1"></a><span class="co"># True CATE varies linearly with V1</span></span>
+<span id="cb47-664"><a href="#cb47-664" aria-hidden="true" tabindex="-1"></a>tau_panel <span class="ot">&lt;-</span> <span class="fl">0.5</span> <span class="sc">+</span> <span class="fl">1.0</span> <span class="sc">*</span> V1</span>
+<span id="cb47-665"><a href="#cb47-665" aria-hidden="true" tabindex="-1"></a>Y_panel  <span class="ot">&lt;-</span> unit_fe <span class="sc">+</span> V1 <span class="sc">+</span> tau_panel <span class="sc">*</span> W <span class="sc">+</span> <span class="fu">rnorm</span>(n_total)</span>
+<span id="cb47-666"><a href="#cb47-666" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb47-667"><a href="#cb47-667" aria-hidden="true" tabindex="-1"></a>df_panel <span class="ot">&lt;-</span> <span class="fu">tibble</span>(<span class="at">firm =</span> firm_id, <span class="at">V1 =</span> V1, <span class="at">W =</span> W, <span class="at">Y =</span> Y_panel)</span>
+<span id="cb47-668"><a href="#cb47-668" aria-hidden="true" tabindex="-1"></a><span class="fu">glimpse</span>(df_panel)</span>
+<span id="cb47-669"><a href="#cb47-669" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb47-670"><a href="#cb47-670" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb47-671"><a href="#cb47-671" aria-hidden="true" tabindex="-1"></a>A naive causal forest ignores the firm effects. Because <span class="in">`unit_fe`</span> raises</span>
+<span id="cb47-672"><a href="#cb47-672" aria-hidden="true" tabindex="-1"></a>both the treatment probability and the outcome, and is not in $X$, the</span>
+<span id="cb47-673"><a href="#cb47-673" aria-hidden="true" tabindex="-1"></a>naive estimate is badly biased upward:</span>
+<span id="cb47-674"><a href="#cb47-674" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb47-677"><a href="#cb47-677" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb47-678"><a href="#cb47-678" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: cf-naive</span></span>
+<span id="cb47-679"><a href="#cb47-679" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb47-680"><a href="#cb47-680" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">21</span>)</span>
+<span id="cb47-681"><a href="#cb47-681" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb47-682"><a href="#cb47-682" aria-hidden="true" tabindex="-1"></a>X_panel <span class="ot">&lt;-</span> <span class="fu">as.matrix</span>(df_panel[, <span class="st">"V1"</span>, <span class="at">drop =</span> <span class="cn">FALSE</span>])</span>
+<span id="cb47-683"><a href="#cb47-683" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb47-684"><a href="#cb47-684" aria-hidden="true" tabindex="-1"></a>cf_naive <span class="ot">&lt;-</span> <span class="fu">causal_forest</span>(<span class="at">X =</span> X_panel, <span class="at">Y =</span> df_panel<span class="sc">$</span>Y, <span class="at">W =</span> df_panel<span class="sc">$</span>W,</span>
+<span id="cb47-685"><a href="#cb47-685" aria-hidden="true" tabindex="-1"></a>                          <span class="at">num.trees =</span> <span class="dv">1000</span>)</span>
+<span id="cb47-686"><a href="#cb47-686" aria-hidden="true" tabindex="-1"></a>ate_naive <span class="ot">&lt;-</span> <span class="fu">average_treatment_effect</span>(cf_naive)</span>
 <span id="cb47-687"><a href="#cb47-687" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-688"><a href="#cb47-688" aria-hidden="true" tabindex="-1"></a>X_panel <span class="ot">&lt;-</span> <span class="fu">as.matrix</span>(df_panel[, <span class="st">"V1"</span>, <span class="at">drop =</span> <span class="cn">FALSE</span>])</span>
-<span id="cb47-689"><a href="#cb47-689" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-690"><a href="#cb47-690" aria-hidden="true" tabindex="-1"></a>cf_naive <span class="ot">&lt;-</span> <span class="fu">causal_forest</span>(<span class="at">X =</span> X_panel, <span class="at">Y =</span> df_panel<span class="sc">$</span>Y, <span class="at">W =</span> df_panel<span class="sc">$</span>W,</span>
-<span id="cb47-691"><a href="#cb47-691" aria-hidden="true" tabindex="-1"></a>                          <span class="at">num.trees =</span> <span class="dv">1000</span>)</span>
-<span id="cb47-692"><a href="#cb47-692" aria-hidden="true" tabindex="-1"></a>ate_naive <span class="ot">&lt;-</span> <span class="fu">average_treatment_effect</span>(cf_naive)</span>
-<span id="cb47-693"><a href="#cb47-693" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-694"><a href="#cb47-694" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"Naive panel CF ATE: %.3f  (SE = %.3f)</span><span class="sc">\n</span><span class="st">"</span>,</span>
-<span id="cb47-695"><a href="#cb47-695" aria-hidden="true" tabindex="-1"></a>            ate_naive[<span class="st">"estimate"</span>], ate_naive[<span class="st">"std.err"</span>]))</span>
-<span id="cb47-696"><a href="#cb47-696" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"True ATE: %.3f</span><span class="sc">\n</span><span class="st">"</span>, <span class="fu">mean</span>(tau_panel)))</span>
-<span id="cb47-697"><a href="#cb47-697" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb47-698"><a href="#cb47-698" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-699"><a href="#cb47-699" aria-hidden="true" tabindex="-1"></a>The naive forest gives 1.715 with a standard error of 0.125. It exceeds the realized average effect of 0.566 by 1.149, about nine reported standard errors.</span>
+<span id="cb47-688"><a href="#cb47-688" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"Naive panel CF ATE: %.3f  (SE = %.3f)</span><span class="sc">\n</span><span class="st">"</span>,</span>
+<span id="cb47-689"><a href="#cb47-689" aria-hidden="true" tabindex="-1"></a>            ate_naive[<span class="st">"estimate"</span>], ate_naive[<span class="st">"std.err"</span>]))</span>
+<span id="cb47-690"><a href="#cb47-690" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"True ATE: %.3f</span><span class="sc">\n</span><span class="st">"</span>, <span class="fu">mean</span>(tau_panel)))</span>
+<span id="cb47-691"><a href="#cb47-691" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb47-692"><a href="#cb47-692" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb47-693"><a href="#cb47-693" aria-hidden="true" tabindex="-1"></a>The naive forest gives 1.715 with a standard error of 0.125. It exceeds the realized average effect of 0.566 by 1.149, about nine reported standard errors.</span>
+<span id="cb47-694"><a href="#cb47-694" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb47-695"><a href="#cb47-695" aria-hidden="true" tabindex="-1"></a>Adding <span class="in">`clusters = firm`</span> keeps a firm's observations together when <span class="in">`grf`</span></span>
+<span id="cb47-696"><a href="#cb47-696" aria-hidden="true" tabindex="-1"></a>does the honest sample split. Note what this does and does not do: it makes</span>
+<span id="cb47-697"><a href="#cb47-697" aria-hidden="true" tabindex="-1"></a>the honest splitting and the standard errors respect the panel structure,</span>
+<span id="cb47-698"><a href="#cb47-698" aria-hidden="true" tabindex="-1"></a>but it does *not* remove the unobserved-unit-effect confounding — the</span>
+<span id="cb47-699"><a href="#cb47-699" aria-hidden="true" tabindex="-1"></a>estimate stays close to the naive one:</span>
 <span id="cb47-700"><a href="#cb47-700" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-701"><a href="#cb47-701" aria-hidden="true" tabindex="-1"></a>Adding <span class="in">`clusters = firm`</span> keeps a firm's observations together when <span class="in">`grf`</span></span>
-<span id="cb47-702"><a href="#cb47-702" aria-hidden="true" tabindex="-1"></a>does the honest sample split. Note what this does and does not do: it makes</span>
-<span id="cb47-703"><a href="#cb47-703" aria-hidden="true" tabindex="-1"></a>the honest splitting and the standard errors respect the panel structure,</span>
-<span id="cb47-704"><a href="#cb47-704" aria-hidden="true" tabindex="-1"></a>but it does *not* remove the unobserved-unit-effect confounding — the</span>
-<span id="cb47-705"><a href="#cb47-705" aria-hidden="true" tabindex="-1"></a>estimate stays close to the naive one:</span>
-<span id="cb47-706"><a href="#cb47-706" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-709"><a href="#cb47-709" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb47-710"><a href="#cb47-710" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: cf-clustered</span></span>
-<span id="cb47-711"><a href="#cb47-711" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
-<span id="cb47-712"><a href="#cb47-712" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">22</span>)</span>
-<span id="cb47-713"><a href="#cb47-713" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-714"><a href="#cb47-714" aria-hidden="true" tabindex="-1"></a>cf_clust <span class="ot">&lt;-</span> <span class="fu">causal_forest</span>(<span class="at">X =</span> X_panel, <span class="at">Y =</span> df_panel<span class="sc">$</span>Y, <span class="at">W =</span> df_panel<span class="sc">$</span>W,</span>
-<span id="cb47-715"><a href="#cb47-715" aria-hidden="true" tabindex="-1"></a>                          <span class="at">clusters =</span> df_panel<span class="sc">$</span>firm,</span>
-<span id="cb47-716"><a href="#cb47-716" aria-hidden="true" tabindex="-1"></a>                          <span class="at">num.trees =</span> <span class="dv">1000</span>)</span>
-<span id="cb47-717"><a href="#cb47-717" aria-hidden="true" tabindex="-1"></a>ate_clust <span class="ot">&lt;-</span> <span class="fu">average_treatment_effect</span>(cf_clust)</span>
-<span id="cb47-718"><a href="#cb47-718" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-719"><a href="#cb47-719" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"Clustered panel CF ATE: %.3f  (SE = %.3f)</span><span class="sc">\n</span><span class="st">"</span>,</span>
-<span id="cb47-720"><a href="#cb47-720" aria-hidden="true" tabindex="-1"></a>            ate_clust[<span class="st">"estimate"</span>], ate_clust[<span class="st">"std.err"</span>]))</span>
-<span id="cb47-721"><a href="#cb47-721" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb47-722"><a href="#cb47-722" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-723"><a href="#cb47-723" aria-hidden="true" tabindex="-1"></a>Clustering gives 1.746 with a standard error of 0.165. The estimate moved</span>
-<span id="cb47-724"><a href="#cb47-724" aria-hidden="true" tabindex="-1"></a>slightly further from the truth, not closer, and the standard error grew. This</span>
-<span id="cb47-725"><a href="#cb47-725" aria-hidden="true" tabindex="-1"></a>is the point: <span class="in">`clusters=`</span> is about honesty and inference, never about</span>
-<span id="cb47-726"><a href="#cb47-726" aria-hidden="true" tabindex="-1"></a>confounding.</span>
-<span id="cb47-727"><a href="#cb47-727" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-728"><a href="#cb47-728" aria-hidden="true" tabindex="-1"></a>What removes the confounding is the fixed-effect style adjustment: demean</span>
-<span id="cb47-729"><a href="#cb47-729" aria-hidden="true" tabindex="-1"></a>$Y$, $W$, and $V_1$ by firm before fitting, which sweeps out <span class="in">`unit_fe`</span>.</span>
-<span id="cb47-730"><a href="#cb47-730" aria-hidden="true" tabindex="-1"></a>A caveat on interpretation: with a demeaned binary treatment $W_{dm}$,</span>
-<span id="cb47-731"><a href="#cb47-731" aria-hidden="true" tabindex="-1"></a>the GRF target is *not* generally $\text{mean}(\tau_{panel})$. It is a</span>
-<span id="cb47-732"><a href="#cb47-732" aria-hidden="true" tabindex="-1"></a>within-unit, partialled-out contrast whose implicit weighting depends</span>
-<span id="cb47-733"><a href="#cb47-733" aria-hidden="true" tabindex="-1"></a>on the distribution of demeaned treatment values. Read the number</span>
-<span id="cb47-734"><a href="#cb47-734" aria-hidden="true" tabindex="-1"></a>below as a within-firm residualized treatment effect, not as a drop-in</span>
-<span id="cb47-735"><a href="#cb47-735" aria-hidden="true" tabindex="-1"></a>fixed-effect estimate of the same CATE/ATE target as the cross-sectional</span>
-<span id="cb47-736"><a href="#cb47-736" aria-hidden="true" tabindex="-1"></a>forest:</span>
-<span id="cb47-737"><a href="#cb47-737" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-740"><a href="#cb47-740" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb47-741"><a href="#cb47-741" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: cf-demean</span></span>
-<span id="cb47-742"><a href="#cb47-742" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
-<span id="cb47-743"><a href="#cb47-743" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">23</span>)</span>
-<span id="cb47-744"><a href="#cb47-744" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-745"><a href="#cb47-745" aria-hidden="true" tabindex="-1"></a>df_dm <span class="ot">&lt;-</span> df_panel <span class="sc">|&gt;</span></span>
-<span id="cb47-746"><a href="#cb47-746" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(firm) <span class="sc">|&gt;</span></span>
-<span id="cb47-747"><a href="#cb47-747" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">Y_dm =</span> Y <span class="sc">-</span> <span class="fu">mean</span>(Y),</span>
-<span id="cb47-748"><a href="#cb47-748" aria-hidden="true" tabindex="-1"></a>         <span class="at">W_dm =</span> W <span class="sc">-</span> <span class="fu">mean</span>(W),</span>
-<span id="cb47-749"><a href="#cb47-749" aria-hidden="true" tabindex="-1"></a>         <span class="at">V1_dm =</span> V1 <span class="sc">-</span> <span class="fu">mean</span>(V1)) <span class="sc">|&gt;</span></span>
-<span id="cb47-750"><a href="#cb47-750" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ungroup</span>()</span>
-<span id="cb47-751"><a href="#cb47-751" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-752"><a href="#cb47-752" aria-hidden="true" tabindex="-1"></a>cf_fe <span class="ot">&lt;-</span> <span class="fu">causal_forest</span>(<span class="at">X =</span> <span class="fu">as.matrix</span>(df_dm[, <span class="st">"V1_dm"</span>]),</span>
-<span id="cb47-753"><a href="#cb47-753" aria-hidden="true" tabindex="-1"></a>                       <span class="at">Y =</span> df_dm<span class="sc">$</span>Y_dm,</span>
-<span id="cb47-754"><a href="#cb47-754" aria-hidden="true" tabindex="-1"></a>                       <span class="at">W =</span> df_dm<span class="sc">$</span>W_dm,</span>
-<span id="cb47-755"><a href="#cb47-755" aria-hidden="true" tabindex="-1"></a>                       <span class="at">clusters =</span> df_dm<span class="sc">$</span>firm,</span>
-<span id="cb47-756"><a href="#cb47-756" aria-hidden="true" tabindex="-1"></a>                       <span class="at">num.trees =</span> <span class="dv">1000</span>)</span>
-<span id="cb47-757"><a href="#cb47-757" aria-hidden="true" tabindex="-1"></a>ate_fe <span class="ot">&lt;-</span> <span class="fu">average_treatment_effect</span>(cf_fe)</span>
-<span id="cb47-758"><a href="#cb47-758" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"Within-transform CF ATE: %.3f  (SE = %.3f)</span><span class="sc">\n</span><span class="st">"</span>,</span>
-<span id="cb47-759"><a href="#cb47-759" aria-hidden="true" tabindex="-1"></a>            ate_fe[<span class="st">"estimate"</span>], ate_fe[<span class="st">"std.err"</span>]))</span>
-<span id="cb47-760"><a href="#cb47-760" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb47-761"><a href="#cb47-761" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-762"><a href="#cb47-762" aria-hidden="true" tabindex="-1"></a>The within transform gives 0.584 with a standard error of 0.101. Sweeping out</span>
-<span id="cb47-763"><a href="#cb47-763" aria-hidden="true" tabindex="-1"></a>the firm means removed the additive firm effect, which is the confounder here and</span>
-<span id="cb47-764"><a href="#cb47-764" aria-hidden="true" tabindex="-1"></a>which clustering did not touch. The estimate sits close to the average effect of</span>
-<span id="cb47-765"><a href="#cb47-765" aria-hidden="true" tabindex="-1"></a>0.566, but that closeness is a feature of this design. After demeaning, the</span>
-<span id="cb47-766"><a href="#cb47-766" aria-hidden="true" tabindex="-1"></a>forest targets the weighted within-firm contrast described above, and with</span>
-<span id="cb47-767"><a href="#cb47-767" aria-hidden="true" tabindex="-1"></a>heterogeneous effects that target need not equal the original ATE.</span>
-<span id="cb47-768"><a href="#cb47-768" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-769"><a href="#cb47-769" aria-hidden="true" tabindex="-1"></a>The clustered, within-transformed causal forest is a heuristic analogue to a</span>
-<span id="cb47-770"><a href="#cb47-770" aria-hidden="true" tabindex="-1"></a>fixed-effect regression with heterogeneous effects, but it does not target</span>
-<span id="cb47-771"><a href="#cb47-771" aria-hidden="true" tabindex="-1"></a>the same estimand as a textbook within estimator: properly identified</span>
-<span id="cb47-772"><a href="#cb47-772" aria-hidden="true" tabindex="-1"></a>heterogeneous panel effects need stronger assumptions or a dedicated panel/DML</span>
-<span id="cb47-773"><a href="#cb47-773" aria-hidden="true" tabindex="-1"></a>construction with an orthogonal score.</span>
-<span id="cb47-774"><a href="#cb47-774" aria-hidden="true" tabindex="-1"></a>So how much does ignoring the panel cost? The two ways of ignoring it have very</span>
-<span id="cb47-775"><a href="#cb47-775" aria-hidden="true" tabindex="-1"></a>different prices, and this section has kept them apart on purpose. Ignoring the</span>
-<span id="cb47-776"><a href="#cb47-776" aria-hidden="true" tabindex="-1"></a>panel in the *inference* costs little here: clustering moved the estimate from</span>
-<span id="cb47-777"><a href="#cb47-777" aria-hidden="true" tabindex="-1"></a>1.715 to 1.746 and widened the standard error from 0.125 to 0.165. Ignoring it</span>
-<span id="cb47-778"><a href="#cb47-778" aria-hidden="true" tabindex="-1"></a>in the *identification* costs everything: 1.715 against a true 0.566 is three</span>
-<span id="cb47-779"><a href="#cb47-779" aria-hidden="true" tabindex="-1"></a>times the truth and about nine standard errors out, and clustering does not</span>
-<span id="cb47-780"><a href="#cb47-780" aria-hidden="true" tabindex="-1"></a>touch it. The magnitude is specific to this design --- it scales with how</span>
-<span id="cb47-781"><a href="#cb47-781" aria-hidden="true" tabindex="-1"></a>strongly the unit effect drives treatment and outcome, 0.5 and 1 here --- but</span>
-<span id="cb47-782"><a href="#cb47-782" aria-hidden="true" tabindex="-1"></a>the direction is not: a unit effect that raises both leaves the naive estimate</span>
-<span id="cb47-783"><a href="#cb47-783" aria-hidden="true" tabindex="-1"></a>biased upward. When the panel exists and the unit effect is plausibly</span>
-<span id="cb47-784"><a href="#cb47-784" aria-hidden="true" tabindex="-1"></a>confounding, the within transform is not optional.</span>
+<span id="cb47-703"><a href="#cb47-703" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb47-704"><a href="#cb47-704" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: cf-clustered</span></span>
+<span id="cb47-705"><a href="#cb47-705" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb47-706"><a href="#cb47-706" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">22</span>)</span>
+<span id="cb47-707"><a href="#cb47-707" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb47-708"><a href="#cb47-708" aria-hidden="true" tabindex="-1"></a>cf_clust <span class="ot">&lt;-</span> <span class="fu">causal_forest</span>(<span class="at">X =</span> X_panel, <span class="at">Y =</span> df_panel<span class="sc">$</span>Y, <span class="at">W =</span> df_panel<span class="sc">$</span>W,</span>
+<span id="cb47-709"><a href="#cb47-709" aria-hidden="true" tabindex="-1"></a>                          <span class="at">clusters =</span> df_panel<span class="sc">$</span>firm,</span>
+<span id="cb47-710"><a href="#cb47-710" aria-hidden="true" tabindex="-1"></a>                          <span class="at">num.trees =</span> <span class="dv">1000</span>)</span>
+<span id="cb47-711"><a href="#cb47-711" aria-hidden="true" tabindex="-1"></a>ate_clust <span class="ot">&lt;-</span> <span class="fu">average_treatment_effect</span>(cf_clust)</span>
+<span id="cb47-712"><a href="#cb47-712" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb47-713"><a href="#cb47-713" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"Clustered panel CF ATE: %.3f  (SE = %.3f)</span><span class="sc">\n</span><span class="st">"</span>,</span>
+<span id="cb47-714"><a href="#cb47-714" aria-hidden="true" tabindex="-1"></a>            ate_clust[<span class="st">"estimate"</span>], ate_clust[<span class="st">"std.err"</span>]))</span>
+<span id="cb47-715"><a href="#cb47-715" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb47-716"><a href="#cb47-716" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb47-717"><a href="#cb47-717" aria-hidden="true" tabindex="-1"></a>Clustering gives 1.746 with a standard error of 0.165. The estimate moved</span>
+<span id="cb47-718"><a href="#cb47-718" aria-hidden="true" tabindex="-1"></a>slightly further from the truth, not closer, and the standard error grew. This</span>
+<span id="cb47-719"><a href="#cb47-719" aria-hidden="true" tabindex="-1"></a>is the point: <span class="in">`clusters=`</span> is about honesty and inference, never about</span>
+<span id="cb47-720"><a href="#cb47-720" aria-hidden="true" tabindex="-1"></a>confounding.</span>
+<span id="cb47-721"><a href="#cb47-721" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb47-722"><a href="#cb47-722" aria-hidden="true" tabindex="-1"></a>What removes the confounding is the fixed-effect style adjustment: demean</span>
+<span id="cb47-723"><a href="#cb47-723" aria-hidden="true" tabindex="-1"></a>$Y$, $W$, and $V_1$ by firm before fitting, which sweeps out <span class="in">`unit_fe`</span>.</span>
+<span id="cb47-724"><a href="#cb47-724" aria-hidden="true" tabindex="-1"></a>A caveat on interpretation: with a demeaned binary treatment $W_{dm}$,</span>
+<span id="cb47-725"><a href="#cb47-725" aria-hidden="true" tabindex="-1"></a>the GRF target is *not* generally $\text{mean}(\tau_{panel})$. It is a</span>
+<span id="cb47-726"><a href="#cb47-726" aria-hidden="true" tabindex="-1"></a>within-unit, partialled-out contrast whose implicit weighting depends</span>
+<span id="cb47-727"><a href="#cb47-727" aria-hidden="true" tabindex="-1"></a>on the distribution of demeaned treatment values. Read the number</span>
+<span id="cb47-728"><a href="#cb47-728" aria-hidden="true" tabindex="-1"></a>below as a within-firm residualized treatment effect, not as a drop-in</span>
+<span id="cb47-729"><a href="#cb47-729" aria-hidden="true" tabindex="-1"></a>fixed-effect estimate of the same CATE/ATE target as the cross-sectional</span>
+<span id="cb47-730"><a href="#cb47-730" aria-hidden="true" tabindex="-1"></a>forest:</span>
+<span id="cb47-731"><a href="#cb47-731" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb47-734"><a href="#cb47-734" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb47-735"><a href="#cb47-735" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: cf-demean</span></span>
+<span id="cb47-736"><a href="#cb47-736" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb47-737"><a href="#cb47-737" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">23</span>)</span>
+<span id="cb47-738"><a href="#cb47-738" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb47-739"><a href="#cb47-739" aria-hidden="true" tabindex="-1"></a>df_dm <span class="ot">&lt;-</span> df_panel <span class="sc">|&gt;</span></span>
+<span id="cb47-740"><a href="#cb47-740" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(firm) <span class="sc">|&gt;</span></span>
+<span id="cb47-741"><a href="#cb47-741" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">Y_dm =</span> Y <span class="sc">-</span> <span class="fu">mean</span>(Y),</span>
+<span id="cb47-742"><a href="#cb47-742" aria-hidden="true" tabindex="-1"></a>         <span class="at">W_dm =</span> W <span class="sc">-</span> <span class="fu">mean</span>(W),</span>
+<span id="cb47-743"><a href="#cb47-743" aria-hidden="true" tabindex="-1"></a>         <span class="at">V1_dm =</span> V1 <span class="sc">-</span> <span class="fu">mean</span>(V1)) <span class="sc">|&gt;</span></span>
+<span id="cb47-744"><a href="#cb47-744" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ungroup</span>()</span>
+<span id="cb47-745"><a href="#cb47-745" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb47-746"><a href="#cb47-746" aria-hidden="true" tabindex="-1"></a>cf_fe <span class="ot">&lt;-</span> <span class="fu">causal_forest</span>(<span class="at">X =</span> <span class="fu">as.matrix</span>(df_dm[, <span class="st">"V1_dm"</span>]),</span>
+<span id="cb47-747"><a href="#cb47-747" aria-hidden="true" tabindex="-1"></a>                       <span class="at">Y =</span> df_dm<span class="sc">$</span>Y_dm,</span>
+<span id="cb47-748"><a href="#cb47-748" aria-hidden="true" tabindex="-1"></a>                       <span class="at">W =</span> df_dm<span class="sc">$</span>W_dm,</span>
+<span id="cb47-749"><a href="#cb47-749" aria-hidden="true" tabindex="-1"></a>                       <span class="at">clusters =</span> df_dm<span class="sc">$</span>firm,</span>
+<span id="cb47-750"><a href="#cb47-750" aria-hidden="true" tabindex="-1"></a>                       <span class="at">num.trees =</span> <span class="dv">1000</span>)</span>
+<span id="cb47-751"><a href="#cb47-751" aria-hidden="true" tabindex="-1"></a>ate_fe <span class="ot">&lt;-</span> <span class="fu">average_treatment_effect</span>(cf_fe)</span>
+<span id="cb47-752"><a href="#cb47-752" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"Within-transform CF ATE: %.3f  (SE = %.3f)</span><span class="sc">\n</span><span class="st">"</span>,</span>
+<span id="cb47-753"><a href="#cb47-753" aria-hidden="true" tabindex="-1"></a>            ate_fe[<span class="st">"estimate"</span>], ate_fe[<span class="st">"std.err"</span>]))</span>
+<span id="cb47-754"><a href="#cb47-754" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb47-755"><a href="#cb47-755" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb47-756"><a href="#cb47-756" aria-hidden="true" tabindex="-1"></a>The within transform gives 0.584 with a standard error of 0.101. Sweeping out</span>
+<span id="cb47-757"><a href="#cb47-757" aria-hidden="true" tabindex="-1"></a>the firm means removed the additive firm effect, which is the confounder here and</span>
+<span id="cb47-758"><a href="#cb47-758" aria-hidden="true" tabindex="-1"></a>which clustering did not touch. The estimate sits close to the average effect of</span>
+<span id="cb47-759"><a href="#cb47-759" aria-hidden="true" tabindex="-1"></a>0.566, but that closeness is a feature of this design. After demeaning, the</span>
+<span id="cb47-760"><a href="#cb47-760" aria-hidden="true" tabindex="-1"></a>forest targets the weighted within-firm contrast described above, and with</span>
+<span id="cb47-761"><a href="#cb47-761" aria-hidden="true" tabindex="-1"></a>heterogeneous effects that target need not equal the original ATE.</span>
+<span id="cb47-762"><a href="#cb47-762" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb47-763"><a href="#cb47-763" aria-hidden="true" tabindex="-1"></a>The clustered, within-transformed causal forest is a heuristic analogue to a</span>
+<span id="cb47-764"><a href="#cb47-764" aria-hidden="true" tabindex="-1"></a>fixed-effect regression with heterogeneous effects, but it does not target</span>
+<span id="cb47-765"><a href="#cb47-765" aria-hidden="true" tabindex="-1"></a>the same estimand as a textbook within estimator: properly identified</span>
+<span id="cb47-766"><a href="#cb47-766" aria-hidden="true" tabindex="-1"></a>heterogeneous panel effects need stronger assumptions or a dedicated panel/DML</span>
+<span id="cb47-767"><a href="#cb47-767" aria-hidden="true" tabindex="-1"></a>construction with an orthogonal score.</span>
+<span id="cb47-768"><a href="#cb47-768" aria-hidden="true" tabindex="-1"></a>So how much does ignoring the panel cost? The two ways of ignoring it have very</span>
+<span id="cb47-769"><a href="#cb47-769" aria-hidden="true" tabindex="-1"></a>different prices, and this section has kept them apart on purpose. Ignoring the</span>
+<span id="cb47-770"><a href="#cb47-770" aria-hidden="true" tabindex="-1"></a>panel in the *inference* costs little here: clustering moved the estimate from</span>
+<span id="cb47-771"><a href="#cb47-771" aria-hidden="true" tabindex="-1"></a>1.715 to 1.746 and widened the standard error from 0.125 to 0.165. Ignoring it</span>
+<span id="cb47-772"><a href="#cb47-772" aria-hidden="true" tabindex="-1"></a>in the *identification* costs everything: 1.715 against a true 0.566 is three</span>
+<span id="cb47-773"><a href="#cb47-773" aria-hidden="true" tabindex="-1"></a>times the truth and about nine standard errors out, and clustering does not</span>
+<span id="cb47-774"><a href="#cb47-774" aria-hidden="true" tabindex="-1"></a>touch it. The magnitude is specific to this design --- it scales with how</span>
+<span id="cb47-775"><a href="#cb47-775" aria-hidden="true" tabindex="-1"></a>strongly the unit effect drives treatment and outcome, 0.5 and 1 here --- but</span>
+<span id="cb47-776"><a href="#cb47-776" aria-hidden="true" tabindex="-1"></a>the direction is not: a unit effect that raises both leaves the naive estimate</span>
+<span id="cb47-777"><a href="#cb47-777" aria-hidden="true" tabindex="-1"></a>biased upward. When the panel exists and the unit effect is plausibly</span>
+<span id="cb47-778"><a href="#cb47-778" aria-hidden="true" tabindex="-1"></a>confounding, the within transform is not optional.</span>
+<span id="cb47-779"><a href="#cb47-779" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb47-780"><a href="#cb47-780" aria-hidden="true" tabindex="-1"></a>See the <span class="co">[</span><span class="ot">companion blog chapter on causal forests in panel data</span><span class="co">](https://xiangao.github.io/blog_book/causal-forest-panel.html)</span></span>
+<span id="cb47-781"><a href="#cb47-781" aria-hidden="true" tabindex="-1"></a>for an extended simulation study comparing the panel CF to fixed-effect</span>
+<span id="cb47-782"><a href="#cb47-782" aria-hidden="true" tabindex="-1"></a>regression and random-effect regression under linear and nonlinear DGPs.</span>
+<span id="cb47-783"><a href="#cb47-783" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb47-784"><a href="#cb47-784" aria-hidden="true" tabindex="-1"></a><span class="fu">## Summary</span></span>
 <span id="cb47-785"><a href="#cb47-785" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-786"><a href="#cb47-786" aria-hidden="true" tabindex="-1"></a>See the <span class="co">[</span><span class="ot">companion blog chapter on causal forests in panel data</span><span class="co">](https://xiangao.github.io/blog_book/causal-forest-panel.html)</span></span>
-<span id="cb47-787"><a href="#cb47-787" aria-hidden="true" tabindex="-1"></a>for an extended simulation study comparing the panel CF to fixed-effect</span>
-<span id="cb47-788"><a href="#cb47-788" aria-hidden="true" tabindex="-1"></a>regression and random-effect regression under linear and nonlinear DGPs.</span>
-<span id="cb47-789"><a href="#cb47-789" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-790"><a href="#cb47-790" aria-hidden="true" tabindex="-1"></a><span class="fu">## Summary</span></span>
-<span id="cb47-791"><a href="#cb47-791" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-792"><a href="#cb47-792" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Meta-learners turn outcome-regression tools into CATE estimators.</span>
-<span id="cb47-793"><a href="#cb47-793" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Causal forests are the main <span class="in">`grf`</span> estimator for heterogeneous effects.</span>
-<span id="cb47-794"><a href="#cb47-794" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>BLP and GATES are useful because they summarize heterogeneity in a way</span>
-<span id="cb47-795"><a href="#cb47-795" aria-hidden="true" tabindex="-1"></a>  that looks like familiar regression output.</span>
-<span id="cb47-796"><a href="#cb47-796" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Policy trees translate CATE estimates into treatment rules.</span>
-<span id="cb47-797"><a href="#cb47-797" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>In applied work, compare at least two CATE estimators and always report</span>
-<span id="cb47-798"><a href="#cb47-798" aria-hidden="true" tabindex="-1"></a>  simple heterogeneity summaries, not only a CATE scatterplot.</span>
+<span id="cb47-786"><a href="#cb47-786" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Meta-learners turn outcome-regression tools into CATE estimators.</span>
+<span id="cb47-787"><a href="#cb47-787" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Causal forests are the main <span class="in">`grf`</span> estimator for heterogeneous effects.</span>
+<span id="cb47-788"><a href="#cb47-788" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>BLP and GATES are useful because they summarize heterogeneity in a way</span>
+<span id="cb47-789"><a href="#cb47-789" aria-hidden="true" tabindex="-1"></a>  that looks like familiar regression output.</span>
+<span id="cb47-790"><a href="#cb47-790" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Policy trees translate CATE estimates into treatment rules.</span>
+<span id="cb47-791"><a href="#cb47-791" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>In applied work, compare at least two CATE estimators and always report</span>
+<span id="cb47-792"><a href="#cb47-792" aria-hidden="true" tabindex="-1"></a>  simple heterogeneity summaries, not only a CATE scatterplot.</span>
 </code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
 </div></div></div></div></div>
 </div> <!-- /content -->

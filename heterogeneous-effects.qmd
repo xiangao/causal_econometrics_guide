@@ -413,20 +413,9 @@ The BLP is a statement about the population. Its target,
 @eq-heterogeneous-effects-5, is defined without reference to any forest: it is
 the best linear approximation to $\tau(x)$, it comes in the units of the
 outcome, it has a sign, and it has a standard error we can test against zero.
-Variable importance is a statement about the fitted forest. It counts how often
-each variable was split on, weighted towards splits near the root. There is no
-population target behind it, no units, no sign, and no standard error. It cannot
-say whether a variable raises or lowers the treatment effect, only that the
-trees found it useful for splitting.
+Variable importance summarizes how the fitted forest uses each covariate. With the defaults, `grf` computes each variable’s share of splits at each of the first four depths. It averages these shares with weights proportional to $1,1/4,1/9,1/16$, starting at the root. The resulting score has no outcome units or direction.
 
-That difference is why the two can disagree. A variable that modifies the effect
-non-monotonically --- large effects at both ends of its range, small in the
-middle --- gets a BLP coefficient near zero and a high importance score, because
-the projection sees no linear trend while the trees see plenty to split on.
-Correlation between covariates moves them the other way: if two covariates carry
-the same information, whichever is split on first absorbs the importance and the
-other looks irrelevant, while the projection divides the coefficient between
-them. Here $\tau(x) = 1 + 2x_1$ is linear in one covariate drawn independently
+The two summaries can disagree. If the effect is symmetric around the middle of a symmetrically distributed covariate, its linear slope can be zero while splits on that covariate predict large differences in effects. Correlated covariates can also substitute for one another in forest splits. In the extreme case of two identical columns, a linear projection identifies only their combined coefficient (assuming the other columns have full rank with one copy retained). Adding any amount to one coefficient and subtracting it from the other leaves every prediction unchanged. Here $\tau(x) = 1 + 2x_1$ is linear in one covariate drawn independently
 of the rest, which is exactly the case where both tools agree.
 
 ```{r}
@@ -434,13 +423,18 @@ of the rest, which is exactly the case where both tools agree.
 #| cache: true
 
 vi <- variable_importance(cf)
+splits <- split_frequencies(cf, max.depth = 4)
+depth_weights <- (1:4)^-2
+shares <- splits / pmax(1, rowSums(splits))
+stopifnot(isTRUE(all.equal(as.numeric(vi),
+  drop(crossprod(shares, depth_weights))/sum(depth_weights))))
 vi_df <- tibble(variable = paste0("X", 1:p), importance = as.numeric(vi)) |>
   arrange(desc(importance))
 print(vi_df)
 ```
 
 $X_1$ takes 0.720 of the importance. The other four sit between 0.057 and
-0.084, well below the 0.2 each would receive if the forest split at random.
+0.084, below the equal-share benchmark of 0.2.
 The forest found the effect modifier without being told which one it was.
 
 ## Policy trees: who should we treat?

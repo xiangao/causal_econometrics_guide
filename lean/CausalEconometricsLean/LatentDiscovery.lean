@@ -212,4 +212,20 @@ theorem sevenEightObservationalWitness (v7 v8 cov m7 m8 : ℝ)
   · dsimp [forwardMean, reverseMean]
     simpa [mul_sub] using div_ne_zero associated h7.ne'
 
+/-- Two independent hidden inputs can both affect treatment and outcome
+while their contributions to linear regression bias cancel. The four
+equiprobable states have treatment mean zero, so the ratio is the OLS slope. -/
+theorem cancellingHiddenCauses (β : ℝ) :
+    let x := fun (u v : ℝ) => u + v
+    let y := fun u v => β * x u v + u - v
+    let total := fun (f : ℝ → ℝ → ℝ) => f 1 1 + f 1 (-1) + f (-1) 1 + f (-1) (-1)
+    total x = 0 ∧ total (fun u v => x u v ^ 2) = 8 ∧
+      total (fun u v => x u v * y u v) / total (fun u v => x u v ^ 2) = β := by
+  dsimp
+  constructor
+  · ring
+  constructor
+  · ring
+  · ring
+
 end CausalEconometrics.LatentDiscovery

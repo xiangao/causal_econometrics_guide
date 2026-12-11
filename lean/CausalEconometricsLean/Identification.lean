@@ -13,6 +13,20 @@ theorem ateMixture (treatedTotal untreatedTotal share : ℝ)
       (1 - share) * (untreatedTotal / (1 - share)) := by
   field_simp [ne_of_gt ht, ne_of_gt (sub_pos.mpr hc)]
 
+open MeasureTheory in
+/-- Equation 4 on an arbitrary probability space. Conditional means are the
+integrals over the two participation events divided by their probabilities. -/
+theorem populationEffectMixture {Ω : Type*} [MeasurableSpace Ω] (μ : Measure Ω)
+    [IsProbabilityMeasure μ] (treated : Set Ω) (meas : MeasurableSet treated)
+    (gain : Ω → ℝ) (integrable : Integrable gain μ)
+    (ht : 0 < μ.real treated) (hc : μ.real treated < 1) :
+    (∫ ω, gain ω ∂μ) =
+      μ.real treated * ((∫ ω in treated, gain ω ∂μ) / μ.real treated) +
+      (1 - μ.real treated) * ((∫ ω in treatedᶜ, gain ω ∂μ) / μ.real treatedᶜ) := by
+  rw [measureReal_compl meas]
+  simp only [measureReal_univ_eq_one]
+  exact (integral_add_compl meas integrable).symm.trans (ateMixture _ _ _ ht hc)
+
 /-- Equations 7–10 for finite baseline profiles. The untreated potential-outcome
 total in each arm is its mass times its mean. Cross multiplication expresses
 mean exchangeability on common support. A profile absent among participants

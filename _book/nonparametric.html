@@ -710,6 +710,7 @@ P\Bigl[\frac{A}{\hat\pi(X)}\bigl\{Y - \hat\mu(X)\bigr\} + \hat\mu(X)\Bigr]
 3 E{Y-Y(0)|A=1} 0.1730014 0.05289367 0.06932981 0.2766730 0.001</code></pre>
 </div>
 </div>
+<p>In <code>npcausal</code> 0.1.0, <code>att</code> requests a binomial family for the treatment model. Its call to fit the untreated outcome leaves the family at SuperLearner’s Gaussian default. Thus <code>SL.glm.interaction</code> uses an identity link in that outcome fit. The simulated control mean is logistic, so even the interaction GLM in this call cannot represent it exactly. The other learners and their combination can still approximate it.</p>
 <p>The package reports an ATT of 0.1730 (SE 0.0529). In the installed implementation, <code><a href="https://rdrr.io/pkg/npcausal/man/att.html">npcausal::att</a></code> divides the odds-weighted control residual by the control share. The ATT equation above divides both terms by the treated share, which is 0.639 in this sample. We can evaluate that equation with the same held-out predictions:</p>
 <div class="cell">
 <details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb19"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="va">treated_share</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html">mean</a></span><span class="op">(</span><span class="va">A</span><span class="op">)</span></span>
@@ -1685,175 +1686,177 @@ Robins, James M., Andrea Rotnitzky, and Lue Ping Zhao. 1994. <span>“Estimation
 <span id="cb31-336"><a href="#cb31-336" aria-hidden="true" tabindex="-1"></a>aipw<span class="ot">&lt;-</span> <span class="fu">att</span>(<span class="at">y=</span>Y, <span class="at">a=</span>A, <span class="at">x=</span>W, <span class="at">nsplits=</span><span class="dv">2</span>, <span class="at">sl.lib=</span>SL.library)</span>
 <span id="cb31-337"><a href="#cb31-337" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb31-338"><a href="#cb31-338" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb31-339"><a href="#cb31-339" aria-hidden="true" tabindex="-1"></a>The package reports an ATT of 0.1730 (SE 0.0529). In the installed implementation, <span class="in">`npcausal::att`</span> divides the odds-weighted control residual by the control share. The ATT equation above divides both terms by the treated share, which is 0.639 in this sample. We can evaluate that equation with the same held-out predictions:</span>
+<span id="cb31-339"><a href="#cb31-339" aria-hidden="true" tabindex="-1"></a>In <span class="in">`npcausal`</span> 0.1.0, <span class="in">`att`</span> requests a binomial family for the treatment model. Its call to fit the untreated outcome leaves the family at SuperLearner’s Gaussian default. Thus <span class="in">`SL.glm.interaction`</span> uses an identity link in that outcome fit. The simulated control mean is logistic, so even the interaction GLM in this call cannot represent it exactly. The other learners and their combination can still approximate it.</span>
 <span id="cb31-340"><a href="#cb31-340" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb31-341"><a href="#cb31-341" aria-hidden="true" tabindex="-1"></a><span class="in">```{r att-normalization}</span></span>
-<span id="cb31-342"><a href="#cb31-342" aria-hidden="true" tabindex="-1"></a>treated_share <span class="ot">&lt;-</span> <span class="fu">mean</span>(A)</span>
-<span id="cb31-343"><a href="#cb31-343" aria-hidden="true" tabindex="-1"></a>resid0 <span class="ot">&lt;-</span> Y <span class="sc">-</span> aipw<span class="sc">$</span>nuis<span class="sc">$</span>mu0</span>
-<span id="cb31-344"><a href="#cb31-344" aria-hidden="true" tabindex="-1"></a>odds <span class="ot">&lt;-</span> aipw<span class="sc">$</span>nuis<span class="sc">$</span>pi <span class="sc">/</span> (<span class="dv">1</span> <span class="sc">-</span> aipw<span class="sc">$</span>nuis<span class="sc">$</span>pi)</span>
-<span id="cb31-345"><a href="#cb31-345" aria-hidden="true" tabindex="-1"></a>score <span class="ot">&lt;-</span> (A <span class="sc">*</span> resid0 <span class="sc">-</span> (<span class="dv">1</span> <span class="sc">-</span> A) <span class="sc">*</span> odds <span class="sc">*</span> resid0) <span class="sc">/</span> treated_share</span>
-<span id="cb31-346"><a href="#cb31-346" aria-hidden="true" tabindex="-1"></a>att_est <span class="ot">&lt;-</span> <span class="fu">mean</span>(score)</span>
-<span id="cb31-347"><a href="#cb31-347" aria-hidden="true" tabindex="-1"></a>att_se <span class="ot">&lt;-</span> <span class="fu">sd</span>(score <span class="sc">-</span> A <span class="sc">*</span> att_est <span class="sc">/</span> treated_share) <span class="sc">/</span> <span class="fu">sqrt</span>(<span class="fu">length</span>(A))</span>
-<span id="cb31-348"><a href="#cb31-348" aria-hidden="true" tabindex="-1"></a><span class="fu">c</span>(<span class="at">ATT =</span> att_est, <span class="at">SE =</span> att_se, <span class="at">lower =</span> att_est <span class="sc">-</span> <span class="fl">1.96</span> <span class="sc">*</span> att_se,</span>
-<span id="cb31-349"><a href="#cb31-349" aria-hidden="true" tabindex="-1"></a>  <span class="at">upper =</span> att_est <span class="sc">+</span> <span class="fl">1.96</span> <span class="sc">*</span> att_se)</span>
-<span id="cb31-350"><a href="#cb31-350" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb31-351"><a href="#cb31-351" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb31-352"><a href="#cb31-352" aria-hidden="true" tabindex="-1"></a>The cross-fitted ATT from the chapter’s equation is 0.1824 (SE 0.0329), with a 95% interval of $<span class="co">[</span><span class="ot">0.1178, 0.2469</span><span class="co">]</span>$. Controls contribute through their weighted outcome residuals. The cross-fitted ATE is 0.1943. We can estimate the difference on the same 1,000 subjects. We subtract their centered ATE influence scores from their centered ATT influence scores before computing the standard error.</span>
+<span id="cb31-341"><a href="#cb31-341" aria-hidden="true" tabindex="-1"></a>The package reports an ATT of 0.1730 (SE 0.0529). In the installed implementation, <span class="in">`npcausal::att`</span> divides the odds-weighted control residual by the control share. The ATT equation above divides both terms by the treated share, which is 0.639 in this sample. We can evaluate that equation with the same held-out predictions:</span>
+<span id="cb31-342"><a href="#cb31-342" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb31-343"><a href="#cb31-343" aria-hidden="true" tabindex="-1"></a><span class="in">```{r att-normalization}</span></span>
+<span id="cb31-344"><a href="#cb31-344" aria-hidden="true" tabindex="-1"></a>treated_share <span class="ot">&lt;-</span> <span class="fu">mean</span>(A)</span>
+<span id="cb31-345"><a href="#cb31-345" aria-hidden="true" tabindex="-1"></a>resid0 <span class="ot">&lt;-</span> Y <span class="sc">-</span> aipw<span class="sc">$</span>nuis<span class="sc">$</span>mu0</span>
+<span id="cb31-346"><a href="#cb31-346" aria-hidden="true" tabindex="-1"></a>odds <span class="ot">&lt;-</span> aipw<span class="sc">$</span>nuis<span class="sc">$</span>pi <span class="sc">/</span> (<span class="dv">1</span> <span class="sc">-</span> aipw<span class="sc">$</span>nuis<span class="sc">$</span>pi)</span>
+<span id="cb31-347"><a href="#cb31-347" aria-hidden="true" tabindex="-1"></a>score <span class="ot">&lt;-</span> (A <span class="sc">*</span> resid0 <span class="sc">-</span> (<span class="dv">1</span> <span class="sc">-</span> A) <span class="sc">*</span> odds <span class="sc">*</span> resid0) <span class="sc">/</span> treated_share</span>
+<span id="cb31-348"><a href="#cb31-348" aria-hidden="true" tabindex="-1"></a>att_est <span class="ot">&lt;-</span> <span class="fu">mean</span>(score)</span>
+<span id="cb31-349"><a href="#cb31-349" aria-hidden="true" tabindex="-1"></a>att_se <span class="ot">&lt;-</span> <span class="fu">sd</span>(score <span class="sc">-</span> A <span class="sc">*</span> att_est <span class="sc">/</span> treated_share) <span class="sc">/</span> <span class="fu">sqrt</span>(<span class="fu">length</span>(A))</span>
+<span id="cb31-350"><a href="#cb31-350" aria-hidden="true" tabindex="-1"></a><span class="fu">c</span>(<span class="at">ATT =</span> att_est, <span class="at">SE =</span> att_se, <span class="at">lower =</span> att_est <span class="sc">-</span> <span class="fl">1.96</span> <span class="sc">*</span> att_se,</span>
+<span id="cb31-351"><a href="#cb31-351" aria-hidden="true" tabindex="-1"></a>  <span class="at">upper =</span> att_est <span class="sc">+</span> <span class="fl">1.96</span> <span class="sc">*</span> att_se)</span>
+<span id="cb31-352"><a href="#cb31-352" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb31-353"><a href="#cb31-353" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb31-354"><a href="#cb31-354" aria-hidden="true" tabindex="-1"></a><span class="in">```{r paired-att-ate}</span></span>
-<span id="cb31-355"><a href="#cb31-355" aria-hidden="true" tabindex="-1"></a>att_if <span class="ot">&lt;-</span> score <span class="sc">-</span> A <span class="sc">*</span> att_est <span class="sc">/</span> treated_share</span>
-<span id="cb31-356"><a href="#cb31-356" aria-hidden="true" tabindex="-1"></a>ate_if <span class="ot">&lt;-</span> ate_score <span class="sc">-</span> <span class="fu">mean</span>(ate_score)</span>
-<span id="cb31-357"><a href="#cb31-357" aria-hidden="true" tabindex="-1"></a>gap <span class="ot">&lt;-</span> att_est <span class="sc">-</span> <span class="fu">mean</span>(ate_score)</span>
-<span id="cb31-358"><a href="#cb31-358" aria-hidden="true" tabindex="-1"></a>gap_se <span class="ot">&lt;-</span> <span class="fu">sd</span>(att_if <span class="sc">-</span> ate_if) <span class="sc">/</span> <span class="fu">sqrt</span>(<span class="fu">length</span>(A))</span>
-<span id="cb31-359"><a href="#cb31-359" aria-hidden="true" tabindex="-1"></a><span class="fu">c</span>(<span class="at">difference =</span> gap, <span class="at">SE =</span> gap_se, <span class="at">lower =</span> gap <span class="sc">-</span> <span class="fl">1.96</span> <span class="sc">*</span> gap_se,</span>
-<span id="cb31-360"><a href="#cb31-360" aria-hidden="true" tabindex="-1"></a>  <span class="at">upper =</span> gap <span class="sc">+</span> <span class="fl">1.96</span> <span class="sc">*</span> gap_se)</span>
-<span id="cb31-361"><a href="#cb31-361" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb31-362"><a href="#cb31-362" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb31-363"><a href="#cb31-363" aria-hidden="true" tabindex="-1"></a>The ATT minus the ATE is −0.0120 (paired SE 0.0060). The approximate 95% interval runs from −0.02368 to −0.00025. Under the simulation design, weighting each profile’s effect by its probability of treatment gives a population ATT of <span class="in">`r sprintf("%.5f", pop_att)`</span> and a population ATT minus ATE of <span class="in">`r sprintf("%.5f", pop_att - pop_ate)`</span>. The upper endpoint is close to zero. The fitted influence scores have correlation 0.984, so treating the two estimates as independent would substantially overstate the uncertainty in their difference.</span>
+<span id="cb31-354"><a href="#cb31-354" aria-hidden="true" tabindex="-1"></a>The cross-fitted ATT from the chapter’s equation is 0.1824 (SE 0.0329), with a 95% interval of $<span class="co">[</span><span class="ot">0.1178, 0.2469</span><span class="co">]</span>$. Controls contribute through their weighted outcome residuals. The cross-fitted ATE is 0.1943. We can estimate the difference on the same 1,000 subjects. We subtract their centered ATE influence scores from their centered ATT influence scores before computing the standard error.</span>
+<span id="cb31-355"><a href="#cb31-355" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb31-356"><a href="#cb31-356" aria-hidden="true" tabindex="-1"></a><span class="in">```{r paired-att-ate}</span></span>
+<span id="cb31-357"><a href="#cb31-357" aria-hidden="true" tabindex="-1"></a>att_if <span class="ot">&lt;-</span> score <span class="sc">-</span> A <span class="sc">*</span> att_est <span class="sc">/</span> treated_share</span>
+<span id="cb31-358"><a href="#cb31-358" aria-hidden="true" tabindex="-1"></a>ate_if <span class="ot">&lt;-</span> ate_score <span class="sc">-</span> <span class="fu">mean</span>(ate_score)</span>
+<span id="cb31-359"><a href="#cb31-359" aria-hidden="true" tabindex="-1"></a>gap <span class="ot">&lt;-</span> att_est <span class="sc">-</span> <span class="fu">mean</span>(ate_score)</span>
+<span id="cb31-360"><a href="#cb31-360" aria-hidden="true" tabindex="-1"></a>gap_se <span class="ot">&lt;-</span> <span class="fu">sd</span>(att_if <span class="sc">-</span> ate_if) <span class="sc">/</span> <span class="fu">sqrt</span>(<span class="fu">length</span>(A))</span>
+<span id="cb31-361"><a href="#cb31-361" aria-hidden="true" tabindex="-1"></a><span class="fu">c</span>(<span class="at">difference =</span> gap, <span class="at">SE =</span> gap_se, <span class="at">lower =</span> gap <span class="sc">-</span> <span class="fl">1.96</span> <span class="sc">*</span> gap_se,</span>
+<span id="cb31-362"><a href="#cb31-362" aria-hidden="true" tabindex="-1"></a>  <span class="at">upper =</span> gap <span class="sc">+</span> <span class="fl">1.96</span> <span class="sc">*</span> gap_se)</span>
+<span id="cb31-363"><a href="#cb31-363" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb31-364"><a href="#cb31-364" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb31-365"><a href="#cb31-365" aria-hidden="true" tabindex="-1"></a><span class="fu">## TMLE</span></span>
+<span id="cb31-365"><a href="#cb31-365" aria-hidden="true" tabindex="-1"></a>The ATT minus the ATE is −0.0120 (paired SE 0.0060). The approximate 95% interval runs from −0.02368 to −0.00025. Under the simulation design, weighting each profile’s effect by its probability of treatment gives a population ATT of <span class="in">`r sprintf("%.5f", pop_att)`</span> and a population ATT minus ATE of <span class="in">`r sprintf("%.5f", pop_att - pop_ate)`</span>. The upper endpoint is close to zero. The fitted influence scores have correlation 0.984, so treating the two estimates as independent would substantially overstate the uncertainty in their difference.</span>
 <span id="cb31-366"><a href="#cb31-366" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb31-367"><a href="#cb31-367" aria-hidden="true" tabindex="-1"></a>Targeted maximum likelihood estimation is due to van der Laan and Rubin <span class="co">[</span><span class="ot">-@vanderlaan-rubin-2006</span><span class="co">]</span>; van der Laan and Rose <span class="co">[</span><span class="ot">-@vanderlaan-rose-2011</span><span class="co">]</span> is the book-length treatment, and the source of the Super Learner used for the nuisance fits.</span>
+<span id="cb31-367"><a href="#cb31-367" aria-hidden="true" tabindex="-1"></a><span class="fu">## TMLE</span></span>
 <span id="cb31-368"><a href="#cb31-368" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb31-369"><a href="#cb31-369" aria-hidden="true" tabindex="-1"></a>TMLE is a variant of an IF-based estimator. It is also a doubly robust estimator. See Mark van der Laan and his coauthors for the recent development of TMLE.</span>
+<span id="cb31-369"><a href="#cb31-369" aria-hidden="true" tabindex="-1"></a>Targeted maximum likelihood estimation is due to van der Laan and Rubin <span class="co">[</span><span class="ot">-@vanderlaan-rubin-2006</span><span class="co">]</span>; van der Laan and Rose <span class="co">[</span><span class="ot">-@vanderlaan-rose-2011</span><span class="co">]</span> is the book-length treatment, and the source of the Super Learner used for the nuisance fits.</span>
 <span id="cb31-370"><a href="#cb31-370" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb31-371"><a href="#cb31-371" aria-hidden="true" tabindex="-1"></a>TMLE and <span class="in">`npcausal`</span> target the same population ATE. We compare their estimates on this draw below.</span>
+<span id="cb31-371"><a href="#cb31-371" aria-hidden="true" tabindex="-1"></a>TMLE is a variant of an IF-based estimator. It is also a doubly robust estimator. See Mark van der Laan and his coauthors for the recent development of TMLE.</span>
 <span id="cb31-372"><a href="#cb31-372" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb31-373"><a href="#cb31-373" aria-hidden="true" tabindex="-1"></a><span class="in">```{r tmle1, warning=FALSE, cache=TRUE, message=FALSE, echo=TRUE}</span></span>
-<span id="cb31-374"><a href="#cb31-374" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(tmle)</span>
-<span id="cb31-375"><a href="#cb31-375" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">1</span>)   <span class="co"># SuperLearner's cross-validation folds are random</span></span>
-<span id="cb31-376"><a href="#cb31-376" aria-hidden="true" tabindex="-1"></a>TMLE<span class="ot">&lt;-</span> <span class="fu">tmle</span>(<span class="at">Y=</span>data<span class="sc">$</span>Y,<span class="at">A=</span>data<span class="sc">$</span>A,<span class="at">W=</span>W, <span class="at">family=</span><span class="st">"binomial"</span>, <span class="at">Q.SL.library=</span>SL.library, <span class="at">g.SL.library=</span>SL.library)</span>
-<span id="cb31-377"><a href="#cb31-377" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb31-378"><a href="#cb31-378" aria-hidden="true" tabindex="-1"></a>TMLE<span class="sc">$</span>estimates<span class="sc">$</span>ATE</span>
-<span id="cb31-379"><a href="#cb31-379" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb31-380"><a href="#cb31-380" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb31-381"><a href="#cb31-381" aria-hidden="true" tabindex="-1"></a>In <span class="in">`tmle`</span> 2.1.1, the default <span class="in">`cvQinit = TRUE`</span> produces held-out</span>
-<span id="cb31-382"><a href="#cb31-382" aria-hidden="true" tabindex="-1"></a>predictions from the individual outcome learners. The ensemble uses the</span>
-<span id="cb31-383"><a href="#cb31-383" aria-hidden="true" tabindex="-1"></a>full dataset to select the learners and their combination weights.</span>
-<span id="cb31-384"><a href="#cb31-384" aria-hidden="true" tabindex="-1"></a>For the propensity score, the package uses the fitted ensemble’s</span>
-<span id="cb31-385"><a href="#cb31-385" aria-hidden="true" tabindex="-1"></a>predictions on its training observations. A proof that assumes both</span>
-<span id="cb31-386"><a href="#cb31-386" aria-hidden="true" tabindex="-1"></a>nuisance fits use only data outside each evaluation fold therefore</span>
-<span id="cb31-387"><a href="#cb31-387" aria-hidden="true" tabindex="-1"></a>requires an additional argument for this call.</span>
-<span id="cb31-388"><a href="#cb31-388" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb31-389"><a href="#cb31-389" aria-hidden="true" tabindex="-1"></a>TMLE gives 0.1885. The sample standard deviation of its fitted influence</span>
-<span id="cb31-390"><a href="#cb31-390" aria-hidden="true" tabindex="-1"></a>scores divided by $\sqrt{1000}$ gives a standard error of 0.02980 and a</span>
-<span id="cb31-391"><a href="#cb31-391" aria-hidden="true" tabindex="-1"></a>95% Wald interval of $<span class="co">[</span><span class="ot">0.1301, 0.2469</span><span class="co">]</span>$. AIPW gives 0.1894 and</span>
-<span id="cb31-392"><a href="#cb31-392" aria-hidden="true" tabindex="-1"></a><span class="in">`npcausal`</span> gives 0.1943 on this draw. All three target the same ATE.</span>
-<span id="cb31-393"><a href="#cb31-393" aria-hidden="true" tabindex="-1"></a>Under the conditions for asymptotic efficiency, their first-order expansions agree.</span>
-<span id="cb31-394"><a href="#cb31-394" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb31-395"><a href="#cb31-395" aria-hidden="true" tabindex="-1"></a>How often does the TMLE interval cover the population ATE of 0.202785?</span>
-<span id="cb31-396"><a href="#cb31-396" aria-hidden="true" tabindex="-1"></a>We repeated this design on 100 independent datasets of 1,000 observations</span>
-<span id="cb31-397"><a href="#cb31-397" aria-hidden="true" tabindex="-1"></a>(seeds 20261212 through 20261311), holding the learner seed at 1. The fitted</span>
-<span id="cb31-398"><a href="#cb31-398" aria-hidden="true" tabindex="-1"></a>interval covered the target 91 times. The exact 95% binomial interval for</span>
-<span id="cb31-399"><a href="#cb31-399" aria-hidden="true" tabindex="-1"></a>that coverage probability is 83.6% to 95.8%. On the same datasets, using</span>
-<span id="cb31-400"><a href="#cb31-400" aria-hidden="true" tabindex="-1"></a>the true outcome regressions and propensity in the augmented score gave</span>
-<span id="cb31-401"><a href="#cb31-401" aria-hidden="true" tabindex="-1"></a>96 intervals that covered the target. The five datasets on which coverage</span>
-<span id="cb31-402"><a href="#cb31-402" aria-hidden="true" tabindex="-1"></a>differed were all covered by the latter interval. The fitted interval’s</span>
-<span id="cb31-403"><a href="#cb31-403" aria-hidden="true" tabindex="-1"></a>coverage was 5 percentage points lower, with a paired Monte Carlo standard</span>
-<span id="cb31-404"><a href="#cb31-404" aria-hidden="true" tabindex="-1"></a>error of 2.19 percentage points.</span>
-<span id="cb31-405"><a href="#cb31-405" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb31-406"><a href="#cb31-406" aria-hidden="true" tabindex="-1"></a><span class="fu">## DoubleML</span></span>
+<span id="cb31-373"><a href="#cb31-373" aria-hidden="true" tabindex="-1"></a>TMLE and <span class="in">`npcausal`</span> target the same population ATE. We compare their estimates on this draw below.</span>
+<span id="cb31-374"><a href="#cb31-374" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb31-375"><a href="#cb31-375" aria-hidden="true" tabindex="-1"></a><span class="in">```{r tmle1, warning=FALSE, cache=TRUE, message=FALSE, echo=TRUE}</span></span>
+<span id="cb31-376"><a href="#cb31-376" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(tmle)</span>
+<span id="cb31-377"><a href="#cb31-377" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">1</span>)   <span class="co"># SuperLearner's cross-validation folds are random</span></span>
+<span id="cb31-378"><a href="#cb31-378" aria-hidden="true" tabindex="-1"></a>TMLE<span class="ot">&lt;-</span> <span class="fu">tmle</span>(<span class="at">Y=</span>data<span class="sc">$</span>Y,<span class="at">A=</span>data<span class="sc">$</span>A,<span class="at">W=</span>W, <span class="at">family=</span><span class="st">"binomial"</span>, <span class="at">Q.SL.library=</span>SL.library, <span class="at">g.SL.library=</span>SL.library)</span>
+<span id="cb31-379"><a href="#cb31-379" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb31-380"><a href="#cb31-380" aria-hidden="true" tabindex="-1"></a>TMLE<span class="sc">$</span>estimates<span class="sc">$</span>ATE</span>
+<span id="cb31-381"><a href="#cb31-381" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb31-382"><a href="#cb31-382" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb31-383"><a href="#cb31-383" aria-hidden="true" tabindex="-1"></a>In <span class="in">`tmle`</span> 2.1.1, the default <span class="in">`cvQinit = TRUE`</span> produces held-out</span>
+<span id="cb31-384"><a href="#cb31-384" aria-hidden="true" tabindex="-1"></a>predictions from the individual outcome learners. The ensemble uses the</span>
+<span id="cb31-385"><a href="#cb31-385" aria-hidden="true" tabindex="-1"></a>full dataset to select the learners and their combination weights.</span>
+<span id="cb31-386"><a href="#cb31-386" aria-hidden="true" tabindex="-1"></a>For the propensity score, the package uses the fitted ensemble’s</span>
+<span id="cb31-387"><a href="#cb31-387" aria-hidden="true" tabindex="-1"></a>predictions on its training observations. A proof that assumes both</span>
+<span id="cb31-388"><a href="#cb31-388" aria-hidden="true" tabindex="-1"></a>nuisance fits use only data outside each evaluation fold therefore</span>
+<span id="cb31-389"><a href="#cb31-389" aria-hidden="true" tabindex="-1"></a>requires an additional argument for this call.</span>
+<span id="cb31-390"><a href="#cb31-390" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb31-391"><a href="#cb31-391" aria-hidden="true" tabindex="-1"></a>TMLE gives 0.1885. The sample standard deviation of its fitted influence</span>
+<span id="cb31-392"><a href="#cb31-392" aria-hidden="true" tabindex="-1"></a>scores divided by $\sqrt{1000}$ gives a standard error of 0.02980 and a</span>
+<span id="cb31-393"><a href="#cb31-393" aria-hidden="true" tabindex="-1"></a>95% Wald interval of $<span class="co">[</span><span class="ot">0.1301, 0.2469</span><span class="co">]</span>$. AIPW gives 0.1894 and</span>
+<span id="cb31-394"><a href="#cb31-394" aria-hidden="true" tabindex="-1"></a><span class="in">`npcausal`</span> gives 0.1943 on this draw. All three target the same ATE.</span>
+<span id="cb31-395"><a href="#cb31-395" aria-hidden="true" tabindex="-1"></a>Under the conditions for asymptotic efficiency, their first-order expansions agree.</span>
+<span id="cb31-396"><a href="#cb31-396" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb31-397"><a href="#cb31-397" aria-hidden="true" tabindex="-1"></a>How often does the TMLE interval cover the population ATE of 0.202785?</span>
+<span id="cb31-398"><a href="#cb31-398" aria-hidden="true" tabindex="-1"></a>We repeated this design on 100 independent datasets of 1,000 observations</span>
+<span id="cb31-399"><a href="#cb31-399" aria-hidden="true" tabindex="-1"></a>(seeds 20261212 through 20261311), holding the learner seed at 1. The fitted</span>
+<span id="cb31-400"><a href="#cb31-400" aria-hidden="true" tabindex="-1"></a>interval covered the target 91 times. The exact 95% binomial interval for</span>
+<span id="cb31-401"><a href="#cb31-401" aria-hidden="true" tabindex="-1"></a>that coverage probability is 83.6% to 95.8%. On the same datasets, using</span>
+<span id="cb31-402"><a href="#cb31-402" aria-hidden="true" tabindex="-1"></a>the true outcome regressions and propensity in the augmented score gave</span>
+<span id="cb31-403"><a href="#cb31-403" aria-hidden="true" tabindex="-1"></a>96 intervals that covered the target. The five datasets on which coverage</span>
+<span id="cb31-404"><a href="#cb31-404" aria-hidden="true" tabindex="-1"></a>differed were all covered by the latter interval. The fitted interval’s</span>
+<span id="cb31-405"><a href="#cb31-405" aria-hidden="true" tabindex="-1"></a>coverage was 5 percentage points lower, with a paired Monte Carlo standard</span>
+<span id="cb31-406"><a href="#cb31-406" aria-hidden="true" tabindex="-1"></a>error of 2.19 percentage points.</span>
 <span id="cb31-407"><a href="#cb31-407" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb31-408"><a href="#cb31-408" aria-hidden="true" tabindex="-1"></a>Double/debiased machine learning is Chernozhukov et al. <span class="co">[</span><span class="ot">-@chernozhukov-2018-dml</span><span class="co">]</span>. The cross-fitting it relies on is what keeps the nuisance error from contaminating the influence function.</span>
+<span id="cb31-408"><a href="#cb31-408" aria-hidden="true" tabindex="-1"></a><span class="fu">## DoubleML</span></span>
 <span id="cb31-409"><a href="#cb31-409" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb31-410"><a href="#cb31-410" aria-hidden="true" tabindex="-1"></a>The R package DoubleML implements the double/debiased machine learning framework of Chernozhukov et al. (2018). It provides functionalities to estimate parameters in causal models based on machine learning methods. The double machine learning framework consists of three key ingredients: Neyman orthogonality, High-quality machine learning estimation and Sample splitting.</span>
+<span id="cb31-410"><a href="#cb31-410" aria-hidden="true" tabindex="-1"></a>Double/debiased machine learning is Chernozhukov et al. <span class="co">[</span><span class="ot">-@chernozhukov-2018-dml</span><span class="co">]</span>. The cross-fitting it relies on is what keeps the nuisance error from contaminating the influence function.</span>
 <span id="cb31-411"><a href="#cb31-411" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb31-412"><a href="#cb31-412" aria-hidden="true" tabindex="-1"></a>They consider a partially linear model:</span>
+<span id="cb31-412"><a href="#cb31-412" aria-hidden="true" tabindex="-1"></a>The R package DoubleML implements the double/debiased machine learning framework of Chernozhukov et al. (2018). It provides functionalities to estimate parameters in causal models based on machine learning methods. The double machine learning framework consists of three key ingredients: Neyman orthogonality, High-quality machine learning estimation and Sample splitting.</span>
 <span id="cb31-413"><a href="#cb31-413" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb31-414"><a href="#cb31-414" aria-hidden="true" tabindex="-1"></a>$$ y_i = \theta d_i + g_0(x_i) + \eta_i $$ {#eq-nonparametric-5}</span>
+<span id="cb31-414"><a href="#cb31-414" aria-hidden="true" tabindex="-1"></a>They consider a partially linear model:</span>
 <span id="cb31-415"><a href="#cb31-415" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb31-416"><a href="#cb31-416" aria-hidden="true" tabindex="-1"></a>$$ d_i = m_0(x_i) + v_i $$ {#eq-nonparametric-6}</span>
+<span id="cb31-416"><a href="#cb31-416" aria-hidden="true" tabindex="-1"></a>$$ y_i = \theta d_i + g_0(x_i) + \eta_i $$ {#eq-nonparametric-5}</span>
 <span id="cb31-417"><a href="#cb31-417" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb31-418"><a href="#cb31-418" aria-hidden="true" tabindex="-1"></a>This model is quite general, except it does not allow interaction of $d$ and $x$; therefore no heterogeneous treatment effect across $x$. But "DoubleML" implements more than partially linear model, it actually allows for heterogeneous treatment effects, in models such as interactive regression model.</span>
+<span id="cb31-418"><a href="#cb31-418" aria-hidden="true" tabindex="-1"></a>$$ d_i = m_0(x_i) + v_i $$ {#eq-nonparametric-6}</span>
 <span id="cb31-419"><a href="#cb31-419" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb31-420"><a href="#cb31-420" aria-hidden="true" tabindex="-1"></a>The basic idea of doubleML is to use any machine learning algorithm to estimate outcome equation ($l_0(X) = E(Y | X)$) and treatment equation ($m_0(X) = E(D | X)$). Then get the residuals, namely $\tilde Y=Y-\hat l_0(X)$ and $\tilde D = D - \hat m_0(X)$.</span>
+<span id="cb31-420"><a href="#cb31-420" aria-hidden="true" tabindex="-1"></a>This model is quite general, except it does not allow interaction of $d$ and $x$; therefore no heterogeneous treatment effect across $x$. But "DoubleML" implements more than partially linear model, it actually allows for heterogeneous treatment effects, in models such as interactive regression model.</span>
 <span id="cb31-421"><a href="#cb31-421" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb31-422"><a href="#cb31-422" aria-hidden="true" tabindex="-1"></a>Then regress $\tilde Y$ on $\tilde D$. By the Frisch-Waugh-Lovell (FWL) theorem, you get $\hat \theta$.</span>
+<span id="cb31-422"><a href="#cb31-422" aria-hidden="true" tabindex="-1"></a>The basic idea of doubleML is to use any machine learning algorithm to estimate outcome equation ($l_0(X) = E(Y | X)$) and treatment equation ($m_0(X) = E(D | X)$). Then get the residuals, namely $\tilde Y=Y-\hat l_0(X)$ and $\tilde D = D - \hat m_0(X)$.</span>
 <span id="cb31-423"><a href="#cb31-423" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb31-424"><a href="#cb31-424" aria-hidden="true" tabindex="-1"></a>An important component here is to specify a Neyman-orthogonal score function. In the case of PLR, the "partialling-out" score (the DoubleML default, matching the residual-on-residual regression above) is</span>
+<span id="cb31-424"><a href="#cb31-424" aria-hidden="true" tabindex="-1"></a>Then regress $\tilde Y$ on $\tilde D$. By the Frisch-Waugh-Lovell (FWL) theorem, you get $\hat \theta$.</span>
 <span id="cb31-425"><a href="#cb31-425" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb31-426"><a href="#cb31-426" aria-hidden="true" tabindex="-1"></a>$$\psi (Z; \theta, \eta) = \big(Y- l(X) - \theta (D-m(X))\big)\big(D-m(X)\big) $$ {#eq-nonparametric-7}</span>
+<span id="cb31-426"><a href="#cb31-426" aria-hidden="true" tabindex="-1"></a>An important component here is to specify a Neyman-orthogonal score function. In the case of PLR, the "partialling-out" score (the DoubleML default, matching the residual-on-residual regression above) is</span>
 <span id="cb31-427"><a href="#cb31-427" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb31-428"><a href="#cb31-428" aria-hidden="true" tabindex="-1"></a>The estimator $\hat \theta$ solves the equation that the sample mean of this score function is 0.</span>
+<span id="cb31-428"><a href="#cb31-428" aria-hidden="true" tabindex="-1"></a>$$\psi (Z; \theta, \eta) = \big(Y- l(X) - \theta (D-m(X))\big)\big(D-m(X)\big) $$ {#eq-nonparametric-7}</span>
 <span id="cb31-429"><a href="#cb31-429" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb31-430"><a href="#cb31-430" aria-hidden="true" tabindex="-1"></a>Let $\hat J=-n^{-1}\sum_i(D_i-\hat m(X_i))^2$ and let $\hat\psi_i$ be the fitted score. The estimated variance of $\hat\theta$ is $\big(n^{-1}\sum_i\hat\psi_i^2\big)/(n\hat J^2)$. Taking the square root gives the reported standard error.</span>
+<span id="cb31-430"><a href="#cb31-430" aria-hidden="true" tabindex="-1"></a>The estimator $\hat \theta$ solves the equation that the sample mean of this score function is 0.</span>
 <span id="cb31-431"><a href="#cb31-431" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb31-432"><a href="#cb31-432" aria-hidden="true" tabindex="-1"></a>We set up the data object first, naming the outcome, the treatment and the four</span>
-<span id="cb31-433"><a href="#cb31-433" aria-hidden="true" tabindex="-1"></a>covariates:</span>
-<span id="cb31-434"><a href="#cb31-434" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb31-435"><a href="#cb31-435" aria-hidden="true" tabindex="-1"></a><span class="in">```{r doubleml1, warning=FALSE, cache=TRUE, message=FALSE, echo=TRUE}</span></span>
-<span id="cb31-436"><a href="#cb31-436" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(DoubleML)</span>
-<span id="cb31-437"><a href="#cb31-437" aria-hidden="true" tabindex="-1"></a>dml_data <span class="ot">=</span> DoubleMLData<span class="sc">$</span><span class="fu">new</span>(data,</span>
-<span id="cb31-438"><a href="#cb31-438" aria-hidden="true" tabindex="-1"></a>                             <span class="at">y_col =</span> <span class="st">"Y"</span>,</span>
-<span id="cb31-439"><a href="#cb31-439" aria-hidden="true" tabindex="-1"></a>                             <span class="at">d_cols =</span> <span class="st">"A"</span>,</span>
-<span id="cb31-440"><a href="#cb31-440" aria-hidden="true" tabindex="-1"></a>                             <span class="at">x_cols =</span> <span class="fu">c</span>(<span class="st">"w1"</span>,<span class="st">"w2"</span>,<span class="st">"w3"</span>,<span class="st">"w4"</span>))</span>
-<span id="cb31-441"><a href="#cb31-441" aria-hidden="true" tabindex="-1"></a><span class="fu">print</span>(dml_data)</span>
-<span id="cb31-442"><a href="#cb31-442" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb31-443"><a href="#cb31-443" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb31-444"><a href="#cb31-444" aria-hidden="true" tabindex="-1"></a>Both nuisance functions are estimated by a random forest with 500 trees, depth</span>
-<span id="cb31-445"><a href="#cb31-445" aria-hidden="true" tabindex="-1"></a>at most 5, and a minimum node size of 2. DoubleML cross-fits them and solves</span>
-<span id="cb31-446"><a href="#cb31-446" aria-hidden="true" tabindex="-1"></a>the partialling-out score.</span>
-<span id="cb31-447"><a href="#cb31-447" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb31-448"><a href="#cb31-448" aria-hidden="true" tabindex="-1"></a><span class="in">```{r doubleml2, warning=FALSE, cache=TRUE, message=FALSE, echo=TRUE}</span></span>
-<span id="cb31-449"><a href="#cb31-449" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(mlr3)</span>
-<span id="cb31-450"><a href="#cb31-450" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(mlr3learners)</span>
-<span id="cb31-451"><a href="#cb31-451" aria-hidden="true" tabindex="-1"></a><span class="co"># suppress messages from mlr3 package during fitting</span></span>
-<span id="cb31-452"><a href="#cb31-452" aria-hidden="true" tabindex="-1"></a>lgr<span class="sc">::</span><span class="fu">get_logger</span>(<span class="st">"mlr3"</span>)<span class="sc">$</span><span class="fu">set_threshold</span>(<span class="st">"warn"</span>)</span>
-<span id="cb31-453"><a href="#cb31-453" aria-hidden="true" tabindex="-1"></a>learner <span class="ot">=</span> <span class="fu">lrn</span>(<span class="st">"regr.ranger"</span>, <span class="at">num.trees=</span><span class="dv">500</span>,  <span class="at">max.depth=</span><span class="dv">5</span>, <span class="at">min.node.size=</span><span class="dv">2</span>)</span>
-<span id="cb31-454"><a href="#cb31-454" aria-hidden="true" tabindex="-1"></a>ml_l <span class="ot">=</span> learner<span class="sc">$</span><span class="fu">clone</span>()</span>
-<span id="cb31-455"><a href="#cb31-455" aria-hidden="true" tabindex="-1"></a>ml_m <span class="ot">=</span> learner<span class="sc">$</span><span class="fu">clone</span>()</span>
-<span id="cb31-456"><a href="#cb31-456" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">123</span>)</span>
-<span id="cb31-457"><a href="#cb31-457" aria-hidden="true" tabindex="-1"></a>obj_dml_plr <span class="ot">=</span> DoubleMLPLR<span class="sc">$</span><span class="fu">new</span>(dml_data, <span class="at">ml_l=</span>ml_l, <span class="at">ml_m=</span>ml_m)</span>
-<span id="cb31-458"><a href="#cb31-458" aria-hidden="true" tabindex="-1"></a>obj_dml_plr<span class="sc">$</span><span class="fu">fit</span>()</span>
-<span id="cb31-459"><a href="#cb31-459" aria-hidden="true" tabindex="-1"></a>obj_dml_plr<span class="sc">$</span><span class="fu">summary</span>()</span>
-<span id="cb31-460"><a href="#cb31-460" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb31-461"><a href="#cb31-461" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb31-462"><a href="#cb31-462" aria-hidden="true" tabindex="-1"></a>DoubleML returns 0.19257 with a standard error of 0.03136, in line with AIPW's</span>
-<span id="cb31-463"><a href="#cb31-463" aria-hidden="true" tabindex="-1"></a>0.1894 and TMLE's 0.1885.</span>
-<span id="cb31-464"><a href="#cb31-464" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb31-465"><a href="#cb31-465" aria-hidden="true" tabindex="-1"></a>For binary treatment, let $e(X)=P(A=1\mid X)$, $v(X)=e(X)(1-e(X))$, and</span>
-<span id="cb31-466"><a href="#cb31-466" aria-hidden="true" tabindex="-1"></a>$\tau(X)=E<span class="co">[</span><span class="ot">Y(1)-Y(0)\mid X</span><span class="co">]</span>$. The population partialling-out coefficient is</span>
-<span id="cb31-467"><a href="#cb31-467" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb31-468"><a href="#cb31-468" aria-hidden="true" tabindex="-1"></a>$$</span>
-<span id="cb31-469"><a href="#cb31-469" aria-hidden="true" tabindex="-1"></a>\theta=\frac{E<span class="co">[</span><span class="ot">v(X)\tau(X)</span><span class="co">]</span>}{E<span class="co">[</span><span class="ot">v(X)</span><span class="co">]</span>}</span>
-<span id="cb31-470"><a href="#cb31-470" aria-hidden="true" tabindex="-1"></a>      = E<span class="co">[</span><span class="ot">\tau(X)</span><span class="co">]</span> + \frac{\operatorname{Cov}(v(X),\tau(X))}{E<span class="co">[</span><span class="ot">v(X)</span><span class="co">]</span>}.</span>
-<span id="cb31-471"><a href="#cb31-471" aria-hidden="true" tabindex="-1"></a>$$</span>
-<span id="cb31-472"><a href="#cb31-472" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb31-473"><a href="#cb31-473" aria-hidden="true" tabindex="-1"></a>Profiles with more treatment variation receive more weight. The coefficient</span>
-<span id="cb31-474"><a href="#cb31-474" aria-hidden="true" tabindex="-1"></a>equals the ATE whenever $v(X)$ and $\tau(X)$ have zero covariance, including</span>
-<span id="cb31-475"><a href="#cb31-475" aria-hidden="true" tabindex="-1"></a>when the propensity is constant. Integrating the simulation's propensity and</span>
-<span id="cb31-476"><a href="#cb31-476" aria-hidden="true" tabindex="-1"></a>outcome models gives a partially linear target of 0.2102 and an ATE of 0.2028.</span>
-<span id="cb31-477"><a href="#cb31-477" aria-hidden="true" tabindex="-1"></a>The estimate of 0.1926 comes from this sample.</span>
-<span id="cb31-478"><a href="#cb31-478" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb31-479"><a href="#cb31-479" aria-hidden="true" tabindex="-1"></a>For the ATE itself, DoubleML has the interactive regression model,</span>
-<span id="cb31-480"><a href="#cb31-480" aria-hidden="true" tabindex="-1"></a><span class="in">`DoubleMLIRM`</span>. It allows the effect to vary with $X$ and solves the same AIPW</span>
-<span id="cb31-481"><a href="#cb31-481" aria-hidden="true" tabindex="-1"></a>efficient-influence-function score as <span class="in">`npcausal`</span> and <span class="in">`tmle`</span>, so all three target</span>
-<span id="cb31-482"><a href="#cb31-482" aria-hidden="true" tabindex="-1"></a>the same number. With a binary treatment and a binary outcome, both nuisances</span>
-<span id="cb31-483"><a href="#cb31-483" aria-hidden="true" tabindex="-1"></a>are classifiers:</span>
-<span id="cb31-484"><a href="#cb31-484" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb31-485"><a href="#cb31-485" aria-hidden="true" tabindex="-1"></a><span class="in">```{r doubleml-irm, warning=FALSE, cache=TRUE, message=FALSE, echo=TRUE}</span></span>
-<span id="cb31-486"><a href="#cb31-486" aria-hidden="true" tabindex="-1"></a>ml_g_irm <span class="ot">&lt;-</span> <span class="fu">lrn</span>(<span class="st">"classif.ranger"</span>, <span class="at">num.trees =</span> <span class="dv">500</span>, <span class="at">max.depth =</span> <span class="dv">5</span>, <span class="at">min.node.size =</span> <span class="dv">2</span>)</span>
-<span id="cb31-487"><a href="#cb31-487" aria-hidden="true" tabindex="-1"></a>ml_m_irm <span class="ot">&lt;-</span> <span class="fu">lrn</span>(<span class="st">"classif.ranger"</span>, <span class="at">num.trees =</span> <span class="dv">500</span>, <span class="at">max.depth =</span> <span class="dv">5</span>, <span class="at">min.node.size =</span> <span class="dv">2</span>)</span>
-<span id="cb31-488"><a href="#cb31-488" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">123</span>)</span>
-<span id="cb31-489"><a href="#cb31-489" aria-hidden="true" tabindex="-1"></a>obj_dml_irm <span class="ot">&lt;-</span> DoubleMLIRM<span class="sc">$</span><span class="fu">new</span>(dml_data, <span class="at">ml_g =</span> ml_g_irm, <span class="at">ml_m =</span> ml_m_irm,</span>
-<span id="cb31-490"><a href="#cb31-490" aria-hidden="true" tabindex="-1"></a>                               <span class="at">score =</span> <span class="st">"ATE"</span>, <span class="at">trimming_threshold =</span> <span class="fl">0.01</span>)</span>
-<span id="cb31-491"><a href="#cb31-491" aria-hidden="true" tabindex="-1"></a>obj_dml_irm<span class="sc">$</span><span class="fu">fit</span>()</span>
-<span id="cb31-492"><a href="#cb31-492" aria-hidden="true" tabindex="-1"></a>obj_dml_irm<span class="sc">$</span><span class="fu">summary</span>()</span>
-<span id="cb31-493"><a href="#cb31-493" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb31-494"><a href="#cb31-494" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb31-495"><a href="#cb31-495" aria-hidden="true" tabindex="-1"></a><span class="in">`DoubleMLIRM`</span> gives 0.1811 with a standard error of 0.0338. It sits a little below the other two estimators of the ATE, AIPW's 0.1894 and TMLE's 0.1885, and well within a standard error of each, and below the population ATE of 0.2028 by about two thirds of a standard error. The partially linear estimate of 0.1926 is 0.0176 below its own target of 0.2102.</span>
+<span id="cb31-432"><a href="#cb31-432" aria-hidden="true" tabindex="-1"></a>Let $\hat J=-n^{-1}\sum_i(D_i-\hat m(X_i))^2$ and let $\hat\psi_i$ be the fitted score. The estimated variance of $\hat\theta$ is $\big(n^{-1}\sum_i\hat\psi_i^2\big)/(n\hat J^2)$. Taking the square root gives the reported standard error.</span>
+<span id="cb31-433"><a href="#cb31-433" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb31-434"><a href="#cb31-434" aria-hidden="true" tabindex="-1"></a>We set up the data object first, naming the outcome, the treatment and the four</span>
+<span id="cb31-435"><a href="#cb31-435" aria-hidden="true" tabindex="-1"></a>covariates:</span>
+<span id="cb31-436"><a href="#cb31-436" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb31-437"><a href="#cb31-437" aria-hidden="true" tabindex="-1"></a><span class="in">```{r doubleml1, warning=FALSE, cache=TRUE, message=FALSE, echo=TRUE}</span></span>
+<span id="cb31-438"><a href="#cb31-438" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(DoubleML)</span>
+<span id="cb31-439"><a href="#cb31-439" aria-hidden="true" tabindex="-1"></a>dml_data <span class="ot">=</span> DoubleMLData<span class="sc">$</span><span class="fu">new</span>(data,</span>
+<span id="cb31-440"><a href="#cb31-440" aria-hidden="true" tabindex="-1"></a>                             <span class="at">y_col =</span> <span class="st">"Y"</span>,</span>
+<span id="cb31-441"><a href="#cb31-441" aria-hidden="true" tabindex="-1"></a>                             <span class="at">d_cols =</span> <span class="st">"A"</span>,</span>
+<span id="cb31-442"><a href="#cb31-442" aria-hidden="true" tabindex="-1"></a>                             <span class="at">x_cols =</span> <span class="fu">c</span>(<span class="st">"w1"</span>,<span class="st">"w2"</span>,<span class="st">"w3"</span>,<span class="st">"w4"</span>))</span>
+<span id="cb31-443"><a href="#cb31-443" aria-hidden="true" tabindex="-1"></a><span class="fu">print</span>(dml_data)</span>
+<span id="cb31-444"><a href="#cb31-444" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb31-445"><a href="#cb31-445" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb31-446"><a href="#cb31-446" aria-hidden="true" tabindex="-1"></a>Both nuisance functions are estimated by a random forest with 500 trees, depth</span>
+<span id="cb31-447"><a href="#cb31-447" aria-hidden="true" tabindex="-1"></a>at most 5, and a minimum node size of 2. DoubleML cross-fits them and solves</span>
+<span id="cb31-448"><a href="#cb31-448" aria-hidden="true" tabindex="-1"></a>the partialling-out score.</span>
+<span id="cb31-449"><a href="#cb31-449" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb31-450"><a href="#cb31-450" aria-hidden="true" tabindex="-1"></a><span class="in">```{r doubleml2, warning=FALSE, cache=TRUE, message=FALSE, echo=TRUE}</span></span>
+<span id="cb31-451"><a href="#cb31-451" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(mlr3)</span>
+<span id="cb31-452"><a href="#cb31-452" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(mlr3learners)</span>
+<span id="cb31-453"><a href="#cb31-453" aria-hidden="true" tabindex="-1"></a><span class="co"># suppress messages from mlr3 package during fitting</span></span>
+<span id="cb31-454"><a href="#cb31-454" aria-hidden="true" tabindex="-1"></a>lgr<span class="sc">::</span><span class="fu">get_logger</span>(<span class="st">"mlr3"</span>)<span class="sc">$</span><span class="fu">set_threshold</span>(<span class="st">"warn"</span>)</span>
+<span id="cb31-455"><a href="#cb31-455" aria-hidden="true" tabindex="-1"></a>learner <span class="ot">=</span> <span class="fu">lrn</span>(<span class="st">"regr.ranger"</span>, <span class="at">num.trees=</span><span class="dv">500</span>,  <span class="at">max.depth=</span><span class="dv">5</span>, <span class="at">min.node.size=</span><span class="dv">2</span>)</span>
+<span id="cb31-456"><a href="#cb31-456" aria-hidden="true" tabindex="-1"></a>ml_l <span class="ot">=</span> learner<span class="sc">$</span><span class="fu">clone</span>()</span>
+<span id="cb31-457"><a href="#cb31-457" aria-hidden="true" tabindex="-1"></a>ml_m <span class="ot">=</span> learner<span class="sc">$</span><span class="fu">clone</span>()</span>
+<span id="cb31-458"><a href="#cb31-458" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">123</span>)</span>
+<span id="cb31-459"><a href="#cb31-459" aria-hidden="true" tabindex="-1"></a>obj_dml_plr <span class="ot">=</span> DoubleMLPLR<span class="sc">$</span><span class="fu">new</span>(dml_data, <span class="at">ml_l=</span>ml_l, <span class="at">ml_m=</span>ml_m)</span>
+<span id="cb31-460"><a href="#cb31-460" aria-hidden="true" tabindex="-1"></a>obj_dml_plr<span class="sc">$</span><span class="fu">fit</span>()</span>
+<span id="cb31-461"><a href="#cb31-461" aria-hidden="true" tabindex="-1"></a>obj_dml_plr<span class="sc">$</span><span class="fu">summary</span>()</span>
+<span id="cb31-462"><a href="#cb31-462" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb31-463"><a href="#cb31-463" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb31-464"><a href="#cb31-464" aria-hidden="true" tabindex="-1"></a>DoubleML returns 0.19257 with a standard error of 0.03136, in line with AIPW's</span>
+<span id="cb31-465"><a href="#cb31-465" aria-hidden="true" tabindex="-1"></a>0.1894 and TMLE's 0.1885.</span>
+<span id="cb31-466"><a href="#cb31-466" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb31-467"><a href="#cb31-467" aria-hidden="true" tabindex="-1"></a>For binary treatment, let $e(X)=P(A=1\mid X)$, $v(X)=e(X)(1-e(X))$, and</span>
+<span id="cb31-468"><a href="#cb31-468" aria-hidden="true" tabindex="-1"></a>$\tau(X)=E<span class="co">[</span><span class="ot">Y(1)-Y(0)\mid X</span><span class="co">]</span>$. The population partialling-out coefficient is</span>
+<span id="cb31-469"><a href="#cb31-469" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb31-470"><a href="#cb31-470" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb31-471"><a href="#cb31-471" aria-hidden="true" tabindex="-1"></a>\theta=\frac{E<span class="co">[</span><span class="ot">v(X)\tau(X)</span><span class="co">]</span>}{E<span class="co">[</span><span class="ot">v(X)</span><span class="co">]</span>}</span>
+<span id="cb31-472"><a href="#cb31-472" aria-hidden="true" tabindex="-1"></a>      = E<span class="co">[</span><span class="ot">\tau(X)</span><span class="co">]</span> + \frac{\operatorname{Cov}(v(X),\tau(X))}{E<span class="co">[</span><span class="ot">v(X)</span><span class="co">]</span>}.</span>
+<span id="cb31-473"><a href="#cb31-473" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb31-474"><a href="#cb31-474" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb31-475"><a href="#cb31-475" aria-hidden="true" tabindex="-1"></a>Profiles with more treatment variation receive more weight. The coefficient</span>
+<span id="cb31-476"><a href="#cb31-476" aria-hidden="true" tabindex="-1"></a>equals the ATE whenever $v(X)$ and $\tau(X)$ have zero covariance, including</span>
+<span id="cb31-477"><a href="#cb31-477" aria-hidden="true" tabindex="-1"></a>when the propensity is constant. Integrating the simulation's propensity and</span>
+<span id="cb31-478"><a href="#cb31-478" aria-hidden="true" tabindex="-1"></a>outcome models gives a partially linear target of 0.2102 and an ATE of 0.2028.</span>
+<span id="cb31-479"><a href="#cb31-479" aria-hidden="true" tabindex="-1"></a>The estimate of 0.1926 comes from this sample.</span>
+<span id="cb31-480"><a href="#cb31-480" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb31-481"><a href="#cb31-481" aria-hidden="true" tabindex="-1"></a>For the ATE itself, DoubleML has the interactive regression model,</span>
+<span id="cb31-482"><a href="#cb31-482" aria-hidden="true" tabindex="-1"></a><span class="in">`DoubleMLIRM`</span>. It allows the effect to vary with $X$ and solves the same AIPW</span>
+<span id="cb31-483"><a href="#cb31-483" aria-hidden="true" tabindex="-1"></a>efficient-influence-function score as <span class="in">`npcausal`</span> and <span class="in">`tmle`</span>, so all three target</span>
+<span id="cb31-484"><a href="#cb31-484" aria-hidden="true" tabindex="-1"></a>the same number. With a binary treatment and a binary outcome, both nuisances</span>
+<span id="cb31-485"><a href="#cb31-485" aria-hidden="true" tabindex="-1"></a>are classifiers:</span>
+<span id="cb31-486"><a href="#cb31-486" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb31-487"><a href="#cb31-487" aria-hidden="true" tabindex="-1"></a><span class="in">```{r doubleml-irm, warning=FALSE, cache=TRUE, message=FALSE, echo=TRUE}</span></span>
+<span id="cb31-488"><a href="#cb31-488" aria-hidden="true" tabindex="-1"></a>ml_g_irm <span class="ot">&lt;-</span> <span class="fu">lrn</span>(<span class="st">"classif.ranger"</span>, <span class="at">num.trees =</span> <span class="dv">500</span>, <span class="at">max.depth =</span> <span class="dv">5</span>, <span class="at">min.node.size =</span> <span class="dv">2</span>)</span>
+<span id="cb31-489"><a href="#cb31-489" aria-hidden="true" tabindex="-1"></a>ml_m_irm <span class="ot">&lt;-</span> <span class="fu">lrn</span>(<span class="st">"classif.ranger"</span>, <span class="at">num.trees =</span> <span class="dv">500</span>, <span class="at">max.depth =</span> <span class="dv">5</span>, <span class="at">min.node.size =</span> <span class="dv">2</span>)</span>
+<span id="cb31-490"><a href="#cb31-490" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">123</span>)</span>
+<span id="cb31-491"><a href="#cb31-491" aria-hidden="true" tabindex="-1"></a>obj_dml_irm <span class="ot">&lt;-</span> DoubleMLIRM<span class="sc">$</span><span class="fu">new</span>(dml_data, <span class="at">ml_g =</span> ml_g_irm, <span class="at">ml_m =</span> ml_m_irm,</span>
+<span id="cb31-492"><a href="#cb31-492" aria-hidden="true" tabindex="-1"></a>                               <span class="at">score =</span> <span class="st">"ATE"</span>, <span class="at">trimming_threshold =</span> <span class="fl">0.01</span>)</span>
+<span id="cb31-493"><a href="#cb31-493" aria-hidden="true" tabindex="-1"></a>obj_dml_irm<span class="sc">$</span><span class="fu">fit</span>()</span>
+<span id="cb31-494"><a href="#cb31-494" aria-hidden="true" tabindex="-1"></a>obj_dml_irm<span class="sc">$</span><span class="fu">summary</span>()</span>
+<span id="cb31-495"><a href="#cb31-495" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb31-496"><a href="#cb31-496" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb31-497"><a href="#cb31-497" aria-hidden="true" tabindex="-1"></a><span class="fu">## Summary</span></span>
+<span id="cb31-497"><a href="#cb31-497" aria-hidden="true" tabindex="-1"></a><span class="in">`DoubleMLIRM`</span> gives 0.1811 with a standard error of 0.0338. It sits a little below the other two estimators of the ATE, AIPW's 0.1894 and TMLE's 0.1885, and well within a standard error of each, and below the population ATE of 0.2028 by about two thirds of a standard error. The partially linear estimate of 0.1926 is 0.0176 below its own target of 0.2102.</span>
 <span id="cb31-498"><a href="#cb31-498" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb31-499"><a href="#cb31-499" aria-hidden="true" tabindex="-1"></a>A plug-in estimator averages the fitted outcome regression, so its error can</span>
-<span id="cb31-500"><a href="#cb31-500" aria-hidden="true" tabindex="-1"></a>contain a first-order contribution from fitting that regression. For the</span>
-<span id="cb31-501"><a href="#cb31-501" aria-hidden="true" tabindex="-1"></a>augmented ATE score, the population remainder is bounded by the product of</span>
-<span id="cb31-502"><a href="#cb31-502" aria-hidden="true" tabindex="-1"></a>the outcome and propensity errors under overlap. Their $L_2$ rates can differ:</span>
-<span id="cb31-503"><a href="#cb31-503" aria-hidden="true" tabindex="-1"></a>for root-$n$ inference we need their product to be $o_P(n^{-1/2})$. With</span>
-<span id="cb31-504"><a href="#cb31-504" aria-hidden="true" tabindex="-1"></a>consistent fitted scores, cross-fitting controls the empirical-process term.</span>
-<span id="cb31-505"><a href="#cb31-505" aria-hidden="true" tabindex="-1"></a>DoubleML's partially linear score has its own expansion and target.</span>
-<span id="cb31-506"><a href="#cb31-506" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb31-507"><a href="#cb31-507" aria-hidden="true" tabindex="-1"></a>In the simulation the population ATE is 0.2028. The plug-in gives 0.1825, with no standard error. Cross-fitted AIPW from <span class="in">`npcausal`</span> gives 0.1943 (0.0316), TMLE 0.1885 and DoubleML's interactive model gives 0.1811 (0.0338). DoubleML's partially linear model gives 0.1926 (0.0314) for its variance-weighted target of 0.2102.</span>
+<span id="cb31-499"><a href="#cb31-499" aria-hidden="true" tabindex="-1"></a><span class="fu">## Summary</span></span>
+<span id="cb31-500"><a href="#cb31-500" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb31-501"><a href="#cb31-501" aria-hidden="true" tabindex="-1"></a>A plug-in estimator averages the fitted outcome regression, so its error can</span>
+<span id="cb31-502"><a href="#cb31-502" aria-hidden="true" tabindex="-1"></a>contain a first-order contribution from fitting that regression. For the</span>
+<span id="cb31-503"><a href="#cb31-503" aria-hidden="true" tabindex="-1"></a>augmented ATE score, the population remainder is bounded by the product of</span>
+<span id="cb31-504"><a href="#cb31-504" aria-hidden="true" tabindex="-1"></a>the outcome and propensity errors under overlap. Their $L_2$ rates can differ:</span>
+<span id="cb31-505"><a href="#cb31-505" aria-hidden="true" tabindex="-1"></a>for root-$n$ inference we need their product to be $o_P(n^{-1/2})$. With</span>
+<span id="cb31-506"><a href="#cb31-506" aria-hidden="true" tabindex="-1"></a>consistent fitted scores, cross-fitting controls the empirical-process term.</span>
+<span id="cb31-507"><a href="#cb31-507" aria-hidden="true" tabindex="-1"></a>DoubleML's partially linear score has its own expansion and target.</span>
+<span id="cb31-508"><a href="#cb31-508" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb31-509"><a href="#cb31-509" aria-hidden="true" tabindex="-1"></a>In the simulation the population ATE is 0.2028. The plug-in gives 0.1825, with no standard error. Cross-fitted AIPW from <span class="in">`npcausal`</span> gives 0.1943 (0.0316), TMLE 0.1885 and DoubleML's interactive model gives 0.1811 (0.0338). DoubleML's partially linear model gives 0.1926 (0.0314) for its variance-weighted target of 0.2102.</span>
 </code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
 </div></div></div></div></div>
 </div> <!-- /content -->

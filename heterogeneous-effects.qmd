@@ -575,7 +575,32 @@ knitr::kable(clan_df[, c("quintile", "est.estimate", "se.std.err", "lo", "hi")],
              caption = "GATES: quintile-specific ATEs sorted by predicted CATE. Heterogeneity is evident if quintile estimates differ.")
 ```
 
-The estimated quintile means rise from 1.272 to 2.819, a difference of 1.547. Their individual standard errors are about 0.068. The table does not give a standard error for the difference. The true effects lie between 1 and 3, and all five estimates fall inside that range in this draw. For inference about a ranking, we can learn the ranking on separate data and evaluate it on held-out observations.
+The estimated quintile means rise from 1.272 to 2.819, a difference of 1.547.
+Their individual standard errors are about 0.068. The table gives no standard
+error for the difference.
+
+We know the true effect for each simulated person, so we can check the ranking
+separately from the estimation of the group means.
+
+```{r}
+#| label: gates-ranking-check
+true_quintile <- cut(tau, breaks = quantile(tau, probs = 0:5 / 5),
+                     include.lowest = TRUE, labels = FALSE)
+group_gap <- function(group) mean(tau[group == 5]) - mean(tau[group == 1])
+oracle_gap <- group_gap(true_quintile)
+forest_gap <- group_gap(quintile)
+estimated_gap <- clan_df$est.estimate[5] - clan_df$est.estimate[1]
+```
+
+Sorting these same people by their true effects gives a gap of
+`r sprintf("%.3f", oracle_gap)`, compared with 1.600 in the population.
+Sorting by forest predictions and retaining the true effects gives
+`r sprintf("%.3f", forest_gap)`. On this draw, using the forest ranking
+reduces the gap by `r sprintf("%.3f", oracle_gap - forest_gap)`. Estimating
+the two group means reduces it by another
+`r sprintf("%.3f", forest_gap - estimated_gap)`. For inference about a
+learned ranking, we can train it on separate data and evaluate it on
+held-out observations.
 
 ## Causal forests with panel data
 

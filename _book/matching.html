@@ -733,7 +733,7 @@ Unmatched             354.       120</code></pre>
 <p>CEM can drop many observations. That is not necessarily a problem. It is often telling us that the original sample does not support the target comparison. But it does change the question. The estimand is now the average effect for the 65 treated units that had a comparable control, not the ATT for all 185, and those two need not be the same number.</p>
 </section></section><section id="estimation-after-matching" class="level2" data-number="7.5"><h2 data-number="7.5" class="anchored" data-anchor-id="estimation-after-matching">
 <span class="header-section-number">7.5</span> Estimation after matching</h2>
-<p>After matching, we estimate the effect on the matched data. The matching weights come from <code>MatchIt</code>. With subclass matching, standard errors should be clustered by subclass: units within the same matched subclass are not independent draws – they were selected together specifically because they resemble each other on the matching covariates, and (for many-to-one or full matching) a single unit’s outcome can appear, re-weighted, in the “observation” for more than one comparison. Treating them as independent (ordinary or heteroskedasticity-robust SEs) understates the true sampling variability; clustering by subclass accounts for that within-subclass correlation.</p>
+<p>After matching, we estimate the effect on the matched data. The matching weights come from <code>MatchIt</code>. For the full match, we cluster standard errors by subclass to allow the observations in a subclass to contribute jointly to sampling variability. The difference from the ordinary robust variance depends on the sign of the within-subclass score cross products. Clustering can raise or lower the estimated standard error.</p>
 <div class="cell">
 <details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="va">m.data</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://kosukeimai.github.io/MatchIt/reference/match_data.html">match_data</a></span><span class="op">(</span><span class="va">m.full</span><span class="op">)</span></span>
 <span></span>
@@ -1163,7 +1163,8 @@ Comparison: 1 - 0</code></pre>
 </tbody>
 </table>
 <p>Weighting is IPW. That is the second row, and <code>weightit</code> with <code>estimand = "ATT"</code> and <code>method = "glm"</code> returns exactly those odds. CBPS, entropy balancing and energy balancing do not change the estimator. They change how the weights are found. IPW fits <span class="math inline">\(\pi\)</span> by maximum likelihood and then transforms it into weights; the balancing methods skip the likelihood and solve for the weights directly. For entropy balancing the link is exact rather than an analogy: the control weights are proportional to <span class="math inline">\(\exp(x'\lambda)\)</span>, as the CBPS comparison above showed, and that is the odds of a logistic propensity score. Entropy balancing is IPW for a logit model whose coefficients are set by exact mean balance instead of by likelihood.</p>
-<p>Matching is weighting too, with the weights restricted to zero and small integers and chosen by a distance rule rather than by a model. That is what lets <code>match_data</code> hand a weights column to <code>lm</code>. The restriction is where the trade-off lives. Matching sets some weights to zero, so it discards observations, and when it discards treated units — as CEM did above, keeping 65 of 185 — the estimand becomes the ATT among the matched treated. Weighting keeps everyone, so the estimand survives, and pays for it with extreme weights when overlap is poor, which is what the effective sample sizes in this chapter have been reporting. Matching gives stable estimates for a changed estimand. Weighting keeps the estimand and has higher variance.</p>
+<p>Matching also produces weights. With nearest-neighbour matching and replacement, a control’s weight reflects how often it was used. Full matching uses the ratio of treated participants to controls in each subclass. When coarsened exact matching retained 65 of the 185 treated participants, the target became the ATT among those 65.</p>
+<p>Nearest-neighbour matching with replacement and entropy balancing both retain all 185 treated participants here. Their precision depends on the control weights and the outcome variances. For example, hold the weights fixed and assume independent outcomes with a common variance. The variance of each difference in means is then proportional to the sum of its squared coefficients. With these data, the entropy-balanced estimate has about 58% of the variance of the matched estimate under those assumptions.</p>
 <p>AIPW uses both columns. Start from regression adjustment, then add the odds-weighted average of the control residuals <span class="math inline">\(Y - \hat\mu_0(X)\)</span>. It is consistent if either model is right. The section on estimation after matching did an informal version of the same thing: match first, then run a regression with treatment-covariate interactions on the matched sample. That is regression adjustment after matching, and the regression plays the part of the augmentation term. It is a relative of <span class="citation" data-cites="abadie-imbens-2011">Abadie and Imbens (<a href="references.html#ref-abadie-imbens-2011" role="doc-biblioref">2011</a>)</span> bias-corrected matching rather than the same estimator: their correction is applied unit by unit to matched outcomes and comes with its own variance theory, neither of which a post-matching interacted regression reproduces.</p>
 <p>Five routes, one data set. Each row below is built by hand from the weight representation so the arithmetic is visible.</p>
 <div class="cell">
@@ -1953,353 +1954,353 @@ Zhao, Qingyuan, and Daniel Percival. 2017. <span>“Entropy Balancing Is Doubly 
 <span id="cb33-246"><a href="#cb33-246" aria-hidden="true" tabindex="-1"></a><span class="fu">## Estimation after matching</span></span>
 <span id="cb33-247"><a href="#cb33-247" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb33-248"><a href="#cb33-248" aria-hidden="true" tabindex="-1"></a>After matching, we estimate the effect on the matched data. The matching</span>
-<span id="cb33-249"><a href="#cb33-249" aria-hidden="true" tabindex="-1"></a>weights come from <span class="in">`MatchIt`</span>. With subclass matching, standard errors should</span>
-<span id="cb33-250"><a href="#cb33-250" aria-hidden="true" tabindex="-1"></a>be clustered by subclass: units within the same matched subclass are not</span>
-<span id="cb33-251"><a href="#cb33-251" aria-hidden="true" tabindex="-1"></a>independent draws -- they were selected together specifically because they</span>
-<span id="cb33-252"><a href="#cb33-252" aria-hidden="true" tabindex="-1"></a>resemble each other on the matching covariates, and (for many-to-one or</span>
-<span id="cb33-253"><a href="#cb33-253" aria-hidden="true" tabindex="-1"></a>full matching) a single unit's outcome can appear, re-weighted, in the</span>
-<span id="cb33-254"><a href="#cb33-254" aria-hidden="true" tabindex="-1"></a>"observation" for more than one comparison. Treating them as independent</span>
-<span id="cb33-255"><a href="#cb33-255" aria-hidden="true" tabindex="-1"></a>(ordinary or heteroskedasticity-robust SEs) understates the true sampling</span>
-<span id="cb33-256"><a href="#cb33-256" aria-hidden="true" tabindex="-1"></a>variability; clustering by subclass accounts for that within-subclass</span>
-<span id="cb33-257"><a href="#cb33-257" aria-hidden="true" tabindex="-1"></a>correlation.</span>
-<span id="cb33-258"><a href="#cb33-258" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-261"><a href="#cb33-261" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb33-262"><a href="#cb33-262" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: estimate</span></span>
-<span id="cb33-263"><a href="#cb33-263" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
-<span id="cb33-264"><a href="#cb33-264" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-265"><a href="#cb33-265" aria-hidden="true" tabindex="-1"></a>m.data <span class="ot">&lt;-</span> <span class="fu">match_data</span>(m.full)</span>
+<span id="cb33-249"><a href="#cb33-249" aria-hidden="true" tabindex="-1"></a>weights come from <span class="in">`MatchIt`</span>. For the full match, we cluster standard errors by subclass to allow</span>
+<span id="cb33-250"><a href="#cb33-250" aria-hidden="true" tabindex="-1"></a>the observations in a subclass to contribute jointly to sampling variability.</span>
+<span id="cb33-251"><a href="#cb33-251" aria-hidden="true" tabindex="-1"></a>The difference from the ordinary robust variance depends on the sign of</span>
+<span id="cb33-252"><a href="#cb33-252" aria-hidden="true" tabindex="-1"></a>the within-subclass score cross products. Clustering can raise or lower</span>
+<span id="cb33-253"><a href="#cb33-253" aria-hidden="true" tabindex="-1"></a>the estimated standard error.</span>
+<span id="cb33-254"><a href="#cb33-254" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-257"><a href="#cb33-257" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb33-258"><a href="#cb33-258" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: estimate</span></span>
+<span id="cb33-259"><a href="#cb33-259" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb33-260"><a href="#cb33-260" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-261"><a href="#cb33-261" aria-hidden="true" tabindex="-1"></a>m.data <span class="ot">&lt;-</span> <span class="fu">match_data</span>(m.full)</span>
+<span id="cb33-262"><a href="#cb33-262" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-263"><a href="#cb33-263" aria-hidden="true" tabindex="-1"></a>fit <span class="ot">&lt;-</span> <span class="fu">lm</span>(re78 <span class="sc">~</span> treat <span class="sc">*</span> (age <span class="sc">+</span> educ <span class="sc">+</span> race <span class="sc">+</span> married <span class="sc">+</span> nodegree <span class="sc">+</span> re74 <span class="sc">+</span> re75),</span>
+<span id="cb33-264"><a href="#cb33-264" aria-hidden="true" tabindex="-1"></a>          <span class="at">data    =</span> m.data,</span>
+<span id="cb33-265"><a href="#cb33-265" aria-hidden="true" tabindex="-1"></a>          <span class="at">weights =</span> weights)</span>
 <span id="cb33-266"><a href="#cb33-266" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-267"><a href="#cb33-267" aria-hidden="true" tabindex="-1"></a>fit <span class="ot">&lt;-</span> <span class="fu">lm</span>(re78 <span class="sc">~</span> treat <span class="sc">*</span> (age <span class="sc">+</span> educ <span class="sc">+</span> race <span class="sc">+</span> married <span class="sc">+</span> nodegree <span class="sc">+</span> re74 <span class="sc">+</span> re75),</span>
-<span id="cb33-268"><a href="#cb33-268" aria-hidden="true" tabindex="-1"></a>          <span class="at">data    =</span> m.data,</span>
-<span id="cb33-269"><a href="#cb33-269" aria-hidden="true" tabindex="-1"></a>          <span class="at">weights =</span> weights)</span>
-<span id="cb33-270"><a href="#cb33-270" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-271"><a href="#cb33-271" aria-hidden="true" tabindex="-1"></a><span class="co"># Use marginaleffects for the average treatment effect with cluster-by-subclass SEs</span></span>
-<span id="cb33-272"><a href="#cb33-272" aria-hidden="true" tabindex="-1"></a><span class="fu">avg_comparisons</span>(fit,</span>
-<span id="cb33-273"><a href="#cb33-273" aria-hidden="true" tabindex="-1"></a>                <span class="at">variables =</span> <span class="st">"treat"</span>,</span>
-<span id="cb33-274"><a href="#cb33-274" aria-hidden="true" tabindex="-1"></a>                <span class="at">vcov =</span> <span class="sc">~</span>subclass,</span>
-<span id="cb33-275"><a href="#cb33-275" aria-hidden="true" tabindex="-1"></a>                <span class="at">newdata =</span> <span class="fu">subset</span>(m.data, treat <span class="sc">==</span> <span class="dv">1</span>))   <span class="co"># ATT</span></span>
-<span id="cb33-276"><a href="#cb33-276" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb33-267"><a href="#cb33-267" aria-hidden="true" tabindex="-1"></a><span class="co"># Use marginaleffects for the average treatment effect with cluster-by-subclass SEs</span></span>
+<span id="cb33-268"><a href="#cb33-268" aria-hidden="true" tabindex="-1"></a><span class="fu">avg_comparisons</span>(fit,</span>
+<span id="cb33-269"><a href="#cb33-269" aria-hidden="true" tabindex="-1"></a>                <span class="at">variables =</span> <span class="st">"treat"</span>,</span>
+<span id="cb33-270"><a href="#cb33-270" aria-hidden="true" tabindex="-1"></a>                <span class="at">vcov =</span> <span class="sc">~</span>subclass,</span>
+<span id="cb33-271"><a href="#cb33-271" aria-hidden="true" tabindex="-1"></a>                <span class="at">newdata =</span> <span class="fu">subset</span>(m.data, treat <span class="sc">==</span> <span class="dv">1</span>))   <span class="co"># ATT</span></span>
+<span id="cb33-272"><a href="#cb33-272" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb33-273"><a href="#cb33-273" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-274"><a href="#cb33-274" aria-hidden="true" tabindex="-1"></a>The full-matching ATT is \$1,977 with a subclass-clustered standard error of</span>
+<span id="cb33-275"><a href="#cb33-275" aria-hidden="true" tabindex="-1"></a>\$704, a 95% interval of $<span class="co">[</span><span class="ot">596, 3357</span><span class="co">]</span>$, and $p = 0.005$. Training raised 1978</span>
+<span id="cb33-276"><a href="#cb33-276" aria-hidden="true" tabindex="-1"></a>earnings for the trained.</span>
 <span id="cb33-277"><a href="#cb33-277" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-278"><a href="#cb33-278" aria-hidden="true" tabindex="-1"></a>The full-matching ATT is \$1,977 with a subclass-clustered standard error of</span>
-<span id="cb33-279"><a href="#cb33-279" aria-hidden="true" tabindex="-1"></a>\$704, a 95% interval of $<span class="co">[</span><span class="ot">596, 3357</span><span class="co">]</span>$, and $p = 0.005$. Training raised 1978</span>
-<span id="cb33-280"><a href="#cb33-280" aria-hidden="true" tabindex="-1"></a>earnings for the trained.</span>
+<span id="cb33-278"><a href="#cb33-278" aria-hidden="true" tabindex="-1"></a>The point is not that matching mechanically produces the "right" answer.</span>
+<span id="cb33-279"><a href="#cb33-279" aria-hidden="true" tabindex="-1"></a>The point is that after improving balance, the estimate is much less driven</span>
+<span id="cb33-280"><a href="#cb33-280" aria-hidden="true" tabindex="-1"></a>by obvious covariate differences.</span>
 <span id="cb33-281"><a href="#cb33-281" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-282"><a href="#cb33-282" aria-hidden="true" tabindex="-1"></a>The point is not that matching mechanically produces the "right" answer.</span>
-<span id="cb33-283"><a href="#cb33-283" aria-hidden="true" tabindex="-1"></a>The point is that after improving balance, the estimate is much less driven</span>
-<span id="cb33-284"><a href="#cb33-284" aria-hidden="true" tabindex="-1"></a>by obvious covariate differences.</span>
-<span id="cb33-285"><a href="#cb33-285" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-286"><a href="#cb33-286" aria-hidden="true" tabindex="-1"></a><span class="fu">## Balance plots</span></span>
-<span id="cb33-287"><a href="#cb33-287" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-288"><a href="#cb33-288" aria-hidden="true" tabindex="-1"></a><span class="in">`cobalt::love.plot`</span> is the easiest way to see the balance change. It plots</span>
-<span id="cb33-289"><a href="#cb33-289" aria-hidden="true" tabindex="-1"></a>standardized mean differences before and after matching.</span>
-<span id="cb33-290"><a href="#cb33-290" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-293"><a href="#cb33-293" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb33-294"><a href="#cb33-294" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: love-plot</span></span>
-<span id="cb33-295"><a href="#cb33-295" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
-<span id="cb33-296"><a href="#cb33-296" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-cap: "Balance before and after full matching, as absolute standardized mean differences."</span></span>
-<span id="cb33-297"><a href="#cb33-297" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-width: 8</span></span>
-<span id="cb33-298"><a href="#cb33-298" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-height: 5</span></span>
-<span id="cb33-299"><a href="#cb33-299" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-300"><a href="#cb33-300" aria-hidden="true" tabindex="-1"></a><span class="fu">love.plot</span>(m.full,</span>
-<span id="cb33-301"><a href="#cb33-301" aria-hidden="true" tabindex="-1"></a>          <span class="at">stats =</span> <span class="st">"mean.diffs"</span>,</span>
-<span id="cb33-302"><a href="#cb33-302" aria-hidden="true" tabindex="-1"></a>          <span class="at">thresholds =</span> <span class="fu">c</span>(<span class="at">m =</span> <span class="fl">0.1</span>),</span>
-<span id="cb33-303"><a href="#cb33-303" aria-hidden="true" tabindex="-1"></a>          <span class="at">abs =</span> <span class="cn">TRUE</span>,</span>
-<span id="cb33-304"><a href="#cb33-304" aria-hidden="true" tabindex="-1"></a>          <span class="at">var.order =</span> <span class="st">"unadjusted"</span>,</span>
-<span id="cb33-305"><a href="#cb33-305" aria-hidden="true" tabindex="-1"></a>          <span class="at">title =</span> <span class="st">"Balance plot — Full matching"</span>)</span>
-<span id="cb33-306"><a href="#cb33-306" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb33-307"><a href="#cb33-307" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-308"><a href="#cb33-308" aria-hidden="true" tabindex="-1"></a>Each variable appears twice, unadjusted and adjusted, with the variables</span>
-<span id="cb33-309"><a href="#cb33-309" aria-hidden="true" tabindex="-1"></a>ordered by their unadjusted difference and differences plotted in absolute</span>
-<span id="cb33-310"><a href="#cb33-310" aria-hidden="true" tabindex="-1"></a>value. Every point moves toward zero except <span class="in">`educ`</span>, which starts at 0.055 and</span>
-<span id="cb33-311"><a href="#cb33-311" aria-hidden="true" tabindex="-1"></a>ends at 0.096 --- it was already balanced, and full matching traded a little of</span>
-<span id="cb33-312"><a href="#cb33-312" aria-hidden="true" tabindex="-1"></a>it for the rest. <span class="in">`re74`</span>, the worst offender before matching at $-0.72$, moves</span>
-<span id="cb33-313"><a href="#cb33-313" aria-hidden="true" tabindex="-1"></a>furthest, ending at $-0.0009$.</span>
-<span id="cb33-314"><a href="#cb33-314" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-315"><a href="#cb33-315" aria-hidden="true" tabindex="-1"></a>A useful rule is that standardized mean differences should be below 0.1,</span>
-<span id="cb33-316"><a href="#cb33-316" aria-hidden="true" tabindex="-1"></a>or below 0.05 if we want to be stricter.</span>
-<span id="cb33-317"><a href="#cb33-317" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-318"><a href="#cb33-318" aria-hidden="true" tabindex="-1"></a><span class="fu">## Matching with replacement vs without</span></span>
+<span id="cb33-282"><a href="#cb33-282" aria-hidden="true" tabindex="-1"></a><span class="fu">## Balance plots</span></span>
+<span id="cb33-283"><a href="#cb33-283" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-284"><a href="#cb33-284" aria-hidden="true" tabindex="-1"></a><span class="in">`cobalt::love.plot`</span> is the easiest way to see the balance change. It plots</span>
+<span id="cb33-285"><a href="#cb33-285" aria-hidden="true" tabindex="-1"></a>standardized mean differences before and after matching.</span>
+<span id="cb33-286"><a href="#cb33-286" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-289"><a href="#cb33-289" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb33-290"><a href="#cb33-290" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: love-plot</span></span>
+<span id="cb33-291"><a href="#cb33-291" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb33-292"><a href="#cb33-292" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-cap: "Balance before and after full matching, as absolute standardized mean differences."</span></span>
+<span id="cb33-293"><a href="#cb33-293" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-width: 8</span></span>
+<span id="cb33-294"><a href="#cb33-294" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-height: 5</span></span>
+<span id="cb33-295"><a href="#cb33-295" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-296"><a href="#cb33-296" aria-hidden="true" tabindex="-1"></a><span class="fu">love.plot</span>(m.full,</span>
+<span id="cb33-297"><a href="#cb33-297" aria-hidden="true" tabindex="-1"></a>          <span class="at">stats =</span> <span class="st">"mean.diffs"</span>,</span>
+<span id="cb33-298"><a href="#cb33-298" aria-hidden="true" tabindex="-1"></a>          <span class="at">thresholds =</span> <span class="fu">c</span>(<span class="at">m =</span> <span class="fl">0.1</span>),</span>
+<span id="cb33-299"><a href="#cb33-299" aria-hidden="true" tabindex="-1"></a>          <span class="at">abs =</span> <span class="cn">TRUE</span>,</span>
+<span id="cb33-300"><a href="#cb33-300" aria-hidden="true" tabindex="-1"></a>          <span class="at">var.order =</span> <span class="st">"unadjusted"</span>,</span>
+<span id="cb33-301"><a href="#cb33-301" aria-hidden="true" tabindex="-1"></a>          <span class="at">title =</span> <span class="st">"Balance plot — Full matching"</span>)</span>
+<span id="cb33-302"><a href="#cb33-302" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb33-303"><a href="#cb33-303" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-304"><a href="#cb33-304" aria-hidden="true" tabindex="-1"></a>Each variable appears twice, unadjusted and adjusted, with the variables</span>
+<span id="cb33-305"><a href="#cb33-305" aria-hidden="true" tabindex="-1"></a>ordered by their unadjusted difference and differences plotted in absolute</span>
+<span id="cb33-306"><a href="#cb33-306" aria-hidden="true" tabindex="-1"></a>value. Every point moves toward zero except <span class="in">`educ`</span>, which starts at 0.055 and</span>
+<span id="cb33-307"><a href="#cb33-307" aria-hidden="true" tabindex="-1"></a>ends at 0.096 --- it was already balanced, and full matching traded a little of</span>
+<span id="cb33-308"><a href="#cb33-308" aria-hidden="true" tabindex="-1"></a>it for the rest. <span class="in">`re74`</span>, the worst offender before matching at $-0.72$, moves</span>
+<span id="cb33-309"><a href="#cb33-309" aria-hidden="true" tabindex="-1"></a>furthest, ending at $-0.0009$.</span>
+<span id="cb33-310"><a href="#cb33-310" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-311"><a href="#cb33-311" aria-hidden="true" tabindex="-1"></a>A useful rule is that standardized mean differences should be below 0.1,</span>
+<span id="cb33-312"><a href="#cb33-312" aria-hidden="true" tabindex="-1"></a>or below 0.05 if we want to be stricter.</span>
+<span id="cb33-313"><a href="#cb33-313" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-314"><a href="#cb33-314" aria-hidden="true" tabindex="-1"></a><span class="fu">## Matching with replacement vs without</span></span>
+<span id="cb33-315"><a href="#cb33-315" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-316"><a href="#cb33-316" aria-hidden="true" tabindex="-1"></a>By default a control observation can be used only once. With replacement,</span>
+<span id="cb33-317"><a href="#cb33-317" aria-hidden="true" tabindex="-1"></a>the same good control can be used several times. This often improves balance</span>
+<span id="cb33-318"><a href="#cb33-318" aria-hidden="true" tabindex="-1"></a>when overlap is weak, but the effective sample size becomes smaller.</span>
 <span id="cb33-319"><a href="#cb33-319" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-320"><a href="#cb33-320" aria-hidden="true" tabindex="-1"></a>By default a control observation can be used only once. With replacement,</span>
-<span id="cb33-321"><a href="#cb33-321" aria-hidden="true" tabindex="-1"></a>the same good control can be used several times. This often improves balance</span>
-<span id="cb33-322"><a href="#cb33-322" aria-hidden="true" tabindex="-1"></a>when overlap is weak, but the effective sample size becomes smaller.</span>
-<span id="cb33-323"><a href="#cb33-323" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-326"><a href="#cb33-326" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb33-327"><a href="#cb33-327" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: replace-match</span></span>
-<span id="cb33-328"><a href="#cb33-328" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
-<span id="cb33-329"><a href="#cb33-329" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-330"><a href="#cb33-330" aria-hidden="true" tabindex="-1"></a>m.repl <span class="ot">&lt;-</span> <span class="fu">matchit</span>(treat <span class="sc">~</span> age <span class="sc">+</span> educ <span class="sc">+</span> race <span class="sc">+</span> married <span class="sc">+</span> nodegree <span class="sc">+</span> re74 <span class="sc">+</span> re75,</span>
-<span id="cb33-331"><a href="#cb33-331" aria-hidden="true" tabindex="-1"></a>                  <span class="at">data =</span> lalonde,</span>
-<span id="cb33-332"><a href="#cb33-332" aria-hidden="true" tabindex="-1"></a>                  <span class="at">method =</span> <span class="st">"nearest"</span>,</span>
-<span id="cb33-333"><a href="#cb33-333" aria-hidden="true" tabindex="-1"></a>                  <span class="at">distance =</span> <span class="st">"glm"</span>,</span>
-<span id="cb33-334"><a href="#cb33-334" aria-hidden="true" tabindex="-1"></a>                  <span class="at">replace =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb33-335"><a href="#cb33-335" aria-hidden="true" tabindex="-1"></a><span class="fu">bal.tab</span>(m.repl, <span class="at">thresholds =</span> <span class="fu">c</span>(<span class="at">m =</span> <span class="fl">0.1</span>))</span>
-<span id="cb33-336"><a href="#cb33-336" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb33-337"><a href="#cb33-337" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-338"><a href="#cb33-338" aria-hidden="true" tabindex="-1"></a>With replacement, nine of ten contrasts pass, against five of nine without.</span>
-<span id="cb33-339"><a href="#cb33-339" aria-hidden="true" tabindex="-1"></a><span class="in">`age`</span> is the exception, at 0.240. Only 82 distinct controls are used, and their</span>
-<span id="cb33-340"><a href="#cb33-340" aria-hidden="true" tabindex="-1"></a>effective sample size is 46.3. Compared with the 1:1 match without replacement,</span>
-<span id="cb33-341"><a href="#cb33-341" aria-hidden="true" tabindex="-1"></a>which used 185 distinct controls, the same good controls are being reused.</span>
-<span id="cb33-342"><a href="#cb33-342" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-343"><a href="#cb33-343" aria-hidden="true" tabindex="-1"></a>If matching without replacement cannot balance the sample, matching with</span>
-<span id="cb33-344"><a href="#cb33-344" aria-hidden="true" tabindex="-1"></a>replacement is a reasonable next step.</span>
-<span id="cb33-345"><a href="#cb33-345" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-346"><a href="#cb33-346" aria-hidden="true" tabindex="-1"></a><span class="fu">## ATE, ATT, ATC — choose carefully</span></span>
-<span id="cb33-347"><a href="#cb33-347" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-348"><a href="#cb33-348" aria-hidden="true" tabindex="-1"></a><span class="in">`MatchIt`</span> usually targets the ATT. That means we are asking what treatment</span>
-<span id="cb33-349"><a href="#cb33-349" aria-hidden="true" tabindex="-1"></a>did for the treated units. For ATE, use <span class="in">`estimand = "ATE"`</span> and a method</span>
-<span id="cb33-350"><a href="#cb33-350" aria-hidden="true" tabindex="-1"></a>that keeps the whole sample, such as full matching or weighting. For ATC,</span>
-<span id="cb33-351"><a href="#cb33-351" aria-hidden="true" tabindex="-1"></a>use <span class="in">`estimand = "ATC"`</span>. These are not just software options; they are</span>
-<span id="cb33-352"><a href="#cb33-352" aria-hidden="true" tabindex="-1"></a>different causal questions.</span>
+<span id="cb33-322"><a href="#cb33-322" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb33-323"><a href="#cb33-323" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: replace-match</span></span>
+<span id="cb33-324"><a href="#cb33-324" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb33-325"><a href="#cb33-325" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-326"><a href="#cb33-326" aria-hidden="true" tabindex="-1"></a>m.repl <span class="ot">&lt;-</span> <span class="fu">matchit</span>(treat <span class="sc">~</span> age <span class="sc">+</span> educ <span class="sc">+</span> race <span class="sc">+</span> married <span class="sc">+</span> nodegree <span class="sc">+</span> re74 <span class="sc">+</span> re75,</span>
+<span id="cb33-327"><a href="#cb33-327" aria-hidden="true" tabindex="-1"></a>                  <span class="at">data =</span> lalonde,</span>
+<span id="cb33-328"><a href="#cb33-328" aria-hidden="true" tabindex="-1"></a>                  <span class="at">method =</span> <span class="st">"nearest"</span>,</span>
+<span id="cb33-329"><a href="#cb33-329" aria-hidden="true" tabindex="-1"></a>                  <span class="at">distance =</span> <span class="st">"glm"</span>,</span>
+<span id="cb33-330"><a href="#cb33-330" aria-hidden="true" tabindex="-1"></a>                  <span class="at">replace =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb33-331"><a href="#cb33-331" aria-hidden="true" tabindex="-1"></a><span class="fu">bal.tab</span>(m.repl, <span class="at">thresholds =</span> <span class="fu">c</span>(<span class="at">m =</span> <span class="fl">0.1</span>))</span>
+<span id="cb33-332"><a href="#cb33-332" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb33-333"><a href="#cb33-333" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-334"><a href="#cb33-334" aria-hidden="true" tabindex="-1"></a>With replacement, nine of ten contrasts pass, against five of nine without.</span>
+<span id="cb33-335"><a href="#cb33-335" aria-hidden="true" tabindex="-1"></a><span class="in">`age`</span> is the exception, at 0.240. Only 82 distinct controls are used, and their</span>
+<span id="cb33-336"><a href="#cb33-336" aria-hidden="true" tabindex="-1"></a>effective sample size is 46.3. Compared with the 1:1 match without replacement,</span>
+<span id="cb33-337"><a href="#cb33-337" aria-hidden="true" tabindex="-1"></a>which used 185 distinct controls, the same good controls are being reused.</span>
+<span id="cb33-338"><a href="#cb33-338" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-339"><a href="#cb33-339" aria-hidden="true" tabindex="-1"></a>If matching without replacement cannot balance the sample, matching with</span>
+<span id="cb33-340"><a href="#cb33-340" aria-hidden="true" tabindex="-1"></a>replacement is a reasonable next step.</span>
+<span id="cb33-341"><a href="#cb33-341" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-342"><a href="#cb33-342" aria-hidden="true" tabindex="-1"></a><span class="fu">## ATE, ATT, ATC — choose carefully</span></span>
+<span id="cb33-343"><a href="#cb33-343" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-344"><a href="#cb33-344" aria-hidden="true" tabindex="-1"></a><span class="in">`MatchIt`</span> usually targets the ATT. That means we are asking what treatment</span>
+<span id="cb33-345"><a href="#cb33-345" aria-hidden="true" tabindex="-1"></a>did for the treated units. For ATE, use <span class="in">`estimand = "ATE"`</span> and a method</span>
+<span id="cb33-346"><a href="#cb33-346" aria-hidden="true" tabindex="-1"></a>that keeps the whole sample, such as full matching or weighting. For ATC,</span>
+<span id="cb33-347"><a href="#cb33-347" aria-hidden="true" tabindex="-1"></a>use <span class="in">`estimand = "ATC"`</span>. These are not just software options; they are</span>
+<span id="cb33-348"><a href="#cb33-348" aria-hidden="true" tabindex="-1"></a>different causal questions.</span>
+<span id="cb33-349"><a href="#cb33-349" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-350"><a href="#cb33-350" aria-hidden="true" tabindex="-1"></a><span class="fu">## When matching fails</span></span>
+<span id="cb33-351"><a href="#cb33-351" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-352"><a href="#cb33-352" aria-hidden="true" tabindex="-1"></a>Matching fails in predictable ways:</span>
 <span id="cb33-353"><a href="#cb33-353" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-354"><a href="#cb33-354" aria-hidden="true" tabindex="-1"></a><span class="fu">## When matching fails</span></span>
-<span id="cb33-355"><a href="#cb33-355" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-356"><a href="#cb33-356" aria-hidden="true" tabindex="-1"></a>Matching fails in predictable ways:</span>
-<span id="cb33-357"><a href="#cb33-357" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-358"><a href="#cb33-358" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>High-dimensional matching is hard. Propensity scores reduce dimension,</span>
-<span id="cb33-359"><a href="#cb33-359" aria-hidden="true" tabindex="-1"></a>  but they do not create overlap.</span>
-<span id="cb33-360"><a href="#cb33-360" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>If some values of $X$ have no treated or no control units, no matching</span>
-<span id="cb33-361"><a href="#cb33-361" aria-hidden="true" tabindex="-1"></a>  method can recover the missing comparison.</span>
-<span id="cb33-362"><a href="#cb33-362" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Propensity-score matching depends on the propensity-score model. If that</span>
-<span id="cb33-363"><a href="#cb33-363" aria-hidden="true" tabindex="-1"></a>  model is bad, the matching can be bad too.</span>
-<span id="cb33-364"><a href="#cb33-364" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Matching does not address hidden confounding. Rosenbaum bounds, discussed</span>
-<span id="cb33-365"><a href="#cb33-365" aria-hidden="true" tabindex="-1"></a>  in the <span class="co">[</span><span class="ot">Sensitivity Analysis chapter</span><span class="co">](sensitivity-analysis.qmd)</span>, ask how</span>
-<span id="cb33-366"><a href="#cb33-366" aria-hidden="true" tabindex="-1"></a>  strong hidden bias would have to be to change the conclusion.</span>
-<span id="cb33-367"><a href="#cb33-367" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-368"><a href="#cb33-368" aria-hidden="true" tabindex="-1"></a><span class="fu">## Matching vs weighting</span></span>
+<span id="cb33-354"><a href="#cb33-354" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>High-dimensional matching is hard. Propensity scores reduce dimension,</span>
+<span id="cb33-355"><a href="#cb33-355" aria-hidden="true" tabindex="-1"></a>  but they do not create overlap.</span>
+<span id="cb33-356"><a href="#cb33-356" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>If some values of $X$ have no treated or no control units, no matching</span>
+<span id="cb33-357"><a href="#cb33-357" aria-hidden="true" tabindex="-1"></a>  method can recover the missing comparison.</span>
+<span id="cb33-358"><a href="#cb33-358" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Propensity-score matching depends on the propensity-score model. If that</span>
+<span id="cb33-359"><a href="#cb33-359" aria-hidden="true" tabindex="-1"></a>  model is bad, the matching can be bad too.</span>
+<span id="cb33-360"><a href="#cb33-360" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Matching does not address hidden confounding. Rosenbaum bounds, discussed</span>
+<span id="cb33-361"><a href="#cb33-361" aria-hidden="true" tabindex="-1"></a>  in the <span class="co">[</span><span class="ot">Sensitivity Analysis chapter</span><span class="co">](sensitivity-analysis.qmd)</span>, ask how</span>
+<span id="cb33-362"><a href="#cb33-362" aria-hidden="true" tabindex="-1"></a>  strong hidden bias would have to be to change the conclusion.</span>
+<span id="cb33-363"><a href="#cb33-363" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-364"><a href="#cb33-364" aria-hidden="true" tabindex="-1"></a><span class="fu">## Matching vs weighting</span></span>
+<span id="cb33-365"><a href="#cb33-365" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-366"><a href="#cb33-366" aria-hidden="true" tabindex="-1"></a>Matching and weighting do similar jobs. Matching chooses comparable</span>
+<span id="cb33-367"><a href="#cb33-367" aria-hidden="true" tabindex="-1"></a>observations. Weighting keeps observations but changes their contribution so</span>
+<span id="cb33-368"><a href="#cb33-368" aria-hidden="true" tabindex="-1"></a>the treated and control covariate distributions become closer.</span>
 <span id="cb33-369"><a href="#cb33-369" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-370"><a href="#cb33-370" aria-hidden="true" tabindex="-1"></a>Matching and weighting do similar jobs. Matching chooses comparable</span>
-<span id="cb33-371"><a href="#cb33-371" aria-hidden="true" tabindex="-1"></a>observations. Weighting keeps observations but changes their contribution so</span>
-<span id="cb33-372"><a href="#cb33-372" aria-hidden="true" tabindex="-1"></a>the treated and control covariate distributions become closer.</span>
-<span id="cb33-373"><a href="#cb33-373" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-374"><a href="#cb33-374" aria-hidden="true" tabindex="-1"></a>When overlap is good, both approaches often give similar answers. When</span>
-<span id="cb33-375"><a href="#cb33-375" aria-hidden="true" tabindex="-1"></a>overlap is bad, both approaches become fragile. The honest choices then are to</span>
-<span id="cb33-376"><a href="#cb33-376" aria-hidden="true" tabindex="-1"></a>change the target population, to report the lack of overlap plainly, to move to</span>
-<span id="cb33-377"><a href="#cb33-377" aria-hidden="true" tabindex="-1"></a>overlap weights or another explicitly chosen target, or to trim -- accepting</span>
-<span id="cb33-378"><a href="#cb33-378" aria-hidden="true" tabindex="-1"></a>that trimming changes the estimand rather than rescuing the original one.</span>
-<span id="cb33-379"><a href="#cb33-379" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-380"><a href="#cb33-380" aria-hidden="true" tabindex="-1"></a>Doubly-robust estimators do not belong on that list. <span class="co">[</span><span class="ot">AIPW</span><span class="co">](estimation.qmd)</span> and</span>
-<span id="cb33-381"><a href="#cb33-381" aria-hidden="true" tabindex="-1"></a><span class="co">[</span><span class="ot">TMLE</span><span class="co">](nonparametric.qmd)</span> protect against misspecification of the nuisance</span>
-<span id="cb33-382"><a href="#cb33-382" aria-hidden="true" tabindex="-1"></a>models, and they still require the treatment probabilities to be bounded away</span>
-<span id="cb33-383"><a href="#cb33-383" aria-hidden="true" tabindex="-1"></a>from zero, and away from one for an ATE. Where support is genuinely missing the</span>
-<span id="cb33-384"><a href="#cb33-384" aria-hidden="true" tabindex="-1"></a>inverse weights are extreme, and a doubly-robust estimator is then less stable</span>
-<span id="cb33-385"><a href="#cb33-385" aria-hidden="true" tabindex="-1"></a>than a simple one, not more. Robustness to a wrong model is not robustness to a</span>
-<span id="cb33-386"><a href="#cb33-386" aria-hidden="true" tabindex="-1"></a>missing comparison.</span>
-<span id="cb33-387"><a href="#cb33-387" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-388"><a href="#cb33-388" aria-hidden="true" tabindex="-1"></a><span class="fu">## Weighting Alternatives</span></span>
+<span id="cb33-370"><a href="#cb33-370" aria-hidden="true" tabindex="-1"></a>When overlap is good, both approaches often give similar answers. When</span>
+<span id="cb33-371"><a href="#cb33-371" aria-hidden="true" tabindex="-1"></a>overlap is bad, both approaches become fragile. The honest choices then are to</span>
+<span id="cb33-372"><a href="#cb33-372" aria-hidden="true" tabindex="-1"></a>change the target population, to report the lack of overlap plainly, to move to</span>
+<span id="cb33-373"><a href="#cb33-373" aria-hidden="true" tabindex="-1"></a>overlap weights or another explicitly chosen target, or to trim -- accepting</span>
+<span id="cb33-374"><a href="#cb33-374" aria-hidden="true" tabindex="-1"></a>that trimming changes the estimand rather than rescuing the original one.</span>
+<span id="cb33-375"><a href="#cb33-375" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-376"><a href="#cb33-376" aria-hidden="true" tabindex="-1"></a>Doubly-robust estimators do not belong on that list. <span class="co">[</span><span class="ot">AIPW</span><span class="co">](estimation.qmd)</span> and</span>
+<span id="cb33-377"><a href="#cb33-377" aria-hidden="true" tabindex="-1"></a><span class="co">[</span><span class="ot">TMLE</span><span class="co">](nonparametric.qmd)</span> protect against misspecification of the nuisance</span>
+<span id="cb33-378"><a href="#cb33-378" aria-hidden="true" tabindex="-1"></a>models, and they still require the treatment probabilities to be bounded away</span>
+<span id="cb33-379"><a href="#cb33-379" aria-hidden="true" tabindex="-1"></a>from zero, and away from one for an ATE. Where support is genuinely missing the</span>
+<span id="cb33-380"><a href="#cb33-380" aria-hidden="true" tabindex="-1"></a>inverse weights are extreme, and a doubly-robust estimator is then less stable</span>
+<span id="cb33-381"><a href="#cb33-381" aria-hidden="true" tabindex="-1"></a>than a simple one, not more. Robustness to a wrong model is not robustness to a</span>
+<span id="cb33-382"><a href="#cb33-382" aria-hidden="true" tabindex="-1"></a>missing comparison.</span>
+<span id="cb33-383"><a href="#cb33-383" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-384"><a href="#cb33-384" aria-hidden="true" tabindex="-1"></a><span class="fu">## Weighting Alternatives</span></span>
+<span id="cb33-385"><a href="#cb33-385" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-386"><a href="#cb33-386" aria-hidden="true" tabindex="-1"></a><span class="in">`WeightIt`</span> implements several weighting methods. The companion</span>
+<span id="cb33-387"><a href="#cb33-387" aria-hidden="true" tabindex="-1"></a><span class="co">[</span><span class="ot">blog chapter on weighting</span><span class="co">](https://xiangao.github.io/blog_book/weighting-part2.html)</span></span>
+<span id="cb33-388"><a href="#cb33-388" aria-hidden="true" tabindex="-1"></a>has more detail. Here I use the same Lalonde data so the comparison is easy.</span>
 <span id="cb33-389"><a href="#cb33-389" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-390"><a href="#cb33-390" aria-hidden="true" tabindex="-1"></a><span class="in">`WeightIt`</span> implements several weighting methods. The companion</span>
-<span id="cb33-391"><a href="#cb33-391" aria-hidden="true" tabindex="-1"></a><span class="co">[</span><span class="ot">blog chapter on weighting</span><span class="co">](https://xiangao.github.io/blog_book/weighting-part2.html)</span></span>
-<span id="cb33-392"><a href="#cb33-392" aria-hidden="true" tabindex="-1"></a>has more detail. Here I use the same Lalonde data so the comparison is easy.</span>
+<span id="cb33-390"><a href="#cb33-390" aria-hidden="true" tabindex="-1"></a><span class="fu">### Inverse probability of treatment weighting (IPW)</span></span>
+<span id="cb33-391"><a href="#cb33-391" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-392"><a href="#cb33-392" aria-hidden="true" tabindex="-1"></a>We estimate the propensity score $e(X)$. For the ATT, treated observations receive weight 1 and controls receive weight $e(X)/(1-e(X))$. The weighted controls represent the treated group’s covariate distribution.</span>
 <span id="cb33-393"><a href="#cb33-393" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-394"><a href="#cb33-394" aria-hidden="true" tabindex="-1"></a><span class="fu">### Inverse probability of treatment weighting (IPW)</span></span>
-<span id="cb33-395"><a href="#cb33-395" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-396"><a href="#cb33-396" aria-hidden="true" tabindex="-1"></a>We estimate the propensity score $e(X)$. For the ATT, treated observations receive weight 1 and controls receive weight $e(X)/(1-e(X))$. The weighted controls represent the treated group’s covariate distribution.</span>
-<span id="cb33-397"><a href="#cb33-397" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-400"><a href="#cb33-400" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb33-401"><a href="#cb33-401" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: ipw-weighting</span></span>
-<span id="cb33-402"><a href="#cb33-402" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
-<span id="cb33-403"><a href="#cb33-403" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-404"><a href="#cb33-404" aria-hidden="true" tabindex="-1"></a>w_ipw <span class="ot">&lt;-</span> <span class="fu">weightit</span>(treat <span class="sc">~</span> age <span class="sc">+</span> educ <span class="sc">+</span> race <span class="sc">+</span> married <span class="sc">+</span> nodegree <span class="sc">+</span> re74 <span class="sc">+</span> re75,</span>
-<span id="cb33-405"><a href="#cb33-405" aria-hidden="true" tabindex="-1"></a>                  <span class="at">data =</span> lalonde, <span class="at">estimand =</span> <span class="st">"ATT"</span>, <span class="at">method =</span> <span class="st">"glm"</span>)</span>
-<span id="cb33-406"><a href="#cb33-406" aria-hidden="true" tabindex="-1"></a><span class="fu">bal.tab</span>(w_ipw, <span class="at">stats =</span> <span class="fu">c</span>(<span class="st">"m"</span>), <span class="at">thresholds =</span> <span class="fu">c</span>(<span class="at">m =</span> <span class="fl">0.05</span>))</span>
-<span id="cb33-407"><a href="#cb33-407" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb33-396"><a href="#cb33-396" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb33-397"><a href="#cb33-397" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: ipw-weighting</span></span>
+<span id="cb33-398"><a href="#cb33-398" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb33-399"><a href="#cb33-399" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-400"><a href="#cb33-400" aria-hidden="true" tabindex="-1"></a>w_ipw <span class="ot">&lt;-</span> <span class="fu">weightit</span>(treat <span class="sc">~</span> age <span class="sc">+</span> educ <span class="sc">+</span> race <span class="sc">+</span> married <span class="sc">+</span> nodegree <span class="sc">+</span> re74 <span class="sc">+</span> re75,</span>
+<span id="cb33-401"><a href="#cb33-401" aria-hidden="true" tabindex="-1"></a>                  <span class="at">data =</span> lalonde, <span class="at">estimand =</span> <span class="st">"ATT"</span>, <span class="at">method =</span> <span class="st">"glm"</span>)</span>
+<span id="cb33-402"><a href="#cb33-402" aria-hidden="true" tabindex="-1"></a><span class="fu">bal.tab</span>(w_ipw, <span class="at">stats =</span> <span class="fu">c</span>(<span class="st">"m"</span>), <span class="at">thresholds =</span> <span class="fu">c</span>(<span class="at">m =</span> <span class="fl">0.05</span>))</span>
+<span id="cb33-403"><a href="#cb33-403" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb33-404"><a href="#cb33-404" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-405"><a href="#cb33-405" aria-hidden="true" tabindex="-1"></a>Note the stricter 0.05 threshold from here on. IPW balances nine of ten;</span>
+<span id="cb33-406"><a href="#cb33-406" aria-hidden="true" tabindex="-1"></a><span class="in">`age`</span> fails at 0.119. The control effective sample size is 99.8 out of 429,</span>
+<span id="cb33-407"><a href="#cb33-407" aria-hidden="true" tabindex="-1"></a>better than any of the matching methods above.</span>
 <span id="cb33-408"><a href="#cb33-408" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-409"><a href="#cb33-409" aria-hidden="true" tabindex="-1"></a>Note the stricter 0.05 threshold from here on. IPW balances nine of ten;</span>
-<span id="cb33-410"><a href="#cb33-410" aria-hidden="true" tabindex="-1"></a><span class="in">`age`</span> fails at 0.119. The control effective sample size is 99.8 out of 429,</span>
-<span id="cb33-411"><a href="#cb33-411" aria-hidden="true" tabindex="-1"></a>better than any of the matching methods above.</span>
-<span id="cb33-412"><a href="#cb33-412" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-413"><a href="#cb33-413" aria-hidden="true" tabindex="-1"></a><span class="fu">### Covariate balancing propensity score (CBPS)</span></span>
+<span id="cb33-409"><a href="#cb33-409" aria-hidden="true" tabindex="-1"></a><span class="fu">### Covariate balancing propensity score (CBPS)</span></span>
+<span id="cb33-410"><a href="#cb33-410" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-411"><a href="#cb33-411" aria-hidden="true" tabindex="-1"></a>CBPS estimates the propensity score while also trying to balance covariate</span>
+<span id="cb33-412"><a href="#cb33-412" aria-hidden="true" tabindex="-1"></a>means. So the propensity-score model is not judged only by likelihood; it is</span>
+<span id="cb33-413"><a href="#cb33-413" aria-hidden="true" tabindex="-1"></a>also judged by balance.</span>
 <span id="cb33-414"><a href="#cb33-414" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-415"><a href="#cb33-415" aria-hidden="true" tabindex="-1"></a>CBPS estimates the propensity score while also trying to balance covariate</span>
-<span id="cb33-416"><a href="#cb33-416" aria-hidden="true" tabindex="-1"></a>means. So the propensity-score model is not judged only by likelihood; it is</span>
-<span id="cb33-417"><a href="#cb33-417" aria-hidden="true" tabindex="-1"></a>also judged by balance.</span>
-<span id="cb33-418"><a href="#cb33-418" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-421"><a href="#cb33-421" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb33-422"><a href="#cb33-422" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: cbps</span></span>
-<span id="cb33-423"><a href="#cb33-423" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
-<span id="cb33-424"><a href="#cb33-424" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-425"><a href="#cb33-425" aria-hidden="true" tabindex="-1"></a>w_cbps <span class="ot">&lt;-</span> <span class="fu">weightit</span>(treat <span class="sc">~</span> age <span class="sc">+</span> educ <span class="sc">+</span> race <span class="sc">+</span> married <span class="sc">+</span> nodegree <span class="sc">+</span> re74 <span class="sc">+</span> re75,</span>
-<span id="cb33-426"><a href="#cb33-426" aria-hidden="true" tabindex="-1"></a>                   <span class="at">data =</span> lalonde, <span class="at">estimand =</span> <span class="st">"ATT"</span>, <span class="at">method =</span> <span class="st">"cbps"</span>)</span>
-<span id="cb33-427"><a href="#cb33-427" aria-hidden="true" tabindex="-1"></a><span class="fu">bal.tab</span>(w_cbps, <span class="at">stats =</span> <span class="fu">c</span>(<span class="st">"m"</span>), <span class="at">thresholds =</span> <span class="fu">c</span>(<span class="at">m =</span> <span class="fl">0.05</span>))</span>
-<span id="cb33-428"><a href="#cb33-428" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb33-429"><a href="#cb33-429" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-430"><a href="#cb33-430" aria-hidden="true" tabindex="-1"></a>Every covariate mean difference is zero to three decimals, and the control</span>
-<span id="cb33-431"><a href="#cb33-431" aria-hidden="true" tabindex="-1"></a>effective sample size is 98.5.</span>
-<span id="cb33-432"><a href="#cb33-432" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-433"><a href="#cb33-433" aria-hidden="true" tabindex="-1"></a><span class="fu">### Entropy balancing</span></span>
+<span id="cb33-417"><a href="#cb33-417" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb33-418"><a href="#cb33-418" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: cbps</span></span>
+<span id="cb33-419"><a href="#cb33-419" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb33-420"><a href="#cb33-420" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-421"><a href="#cb33-421" aria-hidden="true" tabindex="-1"></a>w_cbps <span class="ot">&lt;-</span> <span class="fu">weightit</span>(treat <span class="sc">~</span> age <span class="sc">+</span> educ <span class="sc">+</span> race <span class="sc">+</span> married <span class="sc">+</span> nodegree <span class="sc">+</span> re74 <span class="sc">+</span> re75,</span>
+<span id="cb33-422"><a href="#cb33-422" aria-hidden="true" tabindex="-1"></a>                   <span class="at">data =</span> lalonde, <span class="at">estimand =</span> <span class="st">"ATT"</span>, <span class="at">method =</span> <span class="st">"cbps"</span>)</span>
+<span id="cb33-423"><a href="#cb33-423" aria-hidden="true" tabindex="-1"></a><span class="fu">bal.tab</span>(w_cbps, <span class="at">stats =</span> <span class="fu">c</span>(<span class="st">"m"</span>), <span class="at">thresholds =</span> <span class="fu">c</span>(<span class="at">m =</span> <span class="fl">0.05</span>))</span>
+<span id="cb33-424"><a href="#cb33-424" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb33-425"><a href="#cb33-425" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-426"><a href="#cb33-426" aria-hidden="true" tabindex="-1"></a>Every covariate mean difference is zero to three decimals, and the control</span>
+<span id="cb33-427"><a href="#cb33-427" aria-hidden="true" tabindex="-1"></a>effective sample size is 98.5.</span>
+<span id="cb33-428"><a href="#cb33-428" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-429"><a href="#cb33-429" aria-hidden="true" tabindex="-1"></a><span class="fu">### Entropy balancing</span></span>
+<span id="cb33-430"><a href="#cb33-430" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-431"><a href="#cb33-431" aria-hidden="true" tabindex="-1"></a>Entropy balancing chooses weights so that the weighted control group matches</span>
+<span id="cb33-432"><a href="#cb33-432" aria-hidden="true" tabindex="-1"></a>the treated group on covariate means. It is useful because the balance</span>
+<span id="cb33-433"><a href="#cb33-433" aria-hidden="true" tabindex="-1"></a>constraint is explicit.</span>
 <span id="cb33-434"><a href="#cb33-434" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-435"><a href="#cb33-435" aria-hidden="true" tabindex="-1"></a>Entropy balancing chooses weights so that the weighted control group matches</span>
-<span id="cb33-436"><a href="#cb33-436" aria-hidden="true" tabindex="-1"></a>the treated group on covariate means. It is useful because the balance</span>
-<span id="cb33-437"><a href="#cb33-437" aria-hidden="true" tabindex="-1"></a>constraint is explicit.</span>
-<span id="cb33-438"><a href="#cb33-438" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-441"><a href="#cb33-441" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb33-442"><a href="#cb33-442" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: ebal</span></span>
-<span id="cb33-443"><a href="#cb33-443" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
-<span id="cb33-444"><a href="#cb33-444" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-445"><a href="#cb33-445" aria-hidden="true" tabindex="-1"></a>w_ebal <span class="ot">&lt;-</span> <span class="fu">weightit</span>(treat <span class="sc">~</span> age <span class="sc">+</span> educ <span class="sc">+</span> race <span class="sc">+</span> married <span class="sc">+</span> nodegree <span class="sc">+</span> re74 <span class="sc">+</span> re75,</span>
-<span id="cb33-446"><a href="#cb33-446" aria-hidden="true" tabindex="-1"></a>                   <span class="at">data =</span> lalonde, <span class="at">estimand =</span> <span class="st">"ATT"</span>, <span class="at">method =</span> <span class="st">"ebal"</span>)</span>
-<span id="cb33-447"><a href="#cb33-447" aria-hidden="true" tabindex="-1"></a><span class="fu">bal.tab</span>(w_ebal, <span class="at">stats =</span> <span class="fu">c</span>(<span class="st">"m"</span>), <span class="at">thresholds =</span> <span class="fu">c</span>(<span class="at">m =</span> <span class="fl">0.05</span>))</span>
-<span id="cb33-448"><a href="#cb33-448" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb33-449"><a href="#cb33-449" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-450"><a href="#cb33-450" aria-hidden="true" tabindex="-1"></a>The standardized mean differences are essentially zero because entropy</span>
-<span id="cb33-451"><a href="#cb33-451" aria-hidden="true" tabindex="-1"></a>balancing imposes mean balance directly. The effective sample size is 98.5.</span>
-<span id="cb33-452"><a href="#cb33-452" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-453"><a href="#cb33-453" aria-hidden="true" tabindex="-1"></a>That is the same table CBPS produced, and it is not a coincidence: the two sets</span>
-<span id="cb33-454"><a href="#cb33-454" aria-hidden="true" tabindex="-1"></a>of control weights are numerically identical here, agreeing to twelve decimal</span>
-<span id="cb33-455"><a href="#cb33-455" aria-hidden="true" tabindex="-1"></a>places. Just-identified CBPS for the ATT solves the exact mean-balance moment</span>
-<span id="cb33-456"><a href="#cb33-456" aria-hidden="true" tabindex="-1"></a>conditions with a logistic link, which makes the control weights proportional</span>
-<span id="cb33-457"><a href="#cb33-457" aria-hidden="true" tabindex="-1"></a>to $\exp(x'\lambda)$. Entropy balancing minimises the Kullback-Leibler</span>
-<span id="cb33-458"><a href="#cb33-458" aria-hidden="true" tabindex="-1"></a>divergence from uniform weights subject to the same exact mean-balance</span>
-<span id="cb33-459"><a href="#cb33-459" aria-hidden="true" tabindex="-1"></a>constraints, and its solution has the same $\exp(x'\lambda)$ form. Same</span>
-<span id="cb33-460"><a href="#cb33-460" aria-hidden="true" tabindex="-1"></a>constraints, same functional form, same weights. The two methods are motivated</span>
-<span id="cb33-461"><a href="#cb33-461" aria-hidden="true" tabindex="-1"></a>differently and arrive at one answer.</span>
-<span id="cb33-462"><a href="#cb33-462" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-463"><a href="#cb33-463" aria-hidden="true" tabindex="-1"></a><span class="fu">### Energy balancing</span></span>
+<span id="cb33-437"><a href="#cb33-437" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb33-438"><a href="#cb33-438" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: ebal</span></span>
+<span id="cb33-439"><a href="#cb33-439" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb33-440"><a href="#cb33-440" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-441"><a href="#cb33-441" aria-hidden="true" tabindex="-1"></a>w_ebal <span class="ot">&lt;-</span> <span class="fu">weightit</span>(treat <span class="sc">~</span> age <span class="sc">+</span> educ <span class="sc">+</span> race <span class="sc">+</span> married <span class="sc">+</span> nodegree <span class="sc">+</span> re74 <span class="sc">+</span> re75,</span>
+<span id="cb33-442"><a href="#cb33-442" aria-hidden="true" tabindex="-1"></a>                   <span class="at">data =</span> lalonde, <span class="at">estimand =</span> <span class="st">"ATT"</span>, <span class="at">method =</span> <span class="st">"ebal"</span>)</span>
+<span id="cb33-443"><a href="#cb33-443" aria-hidden="true" tabindex="-1"></a><span class="fu">bal.tab</span>(w_ebal, <span class="at">stats =</span> <span class="fu">c</span>(<span class="st">"m"</span>), <span class="at">thresholds =</span> <span class="fu">c</span>(<span class="at">m =</span> <span class="fl">0.05</span>))</span>
+<span id="cb33-444"><a href="#cb33-444" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb33-445"><a href="#cb33-445" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-446"><a href="#cb33-446" aria-hidden="true" tabindex="-1"></a>The standardized mean differences are essentially zero because entropy</span>
+<span id="cb33-447"><a href="#cb33-447" aria-hidden="true" tabindex="-1"></a>balancing imposes mean balance directly. The effective sample size is 98.5.</span>
+<span id="cb33-448"><a href="#cb33-448" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-449"><a href="#cb33-449" aria-hidden="true" tabindex="-1"></a>That is the same table CBPS produced, and it is not a coincidence: the two sets</span>
+<span id="cb33-450"><a href="#cb33-450" aria-hidden="true" tabindex="-1"></a>of control weights are numerically identical here, agreeing to twelve decimal</span>
+<span id="cb33-451"><a href="#cb33-451" aria-hidden="true" tabindex="-1"></a>places. Just-identified CBPS for the ATT solves the exact mean-balance moment</span>
+<span id="cb33-452"><a href="#cb33-452" aria-hidden="true" tabindex="-1"></a>conditions with a logistic link, which makes the control weights proportional</span>
+<span id="cb33-453"><a href="#cb33-453" aria-hidden="true" tabindex="-1"></a>to $\exp(x'\lambda)$. Entropy balancing minimises the Kullback-Leibler</span>
+<span id="cb33-454"><a href="#cb33-454" aria-hidden="true" tabindex="-1"></a>divergence from uniform weights subject to the same exact mean-balance</span>
+<span id="cb33-455"><a href="#cb33-455" aria-hidden="true" tabindex="-1"></a>constraints, and its solution has the same $\exp(x'\lambda)$ form. Same</span>
+<span id="cb33-456"><a href="#cb33-456" aria-hidden="true" tabindex="-1"></a>constraints, same functional form, same weights. The two methods are motivated</span>
+<span id="cb33-457"><a href="#cb33-457" aria-hidden="true" tabindex="-1"></a>differently and arrive at one answer.</span>
+<span id="cb33-458"><a href="#cb33-458" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-459"><a href="#cb33-459" aria-hidden="true" tabindex="-1"></a><span class="fu">### Energy balancing</span></span>
+<span id="cb33-460"><a href="#cb33-460" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-461"><a href="#cb33-461" aria-hidden="true" tabindex="-1"></a>Energy balancing targets the whole covariate distribution, not just means.</span>
+<span id="cb33-462"><a href="#cb33-462" aria-hidden="true" tabindex="-1"></a>It is more ambitious than entropy balancing, and usually more computationally</span>
+<span id="cb33-463"><a href="#cb33-463" aria-hidden="true" tabindex="-1"></a>expensive.</span>
 <span id="cb33-464"><a href="#cb33-464" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-465"><a href="#cb33-465" aria-hidden="true" tabindex="-1"></a>Energy balancing targets the whole covariate distribution, not just means.</span>
-<span id="cb33-466"><a href="#cb33-466" aria-hidden="true" tabindex="-1"></a>It is more ambitious than entropy balancing, and usually more computationally</span>
-<span id="cb33-467"><a href="#cb33-467" aria-hidden="true" tabindex="-1"></a>expensive.</span>
-<span id="cb33-468"><a href="#cb33-468" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-471"><a href="#cb33-471" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb33-472"><a href="#cb33-472" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: energy</span></span>
-<span id="cb33-473"><a href="#cb33-473" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
-<span id="cb33-474"><a href="#cb33-474" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-475"><a href="#cb33-475" aria-hidden="true" tabindex="-1"></a>w_energy <span class="ot">&lt;-</span> <span class="fu">weightit</span>(treat <span class="sc">~</span> age <span class="sc">+</span> educ <span class="sc">+</span> race <span class="sc">+</span> married <span class="sc">+</span> nodegree <span class="sc">+</span> re74 <span class="sc">+</span> re75,</span>
-<span id="cb33-476"><a href="#cb33-476" aria-hidden="true" tabindex="-1"></a>                     <span class="at">data =</span> lalonde, <span class="at">estimand =</span> <span class="st">"ATT"</span>, <span class="at">method =</span> <span class="st">"energy"</span>)</span>
-<span id="cb33-477"><a href="#cb33-477" aria-hidden="true" tabindex="-1"></a><span class="fu">bal.tab</span>(w_energy, <span class="at">stats =</span> <span class="fu">c</span>(<span class="st">"m"</span>), <span class="at">thresholds =</span> <span class="fu">c</span>(<span class="at">m =</span> <span class="fl">0.05</span>))</span>
-<span id="cb33-478"><a href="#cb33-478" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb33-479"><a href="#cb33-479" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-480"><a href="#cb33-480" aria-hidden="true" tabindex="-1"></a>All nine contrasts pass, the largest being <span class="in">`re75`</span> at 0.023 --- close to zero</span>
-<span id="cb33-481"><a href="#cb33-481" aria-hidden="true" tabindex="-1"></a>but not exactly zero, because energy balancing does not impose mean balance as</span>
-<span id="cb33-482"><a href="#cb33-482" aria-hidden="true" tabindex="-1"></a>a constraint. The control effective sample size is 41.8, less than half of</span>
-<span id="cb33-483"><a href="#cb33-483" aria-hidden="true" tabindex="-1"></a>entropy balancing's 98.5. That is the price of targeting the whole covariate</span>
-<span id="cb33-484"><a href="#cb33-484" aria-hidden="true" tabindex="-1"></a>distribution rather than its means.</span>
-<span id="cb33-485"><a href="#cb33-485" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-486"><a href="#cb33-486" aria-hidden="true" tabindex="-1"></a><span class="fu">### Estimation with weighted-aware regression</span></span>
-<span id="cb33-487"><a href="#cb33-487" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-488"><a href="#cb33-488" aria-hidden="true" tabindex="-1"></a>After computing weights, use <span class="in">`lm_weightit()`</span> instead of plain <span class="in">`lm`</span> if we</span>
-<span id="cb33-489"><a href="#cb33-489" aria-hidden="true" tabindex="-1"></a>want standard errors that account for the estimated weights.</span>
-<span id="cb33-490"><a href="#cb33-490" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-493"><a href="#cb33-493" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb33-494"><a href="#cb33-494" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: lm-weightit</span></span>
-<span id="cb33-495"><a href="#cb33-495" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
-<span id="cb33-496"><a href="#cb33-496" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-497"><a href="#cb33-497" aria-hidden="true" tabindex="-1"></a>fit_ebal <span class="ot">&lt;-</span> <span class="fu">lm_weightit</span>(</span>
-<span id="cb33-498"><a href="#cb33-498" aria-hidden="true" tabindex="-1"></a>  re78 <span class="sc">~</span> treat <span class="sc">*</span> (age <span class="sc">+</span> educ <span class="sc">+</span> race <span class="sc">+</span> married <span class="sc">+</span> nodegree <span class="sc">+</span> re74 <span class="sc">+</span> re75),</span>
-<span id="cb33-499"><a href="#cb33-499" aria-hidden="true" tabindex="-1"></a>  <span class="at">data     =</span> lalonde,</span>
-<span id="cb33-500"><a href="#cb33-500" aria-hidden="true" tabindex="-1"></a>  <span class="at">weightit =</span> w_ebal</span>
-<span id="cb33-501"><a href="#cb33-501" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb33-467"><a href="#cb33-467" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb33-468"><a href="#cb33-468" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: energy</span></span>
+<span id="cb33-469"><a href="#cb33-469" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb33-470"><a href="#cb33-470" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-471"><a href="#cb33-471" aria-hidden="true" tabindex="-1"></a>w_energy <span class="ot">&lt;-</span> <span class="fu">weightit</span>(treat <span class="sc">~</span> age <span class="sc">+</span> educ <span class="sc">+</span> race <span class="sc">+</span> married <span class="sc">+</span> nodegree <span class="sc">+</span> re74 <span class="sc">+</span> re75,</span>
+<span id="cb33-472"><a href="#cb33-472" aria-hidden="true" tabindex="-1"></a>                     <span class="at">data =</span> lalonde, <span class="at">estimand =</span> <span class="st">"ATT"</span>, <span class="at">method =</span> <span class="st">"energy"</span>)</span>
+<span id="cb33-473"><a href="#cb33-473" aria-hidden="true" tabindex="-1"></a><span class="fu">bal.tab</span>(w_energy, <span class="at">stats =</span> <span class="fu">c</span>(<span class="st">"m"</span>), <span class="at">thresholds =</span> <span class="fu">c</span>(<span class="at">m =</span> <span class="fl">0.05</span>))</span>
+<span id="cb33-474"><a href="#cb33-474" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb33-475"><a href="#cb33-475" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-476"><a href="#cb33-476" aria-hidden="true" tabindex="-1"></a>All nine contrasts pass, the largest being <span class="in">`re75`</span> at 0.023 --- close to zero</span>
+<span id="cb33-477"><a href="#cb33-477" aria-hidden="true" tabindex="-1"></a>but not exactly zero, because energy balancing does not impose mean balance as</span>
+<span id="cb33-478"><a href="#cb33-478" aria-hidden="true" tabindex="-1"></a>a constraint. The control effective sample size is 41.8, less than half of</span>
+<span id="cb33-479"><a href="#cb33-479" aria-hidden="true" tabindex="-1"></a>entropy balancing's 98.5. That is the price of targeting the whole covariate</span>
+<span id="cb33-480"><a href="#cb33-480" aria-hidden="true" tabindex="-1"></a>distribution rather than its means.</span>
+<span id="cb33-481"><a href="#cb33-481" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-482"><a href="#cb33-482" aria-hidden="true" tabindex="-1"></a><span class="fu">### Estimation with weighted-aware regression</span></span>
+<span id="cb33-483"><a href="#cb33-483" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-484"><a href="#cb33-484" aria-hidden="true" tabindex="-1"></a>After computing weights, use <span class="in">`lm_weightit()`</span> instead of plain <span class="in">`lm`</span> if we</span>
+<span id="cb33-485"><a href="#cb33-485" aria-hidden="true" tabindex="-1"></a>want standard errors that account for the estimated weights.</span>
+<span id="cb33-486"><a href="#cb33-486" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-489"><a href="#cb33-489" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb33-490"><a href="#cb33-490" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: lm-weightit</span></span>
+<span id="cb33-491"><a href="#cb33-491" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb33-492"><a href="#cb33-492" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-493"><a href="#cb33-493" aria-hidden="true" tabindex="-1"></a>fit_ebal <span class="ot">&lt;-</span> <span class="fu">lm_weightit</span>(</span>
+<span id="cb33-494"><a href="#cb33-494" aria-hidden="true" tabindex="-1"></a>  re78 <span class="sc">~</span> treat <span class="sc">*</span> (age <span class="sc">+</span> educ <span class="sc">+</span> race <span class="sc">+</span> married <span class="sc">+</span> nodegree <span class="sc">+</span> re74 <span class="sc">+</span> re75),</span>
+<span id="cb33-495"><a href="#cb33-495" aria-hidden="true" tabindex="-1"></a>  <span class="at">data     =</span> lalonde,</span>
+<span id="cb33-496"><a href="#cb33-496" aria-hidden="true" tabindex="-1"></a>  <span class="at">weightit =</span> w_ebal</span>
+<span id="cb33-497"><a href="#cb33-497" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb33-498"><a href="#cb33-498" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-499"><a href="#cb33-499" aria-hidden="true" tabindex="-1"></a><span class="fu">avg_comparisons</span>(fit_ebal, <span class="at">variables =</span> <span class="st">"treat"</span>,</span>
+<span id="cb33-500"><a href="#cb33-500" aria-hidden="true" tabindex="-1"></a>                <span class="at">newdata =</span> <span class="fu">subset</span>(lalonde, treat <span class="sc">==</span> <span class="dv">1</span>))   <span class="co"># ATT</span></span>
+<span id="cb33-501"><a href="#cb33-501" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb33-502"><a href="#cb33-502" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-503"><a href="#cb33-503" aria-hidden="true" tabindex="-1"></a><span class="fu">avg_comparisons</span>(fit_ebal, <span class="at">variables =</span> <span class="st">"treat"</span>,</span>
-<span id="cb33-504"><a href="#cb33-504" aria-hidden="true" tabindex="-1"></a>                <span class="at">newdata =</span> <span class="fu">subset</span>(lalonde, treat <span class="sc">==</span> <span class="dv">1</span>))   <span class="co"># ATT</span></span>
-<span id="cb33-505"><a href="#cb33-505" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb33-506"><a href="#cb33-506" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-507"><a href="#cb33-507" aria-hidden="true" tabindex="-1"></a>The entropy-balanced ATT is \$1,273 with a sandwich standard error of \$770,</span>
-<span id="cb33-508"><a href="#cb33-508" aria-hidden="true" tabindex="-1"></a>a 95% interval of $<span class="co">[</span><span class="ot">-236, 2783</span><span class="co">]</span>$, and $p = 0.098$. The interval includes zero.</span>
-<span id="cb33-509"><a href="#cb33-509" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-510"><a href="#cb33-510" aria-hidden="true" tabindex="-1"></a><span class="fu">### When to use each weighting method</span></span>
-<span id="cb33-511"><a href="#cb33-511" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-512"><a href="#cb33-512" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Method <span class="pp">|</span> Strengths <span class="pp">|</span> Weaknesses <span class="pp">|</span></span>
-<span id="cb33-513"><a href="#cb33-513" aria-hidden="true" tabindex="-1"></a><span class="pp">|---|---|---|</span></span>
-<span id="cb33-514"><a href="#cb33-514" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **IPW** (glm) <span class="pp">|</span> Familiar; well-studied <span class="pp">|</span> Sensitive to PS misspecification; extreme weights <span class="pp">|</span></span>
-<span id="cb33-515"><a href="#cb33-515" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **CBPS** <span class="pp">|</span> Balance-constrained PS; robust to model misspecification <span class="pp">|</span> Slower; can fail with many covariates <span class="pp">|</span></span>
-<span id="cb33-516"><a href="#cb33-516" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **Entropy balancing** <span class="pp">|</span> Exact mean balance; doubly robust for the ATT under the conditions below <span class="pp">|</span> Balances means only, not distributions <span class="pp">|</span></span>
-<span id="cb33-517"><a href="#cb33-517" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **Energy balancing** <span class="pp">|</span> Balances entire distribution <span class="pp">|</span> Computationally heavier; less mature theory <span class="pp">|</span></span>
-<span id="cb33-518"><a href="#cb33-518" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-519"><a href="#cb33-519" aria-hidden="true" tabindex="-1"></a>The double-robustness claim for entropy balancing is conditional, not automatic. @zhao-percival-2017 show the ATT estimator is consistent if *either* the outcome regression is linear in the balanced moment functions *or* the treatment log odds are linear in them. Exact balance on a chosen set of moments is what delivers that pair of models; it is not double robustness against arbitrary misspecification, and balancing means leaves any dependence on higher moments unconstrained.</span>
+<span id="cb33-503"><a href="#cb33-503" aria-hidden="true" tabindex="-1"></a>The entropy-balanced ATT is \$1,273 with a sandwich standard error of \$770,</span>
+<span id="cb33-504"><a href="#cb33-504" aria-hidden="true" tabindex="-1"></a>a 95% interval of $<span class="co">[</span><span class="ot">-236, 2783</span><span class="co">]</span>$, and $p = 0.098$. The interval includes zero.</span>
+<span id="cb33-505"><a href="#cb33-505" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-506"><a href="#cb33-506" aria-hidden="true" tabindex="-1"></a><span class="fu">### When to use each weighting method</span></span>
+<span id="cb33-507"><a href="#cb33-507" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-508"><a href="#cb33-508" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Method <span class="pp">|</span> Strengths <span class="pp">|</span> Weaknesses <span class="pp">|</span></span>
+<span id="cb33-509"><a href="#cb33-509" aria-hidden="true" tabindex="-1"></a><span class="pp">|---|---|---|</span></span>
+<span id="cb33-510"><a href="#cb33-510" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **IPW** (glm) <span class="pp">|</span> Familiar; well-studied <span class="pp">|</span> Sensitive to PS misspecification; extreme weights <span class="pp">|</span></span>
+<span id="cb33-511"><a href="#cb33-511" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **CBPS** <span class="pp">|</span> Balance-constrained PS; robust to model misspecification <span class="pp">|</span> Slower; can fail with many covariates <span class="pp">|</span></span>
+<span id="cb33-512"><a href="#cb33-512" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **Entropy balancing** <span class="pp">|</span> Exact mean balance; doubly robust for the ATT under the conditions below <span class="pp">|</span> Balances means only, not distributions <span class="pp">|</span></span>
+<span id="cb33-513"><a href="#cb33-513" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **Energy balancing** <span class="pp">|</span> Balances entire distribution <span class="pp">|</span> Computationally heavier; less mature theory <span class="pp">|</span></span>
+<span id="cb33-514"><a href="#cb33-514" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-515"><a href="#cb33-515" aria-hidden="true" tabindex="-1"></a>The double-robustness claim for entropy balancing is conditional, not automatic. @zhao-percival-2017 show the ATT estimator is consistent if *either* the outcome regression is linear in the balanced moment functions *or* the treatment log odds are linear in them. Exact balance on a chosen set of moments is what delivers that pair of models; it is not double robustness against arbitrary misspecification, and balancing means leaves any dependence on higher moments unconstrained.</span>
+<span id="cb33-516"><a href="#cb33-516" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-517"><a href="#cb33-517" aria-hidden="true" tabindex="-1"></a>For applied work, entropy balancing is often a good default because it is</span>
+<span id="cb33-518"><a href="#cb33-518" aria-hidden="true" tabindex="-1"></a>simple and the balance diagnostics are easy to explain. Energy balancing is</span>
+<span id="cb33-519"><a href="#cb33-519" aria-hidden="true" tabindex="-1"></a>useful when matching the whole covariate distribution is important.</span>
 <span id="cb33-520"><a href="#cb33-520" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-521"><a href="#cb33-521" aria-hidden="true" tabindex="-1"></a>For applied work, entropy balancing is often a good default because it is</span>
-<span id="cb33-522"><a href="#cb33-522" aria-hidden="true" tabindex="-1"></a>simple and the balance diagnostics are easy to explain. Energy balancing is</span>
-<span id="cb33-523"><a href="#cb33-523" aria-hidden="true" tabindex="-1"></a>useful when matching the whole covariate distribution is important.</span>
-<span id="cb33-524"><a href="#cb33-524" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-525"><a href="#cb33-525" aria-hidden="true" tabindex="-1"></a><span class="fu">### Comparing matching to weighting</span></span>
-<span id="cb33-526"><a href="#cb33-526" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-527"><a href="#cb33-527" aria-hidden="true" tabindex="-1"></a>The matching and weighting examples here target the same ATT, so put the two</span>
-<span id="cb33-528"><a href="#cb33-528" aria-hidden="true" tabindex="-1"></a>estimates next to each other rather than reporting whichever came last:</span>
-<span id="cb33-529"><a href="#cb33-529" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-532"><a href="#cb33-532" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb33-533"><a href="#cb33-533" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: compare-methods</span></span>
-<span id="cb33-534"><a href="#cb33-534" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
-<span id="cb33-535"><a href="#cb33-535" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-536"><a href="#cb33-536" aria-hidden="true" tabindex="-1"></a>cmp <span class="ot">&lt;-</span> <span class="fu">rbind</span>(</span>
+<span id="cb33-521"><a href="#cb33-521" aria-hidden="true" tabindex="-1"></a><span class="fu">### Comparing matching to weighting</span></span>
+<span id="cb33-522"><a href="#cb33-522" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-523"><a href="#cb33-523" aria-hidden="true" tabindex="-1"></a>The matching and weighting examples here target the same ATT, so put the two</span>
+<span id="cb33-524"><a href="#cb33-524" aria-hidden="true" tabindex="-1"></a>estimates next to each other rather than reporting whichever came last:</span>
+<span id="cb33-525"><a href="#cb33-525" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-528"><a href="#cb33-528" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb33-529"><a href="#cb33-529" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: compare-methods</span></span>
+<span id="cb33-530"><a href="#cb33-530" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb33-531"><a href="#cb33-531" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-532"><a href="#cb33-532" aria-hidden="true" tabindex="-1"></a>cmp <span class="ot">&lt;-</span> <span class="fu">rbind</span>(</span>
+<span id="cb33-533"><a href="#cb33-533" aria-hidden="true" tabindex="-1"></a>  <span class="fu">transform</span>(<span class="fu">as.data.frame</span>(</span>
+<span id="cb33-534"><a href="#cb33-534" aria-hidden="true" tabindex="-1"></a>    <span class="fu">avg_comparisons</span>(fit, <span class="at">variables =</span> <span class="st">"treat"</span>, <span class="at">vcov =</span> <span class="sc">~</span>subclass,</span>
+<span id="cb33-535"><a href="#cb33-535" aria-hidden="true" tabindex="-1"></a>                    <span class="at">newdata =</span> <span class="fu">subset</span>(m.data, treat <span class="sc">==</span> <span class="dv">1</span>))),</span>
+<span id="cb33-536"><a href="#cb33-536" aria-hidden="true" tabindex="-1"></a>    <span class="at">method =</span> <span class="st">"Full matching (subclass-clustered SE)"</span>),</span>
 <span id="cb33-537"><a href="#cb33-537" aria-hidden="true" tabindex="-1"></a>  <span class="fu">transform</span>(<span class="fu">as.data.frame</span>(</span>
-<span id="cb33-538"><a href="#cb33-538" aria-hidden="true" tabindex="-1"></a>    <span class="fu">avg_comparisons</span>(fit, <span class="at">variables =</span> <span class="st">"treat"</span>, <span class="at">vcov =</span> <span class="sc">~</span>subclass,</span>
-<span id="cb33-539"><a href="#cb33-539" aria-hidden="true" tabindex="-1"></a>                    <span class="at">newdata =</span> <span class="fu">subset</span>(m.data, treat <span class="sc">==</span> <span class="dv">1</span>))),</span>
-<span id="cb33-540"><a href="#cb33-540" aria-hidden="true" tabindex="-1"></a>    <span class="at">method =</span> <span class="st">"Full matching (subclass-clustered SE)"</span>),</span>
-<span id="cb33-541"><a href="#cb33-541" aria-hidden="true" tabindex="-1"></a>  <span class="fu">transform</span>(<span class="fu">as.data.frame</span>(</span>
-<span id="cb33-542"><a href="#cb33-542" aria-hidden="true" tabindex="-1"></a>    <span class="fu">avg_comparisons</span>(fit_ebal, <span class="at">variables =</span> <span class="st">"treat"</span>,</span>
-<span id="cb33-543"><a href="#cb33-543" aria-hidden="true" tabindex="-1"></a>                    <span class="at">newdata =</span> <span class="fu">subset</span>(lalonde, treat <span class="sc">==</span> <span class="dv">1</span>))),</span>
-<span id="cb33-544"><a href="#cb33-544" aria-hidden="true" tabindex="-1"></a>    <span class="at">method =</span> <span class="st">"Entropy balancing (sandwich SE)"</span>)</span>
-<span id="cb33-545"><a href="#cb33-545" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb33-546"><a href="#cb33-546" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-547"><a href="#cb33-547" aria-hidden="true" tabindex="-1"></a>cmp[, <span class="fu">c</span>(<span class="st">"method"</span>, <span class="st">"estimate"</span>, <span class="st">"std.error"</span>, <span class="st">"conf.low"</span>, <span class="st">"conf.high"</span>, <span class="st">"p.value"</span>)] <span class="sc">|&gt;</span></span>
-<span id="cb33-548"><a href="#cb33-548" aria-hidden="true" tabindex="-1"></a>  knitr<span class="sc">::</span><span class="fu">kable</span>(<span class="at">digits =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">3</span>),</span>
-<span id="cb33-549"><a href="#cb33-549" aria-hidden="true" tabindex="-1"></a>               <span class="at">caption =</span> <span class="st">"Two routes to the same ATT on the Lalonde data"</span>)</span>
-<span id="cb33-550"><a href="#cb33-550" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb33-551"><a href="#cb33-551" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-552"><a href="#cb33-552" aria-hidden="true" tabindex="-1"></a>The estimates differ by 704 dollars. The full-matching interval excludes zero and the entropy-balancing interval includes it. Entropy balancing matches the covariate means to rounding and gives the wider interval. To assess whether the estimates themselves differ, we would need their joint sampling variation.</span>
-<span id="cb33-553"><a href="#cb33-553" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-554"><a href="#cb33-554" aria-hidden="true" tabindex="-1"></a>This is model dependence, not a bug in either method. In an applied paper I would</span>
-<span id="cb33-555"><a href="#cb33-555" aria-hidden="true" tabindex="-1"></a>report balance for each method, not just the final coefficient, and I would report</span>
-<span id="cb33-556"><a href="#cb33-556" aria-hidden="true" tabindex="-1"></a>both estimates. If several reasonable methods give similar balance and similar</span>
-<span id="cb33-557"><a href="#cb33-557" aria-hidden="true" tabindex="-1"></a>estimates, the result is more credible. If they differ sharply, as here, the</span>
-<span id="cb33-558"><a href="#cb33-558" aria-hidden="true" tabindex="-1"></a>problem is usually weak overlap or model dependence, and the honest summary says</span>
-<span id="cb33-559"><a href="#cb33-559" aria-hidden="true" tabindex="-1"></a>so instead of picking the number that crosses the significance line.</span>
+<span id="cb33-538"><a href="#cb33-538" aria-hidden="true" tabindex="-1"></a>    <span class="fu">avg_comparisons</span>(fit_ebal, <span class="at">variables =</span> <span class="st">"treat"</span>,</span>
+<span id="cb33-539"><a href="#cb33-539" aria-hidden="true" tabindex="-1"></a>                    <span class="at">newdata =</span> <span class="fu">subset</span>(lalonde, treat <span class="sc">==</span> <span class="dv">1</span>))),</span>
+<span id="cb33-540"><a href="#cb33-540" aria-hidden="true" tabindex="-1"></a>    <span class="at">method =</span> <span class="st">"Entropy balancing (sandwich SE)"</span>)</span>
+<span id="cb33-541"><a href="#cb33-541" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb33-542"><a href="#cb33-542" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-543"><a href="#cb33-543" aria-hidden="true" tabindex="-1"></a>cmp[, <span class="fu">c</span>(<span class="st">"method"</span>, <span class="st">"estimate"</span>, <span class="st">"std.error"</span>, <span class="st">"conf.low"</span>, <span class="st">"conf.high"</span>, <span class="st">"p.value"</span>)] <span class="sc">|&gt;</span></span>
+<span id="cb33-544"><a href="#cb33-544" aria-hidden="true" tabindex="-1"></a>  knitr<span class="sc">::</span><span class="fu">kable</span>(<span class="at">digits =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">3</span>),</span>
+<span id="cb33-545"><a href="#cb33-545" aria-hidden="true" tabindex="-1"></a>               <span class="at">caption =</span> <span class="st">"Two routes to the same ATT on the Lalonde data"</span>)</span>
+<span id="cb33-546"><a href="#cb33-546" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb33-547"><a href="#cb33-547" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-548"><a href="#cb33-548" aria-hidden="true" tabindex="-1"></a>The estimates differ by 704 dollars. The full-matching interval excludes zero and the entropy-balancing interval includes it. Entropy balancing matches the covariate means to rounding and gives the wider interval. To assess whether the estimates themselves differ, we would need their joint sampling variation.</span>
+<span id="cb33-549"><a href="#cb33-549" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-550"><a href="#cb33-550" aria-hidden="true" tabindex="-1"></a>This is model dependence, not a bug in either method. In an applied paper I would</span>
+<span id="cb33-551"><a href="#cb33-551" aria-hidden="true" tabindex="-1"></a>report balance for each method, not just the final coefficient, and I would report</span>
+<span id="cb33-552"><a href="#cb33-552" aria-hidden="true" tabindex="-1"></a>both estimates. If several reasonable methods give similar balance and similar</span>
+<span id="cb33-553"><a href="#cb33-553" aria-hidden="true" tabindex="-1"></a>estimates, the result is more credible. If they differ sharply, as here, the</span>
+<span id="cb33-554"><a href="#cb33-554" aria-hidden="true" tabindex="-1"></a>problem is usually weak overlap or model dependence, and the honest summary says</span>
+<span id="cb33-555"><a href="#cb33-555" aria-hidden="true" tabindex="-1"></a>so instead of picking the number that crosses the significance line.</span>
+<span id="cb33-556"><a href="#cb33-556" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-557"><a href="#cb33-557" aria-hidden="true" tabindex="-1"></a>For more details on <span class="in">`MatchIt`</span> and the Stata <span class="in">`teffects`</span> commands, see the</span>
+<span id="cb33-558"><a href="#cb33-558" aria-hidden="true" tabindex="-1"></a><span class="co">[</span><span class="ot">matching blog chapter</span><span class="co">](https://xiangao.github.io/blog_book/matching-part1.html)</span></span>
+<span id="cb33-559"><a href="#cb33-559" aria-hidden="true" tabindex="-1"></a>and <span class="co">[</span><span class="ot">treatment-effects in Stata</span><span class="co">](https://xiangao.github.io/blog_book/treatment-matching.html)</span>.</span>
 <span id="cb33-560"><a href="#cb33-560" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-561"><a href="#cb33-561" aria-hidden="true" tabindex="-1"></a>For more details on <span class="in">`MatchIt`</span> and the Stata <span class="in">`teffects`</span> commands, see the</span>
-<span id="cb33-562"><a href="#cb33-562" aria-hidden="true" tabindex="-1"></a><span class="co">[</span><span class="ot">matching blog chapter</span><span class="co">](https://xiangao.github.io/blog_book/matching-part1.html)</span></span>
-<span id="cb33-563"><a href="#cb33-563" aria-hidden="true" tabindex="-1"></a>and <span class="co">[</span><span class="ot">treatment-effects in Stata</span><span class="co">](https://xiangao.github.io/blog_book/treatment-matching.html)</span>.</span>
-<span id="cb33-564"><a href="#cb33-564" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-565"><a href="#cb33-565" aria-hidden="true" tabindex="-1"></a><span class="fu">## Matching, weighting, and direct estimation</span></span>
-<span id="cb33-566"><a href="#cb33-566" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-567"><a href="#cb33-567" aria-hidden="true" tabindex="-1"></a>The estimation chapter estimated a treatment effect by regression adjustment,</span>
-<span id="cb33-568"><a href="#cb33-568" aria-hidden="true" tabindex="-1"></a>IPW, AIPW and IPWRA. This chapter estimated one by matching and by four</span>
-<span id="cb33-569"><a href="#cb33-569" aria-hidden="true" tabindex="-1"></a>weighting methods. Those are not two families of estimators. They are one</span>
-<span id="cb33-570"><a href="#cb33-570" aria-hidden="true" tabindex="-1"></a>estimand and several ways of building it, and it is worth saying how they line</span>
-<span id="cb33-571"><a href="#cb33-571" aria-hidden="true" tabindex="-1"></a>up.</span>
-<span id="cb33-572"><a href="#cb33-572" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-573"><a href="#cb33-573" aria-hidden="true" tabindex="-1"></a>The ATT is</span>
+<span id="cb33-561"><a href="#cb33-561" aria-hidden="true" tabindex="-1"></a><span class="fu">## Matching, weighting, and direct estimation</span></span>
+<span id="cb33-562"><a href="#cb33-562" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-563"><a href="#cb33-563" aria-hidden="true" tabindex="-1"></a>The estimation chapter estimated a treatment effect by regression adjustment,</span>
+<span id="cb33-564"><a href="#cb33-564" aria-hidden="true" tabindex="-1"></a>IPW, AIPW and IPWRA. This chapter estimated one by matching and by four</span>
+<span id="cb33-565"><a href="#cb33-565" aria-hidden="true" tabindex="-1"></a>weighting methods. Those are not two families of estimators. They are one</span>
+<span id="cb33-566"><a href="#cb33-566" aria-hidden="true" tabindex="-1"></a>estimand and several ways of building it, and it is worth saying how they line</span>
+<span id="cb33-567"><a href="#cb33-567" aria-hidden="true" tabindex="-1"></a>up.</span>
+<span id="cb33-568"><a href="#cb33-568" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-569"><a href="#cb33-569" aria-hidden="true" tabindex="-1"></a>The ATT is</span>
+<span id="cb33-570"><a href="#cb33-570" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-571"><a href="#cb33-571" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb33-572"><a href="#cb33-572" aria-hidden="true" tabindex="-1"></a>\tau_{ATT} = E<span class="co">[</span><span class="ot">Y \mid W = 1</span><span class="co">]</span> - E_{X \mid W = 1}\bigl<span class="co">[</span><span class="ot">\, E[Y \mid W = 0, X] \,\bigr</span><span class="co">]</span>.</span>
+<span id="cb33-573"><a href="#cb33-573" aria-hidden="true" tabindex="-1"></a>$$ {#eq-matching-att-routes}</span>
 <span id="cb33-574"><a href="#cb33-574" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-575"><a href="#cb33-575" aria-hidden="true" tabindex="-1"></a>$$</span>
-<span id="cb33-576"><a href="#cb33-576" aria-hidden="true" tabindex="-1"></a>\tau_{ATT} = E<span class="co">[</span><span class="ot">Y \mid W = 1</span><span class="co">]</span> - E_{X \mid W = 1}\bigl<span class="co">[</span><span class="ot">\, E[Y \mid W = 0, X] \,\bigr</span><span class="co">]</span>.</span>
-<span id="cb33-577"><a href="#cb33-577" aria-hidden="true" tabindex="-1"></a>$$ {#eq-matching-att-routes}</span>
-<span id="cb33-578"><a href="#cb33-578" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-579"><a href="#cb33-579" aria-hidden="true" tabindex="-1"></a>The first term is observed. It is the mean outcome among the treated. The</span>
-<span id="cb33-580"><a href="#cb33-580" aria-hidden="true" tabindex="-1"></a>second term is not observed. It is the mean outcome the treated would have had</span>
-<span id="cb33-581"><a href="#cb33-581" aria-hidden="true" tabindex="-1"></a>untreated, averaged over the covariate distribution of the treated. Every</span>
-<span id="cb33-582"><a href="#cb33-582" aria-hidden="true" tabindex="-1"></a>method in both chapters is a way of forming that second term, and every one of</span>
-<span id="cb33-583"><a href="#cb33-583" aria-hidden="true" tabindex="-1"></a>them ends up as a weighted average of control outcomes,</span>
-<span id="cb33-584"><a href="#cb33-584" aria-hidden="true" tabindex="-1"></a>$\sum_{i: W_i = 0} w_i Y_i$. What differs is where the weights come from.</span>
-<span id="cb33-585"><a href="#cb33-585" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-586"><a href="#cb33-586" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Route <span class="pp">|</span> What is modelled <span class="pp">|</span> Weight on control $i$ <span class="pp">|</span></span>
-<span id="cb33-587"><a href="#cb33-587" aria-hidden="true" tabindex="-1"></a><span class="pp">|---|---|---|</span></span>
-<span id="cb33-588"><a href="#cb33-588" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Regression adjustment <span class="pp">|</span> the outcome, $\mu_0(x) = E<span class="co">[</span><span class="ot">Y \mid W=0, X=x</span><span class="co">]</span>$ <span class="pp">|</span> implicit in the fitted values used to predict at treated $x$ <span class="pp">|</span></span>
-<span id="cb33-589"><a href="#cb33-589" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> IPW <span class="pp">|</span> the propensity score $\pi(x)$ <span class="pp">|</span> the odds $\pi(x_i)/(1-\pi(x_i))$ <span class="pp">|</span></span>
-<span id="cb33-590"><a href="#cb33-590" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Matching <span class="pp">|</span> neither; a distance rule <span class="pp">|</span> 0 if unmatched, else 1, the number of times reused, or the subclass ratio <span class="pp">|</span></span>
-<span id="cb33-591"><a href="#cb33-591" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Entropy, CBPS, energy balancing <span class="pp">|</span> the weights themselves <span class="pp">|</span> whatever satisfies the balance constraints <span class="pp">|</span></span>
-<span id="cb33-592"><a href="#cb33-592" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> AIPW <span class="pp">|</span> both <span class="pp">|</span> the odds, applied to the residual $Y - \hat\mu_0(X)$ <span class="pp">|</span></span>
-<span id="cb33-593"><a href="#cb33-593" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-594"><a href="#cb33-594" aria-hidden="true" tabindex="-1"></a>Weighting is IPW. That is the second row, and <span class="in">`weightit`</span> with</span>
-<span id="cb33-595"><a href="#cb33-595" aria-hidden="true" tabindex="-1"></a><span class="in">`estimand = "ATT"`</span> and <span class="in">`method = "glm"`</span> returns exactly those odds. CBPS,</span>
-<span id="cb33-596"><a href="#cb33-596" aria-hidden="true" tabindex="-1"></a>entropy balancing and energy balancing do not change the estimator. They</span>
-<span id="cb33-597"><a href="#cb33-597" aria-hidden="true" tabindex="-1"></a>change how the weights are found. IPW fits $\pi$ by maximum likelihood and</span>
-<span id="cb33-598"><a href="#cb33-598" aria-hidden="true" tabindex="-1"></a>then transforms it into weights; the balancing methods skip the likelihood and</span>
-<span id="cb33-599"><a href="#cb33-599" aria-hidden="true" tabindex="-1"></a>solve for the weights directly. For entropy balancing the link is exact rather</span>
-<span id="cb33-600"><a href="#cb33-600" aria-hidden="true" tabindex="-1"></a>than an analogy: the control weights are proportional to $\exp(x'\lambda)$, as</span>
-<span id="cb33-601"><a href="#cb33-601" aria-hidden="true" tabindex="-1"></a>the CBPS comparison above showed, and that is the odds of a logistic</span>
-<span id="cb33-602"><a href="#cb33-602" aria-hidden="true" tabindex="-1"></a>propensity score. Entropy balancing is IPW for a logit model whose</span>
-<span id="cb33-603"><a href="#cb33-603" aria-hidden="true" tabindex="-1"></a>coefficients are set by exact mean balance instead of by likelihood.</span>
-<span id="cb33-604"><a href="#cb33-604" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-605"><a href="#cb33-605" aria-hidden="true" tabindex="-1"></a>Matching is weighting too, with the weights restricted to zero and small</span>
-<span id="cb33-606"><a href="#cb33-606" aria-hidden="true" tabindex="-1"></a>integers and chosen by a distance rule rather than by a model. That is what</span>
-<span id="cb33-607"><a href="#cb33-607" aria-hidden="true" tabindex="-1"></a>lets <span class="in">`match_data`</span> hand a weights column to <span class="in">`lm`</span>. The restriction is where the</span>
-<span id="cb33-608"><a href="#cb33-608" aria-hidden="true" tabindex="-1"></a>trade-off lives. Matching sets some weights to zero, so it discards</span>
-<span id="cb33-609"><a href="#cb33-609" aria-hidden="true" tabindex="-1"></a>observations, and when it discards treated units --- as CEM did above, keeping</span>
-<span id="cb33-610"><a href="#cb33-610" aria-hidden="true" tabindex="-1"></a>65 of 185 --- the estimand becomes the ATT among the matched treated. Weighting</span>
-<span id="cb33-611"><a href="#cb33-611" aria-hidden="true" tabindex="-1"></a>keeps everyone, so the estimand survives, and pays for it with extreme weights</span>
-<span id="cb33-612"><a href="#cb33-612" aria-hidden="true" tabindex="-1"></a>when overlap is poor, which is what the effective sample sizes in this chapter</span>
-<span id="cb33-613"><a href="#cb33-613" aria-hidden="true" tabindex="-1"></a>have been reporting. Matching gives stable estimates for a changed estimand. Weighting keeps the estimand and has higher variance.</span>
+<span id="cb33-575"><a href="#cb33-575" aria-hidden="true" tabindex="-1"></a>The first term is observed. It is the mean outcome among the treated. The</span>
+<span id="cb33-576"><a href="#cb33-576" aria-hidden="true" tabindex="-1"></a>second term is not observed. It is the mean outcome the treated would have had</span>
+<span id="cb33-577"><a href="#cb33-577" aria-hidden="true" tabindex="-1"></a>untreated, averaged over the covariate distribution of the treated. Every</span>
+<span id="cb33-578"><a href="#cb33-578" aria-hidden="true" tabindex="-1"></a>method in both chapters is a way of forming that second term, and every one of</span>
+<span id="cb33-579"><a href="#cb33-579" aria-hidden="true" tabindex="-1"></a>them ends up as a weighted average of control outcomes,</span>
+<span id="cb33-580"><a href="#cb33-580" aria-hidden="true" tabindex="-1"></a>$\sum_{i: W_i = 0} w_i Y_i$. What differs is where the weights come from.</span>
+<span id="cb33-581"><a href="#cb33-581" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-582"><a href="#cb33-582" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Route <span class="pp">|</span> What is modelled <span class="pp">|</span> Weight on control $i$ <span class="pp">|</span></span>
+<span id="cb33-583"><a href="#cb33-583" aria-hidden="true" tabindex="-1"></a><span class="pp">|---|---|---|</span></span>
+<span id="cb33-584"><a href="#cb33-584" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Regression adjustment <span class="pp">|</span> the outcome, $\mu_0(x) = E<span class="co">[</span><span class="ot">Y \mid W=0, X=x</span><span class="co">]</span>$ <span class="pp">|</span> implicit in the fitted values used to predict at treated $x$ <span class="pp">|</span></span>
+<span id="cb33-585"><a href="#cb33-585" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> IPW <span class="pp">|</span> the propensity score $\pi(x)$ <span class="pp">|</span> the odds $\pi(x_i)/(1-\pi(x_i))$ <span class="pp">|</span></span>
+<span id="cb33-586"><a href="#cb33-586" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Matching <span class="pp">|</span> neither; a distance rule <span class="pp">|</span> 0 if unmatched, else 1, the number of times reused, or the subclass ratio <span class="pp">|</span></span>
+<span id="cb33-587"><a href="#cb33-587" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Entropy, CBPS, energy balancing <span class="pp">|</span> the weights themselves <span class="pp">|</span> whatever satisfies the balance constraints <span class="pp">|</span></span>
+<span id="cb33-588"><a href="#cb33-588" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> AIPW <span class="pp">|</span> both <span class="pp">|</span> the odds, applied to the residual $Y - \hat\mu_0(X)$ <span class="pp">|</span></span>
+<span id="cb33-589"><a href="#cb33-589" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-590"><a href="#cb33-590" aria-hidden="true" tabindex="-1"></a>Weighting is IPW. That is the second row, and <span class="in">`weightit`</span> with</span>
+<span id="cb33-591"><a href="#cb33-591" aria-hidden="true" tabindex="-1"></a><span class="in">`estimand = "ATT"`</span> and <span class="in">`method = "glm"`</span> returns exactly those odds. CBPS,</span>
+<span id="cb33-592"><a href="#cb33-592" aria-hidden="true" tabindex="-1"></a>entropy balancing and energy balancing do not change the estimator. They</span>
+<span id="cb33-593"><a href="#cb33-593" aria-hidden="true" tabindex="-1"></a>change how the weights are found. IPW fits $\pi$ by maximum likelihood and</span>
+<span id="cb33-594"><a href="#cb33-594" aria-hidden="true" tabindex="-1"></a>then transforms it into weights; the balancing methods skip the likelihood and</span>
+<span id="cb33-595"><a href="#cb33-595" aria-hidden="true" tabindex="-1"></a>solve for the weights directly. For entropy balancing the link is exact rather</span>
+<span id="cb33-596"><a href="#cb33-596" aria-hidden="true" tabindex="-1"></a>than an analogy: the control weights are proportional to $\exp(x'\lambda)$, as</span>
+<span id="cb33-597"><a href="#cb33-597" aria-hidden="true" tabindex="-1"></a>the CBPS comparison above showed, and that is the odds of a logistic</span>
+<span id="cb33-598"><a href="#cb33-598" aria-hidden="true" tabindex="-1"></a>propensity score. Entropy balancing is IPW for a logit model whose</span>
+<span id="cb33-599"><a href="#cb33-599" aria-hidden="true" tabindex="-1"></a>coefficients are set by exact mean balance instead of by likelihood.</span>
+<span id="cb33-600"><a href="#cb33-600" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-601"><a href="#cb33-601" aria-hidden="true" tabindex="-1"></a>Matching also produces weights. With nearest-neighbour matching and</span>
+<span id="cb33-602"><a href="#cb33-602" aria-hidden="true" tabindex="-1"></a>replacement, a control's weight reflects how often it was used. Full</span>
+<span id="cb33-603"><a href="#cb33-603" aria-hidden="true" tabindex="-1"></a>matching uses the ratio of treated participants to controls in each</span>
+<span id="cb33-604"><a href="#cb33-604" aria-hidden="true" tabindex="-1"></a>subclass. When coarsened exact matching retained 65 of the 185 treated</span>
+<span id="cb33-605"><a href="#cb33-605" aria-hidden="true" tabindex="-1"></a>participants, the target became the ATT among those 65.</span>
+<span id="cb33-606"><a href="#cb33-606" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-607"><a href="#cb33-607" aria-hidden="true" tabindex="-1"></a>Nearest-neighbour matching with replacement and entropy balancing both</span>
+<span id="cb33-608"><a href="#cb33-608" aria-hidden="true" tabindex="-1"></a>retain all 185 treated participants here. Their precision depends on the</span>
+<span id="cb33-609"><a href="#cb33-609" aria-hidden="true" tabindex="-1"></a>control weights and the outcome variances. For example, hold the weights</span>
+<span id="cb33-610"><a href="#cb33-610" aria-hidden="true" tabindex="-1"></a>fixed and assume independent outcomes with a common variance. The</span>
+<span id="cb33-611"><a href="#cb33-611" aria-hidden="true" tabindex="-1"></a>variance of each difference in means is then proportional to the sum of</span>
+<span id="cb33-612"><a href="#cb33-612" aria-hidden="true" tabindex="-1"></a>its squared coefficients. With these data, the entropy-balanced estimate</span>
+<span id="cb33-613"><a href="#cb33-613" aria-hidden="true" tabindex="-1"></a>has about 58% of the variance of the matched estimate under those assumptions.</span>
 <span id="cb33-614"><a href="#cb33-614" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb33-615"><a href="#cb33-615" aria-hidden="true" tabindex="-1"></a>AIPW uses both columns. Start from regression adjustment, then add the</span>
 <span id="cb33-616"><a href="#cb33-616" aria-hidden="true" tabindex="-1"></a>odds-weighted average of the control residuals $Y - \hat\mu_0(X)$. It is</span>

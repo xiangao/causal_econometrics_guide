@@ -228,15 +228,11 @@ all 185, and those two need not be the same number.
 ## Estimation after matching
 
 After matching, we estimate the effect on the matched data. The matching
-weights come from `MatchIt`. With subclass matching, standard errors should
-be clustered by subclass: units within the same matched subclass are not
-independent draws -- they were selected together specifically because they
-resemble each other on the matching covariates, and (for many-to-one or
-full matching) a single unit's outcome can appear, re-weighted, in the
-"observation" for more than one comparison. Treating them as independent
-(ordinary or heteroskedasticity-robust SEs) understates the true sampling
-variability; clustering by subclass accounts for that within-subclass
-correlation.
+weights come from `MatchIt`. For the full match, we cluster standard errors by subclass to allow
+the observations in a subclass to contribute jointly to sampling variability.
+The difference from the ordinary robust variance depends on the sign of
+the within-subclass score cross products. Clustering can raise or lower
+the estimated standard error.
 
 ```{r}
 #| label: estimate
@@ -566,15 +562,19 @@ the CBPS comparison above showed, and that is the odds of a logistic
 propensity score. Entropy balancing is IPW for a logit model whose
 coefficients are set by exact mean balance instead of by likelihood.
 
-Matching is weighting too, with the weights restricted to zero and small
-integers and chosen by a distance rule rather than by a model. That is what
-lets `match_data` hand a weights column to `lm`. The restriction is where the
-trade-off lives. Matching sets some weights to zero, so it discards
-observations, and when it discards treated units --- as CEM did above, keeping
-65 of 185 --- the estimand becomes the ATT among the matched treated. Weighting
-keeps everyone, so the estimand survives, and pays for it with extreme weights
-when overlap is poor, which is what the effective sample sizes in this chapter
-have been reporting. Matching gives stable estimates for a changed estimand. Weighting keeps the estimand and has higher variance.
+Matching also produces weights. With nearest-neighbour matching and
+replacement, a control's weight reflects how often it was used. Full
+matching uses the ratio of treated participants to controls in each
+subclass. When coarsened exact matching retained 65 of the 185 treated
+participants, the target became the ATT among those 65.
+
+Nearest-neighbour matching with replacement and entropy balancing both
+retain all 185 treated participants here. Their precision depends on the
+control weights and the outcome variances. For example, hold the weights
+fixed and assume independent outcomes with a common variance. The
+variance of each difference in means is then proportional to the sum of
+its squared coefficients. With these data, the entropy-balanced estimate
+has about 58% of the variance of the matched estimate under those assumptions.
 
 AIPW uses both columns. Start from regression adjustment, then add the
 odds-weighted average of the control residuals $Y - \hat\mu_0(X)$. It is

@@ -327,7 +327,7 @@ data2 <- data %>%
 # No influence-function shortcut here: these per-unit tau are differences of
 # fitted values from weighted regressions, not the estimator's influence
 # function, so sd(tau)/sqrt(n) would not be its standard error. An interval for
-# IPWRA needs a bootstrap over both stages.
+# IPWRA can use a bootstrap that refits both stages.
 data2 %>% summarise(ATE = mean(tau))
 ```
 
@@ -335,8 +335,40 @@ IPWRA gives $-233$ g, within a gram of the AIPW estimate. Both are doubly
 robust and both use the same two nuisance models here, so they can only differ
 in how the models are combined.
 
+To estimate sampling uncertainty, we resample birth records. Each draw refits the smoking model and both weighted birth-weight regressions. We then average the fitted contrasts over the resampled records.
+
+```{r ipwra-bootstrap}
+propensity_x <- model.matrix(pi)
+outcome_x <- model.matrix(~ prenatal1 + mmarried + mage + fbaby, data)
+ipwra_refit <- function(rows) {
+  a <- data$mbsmoke[rows]
+  y <- data$bweight[rows]
+  x <- outcome_x[rows, , drop = FALSE]
+  ps_fit <- glm.fit(propensity_x[rows, , drop = FALSE], a, family = binomial())
+  p <- ps_fit$fitted.values
+  stopifnot(ps_fit$converged, all(p > 0 & p < 1))
+  treated <- a == 1
+  b1 <- lm.wfit(x[treated, ], y[treated], 1/p[treated])$coefficients
+  b0 <- lm.wfit(x[!treated, ], y[!treated], 1/(1-p[!treated]))$coefficients
+  sum(colMeans(x)*(b1-b0))
+}
+n_births <- nrow(data)
+stopifnot(abs(ipwra_refit(seq_len(n_births))-mean(data2$tau)) < 1e-7)
+set.seed(6402)
+birth_rows <- replicate(999, sample.int(n_births, replace = TRUE), simplify = FALSE)
+birth_fits <- parallel::mclapply(birth_rows, ipwra_refit,
+  mc.cores = if (.Platform$OS.type == "windows") 1L else 4L)
+stopifnot(all(vapply(birth_fits, function(x) {
+  is.numeric(x) && length(x) == 1L && is.finite(x)
+}, logical(1))))
+birth_draws <- unlist(birth_fits)
+birth_interval <- quantile(birth_draws, c(.025, .975))
+```
+
+Across 999 resamples, the IPWRA standard error was `r round(sd(birth_draws), 1)` g. The percentile interval ran from `r round(birth_interval[1])` to `r round(birth_interval[2])` g, treating the birth records as independent observations.
+
 ## Summary
 
 Under unconfoundedness and overlap, the adjustment formula turns the causal effect into an average of observed conditional means. There are four ways to estimate it. Regression adjustment models the outcome and imputes the missing potential outcome. IPW models treatment and reweights the sample so that the covariates no longer predict treatment. AIPW and IPWRA use both models, and they are consistent if either one is correctly specified.
 
-In the 401(k) data, linear RA with covariates de-meaned at the treated means gives an ATT of \$14,160 (1,397). The interactions matter because the effect grows with income and age. In the birth-weight data, AIPW gives $-234$ g (23) and IPWRA $-233$ g, against a raw gap of $-275$ g. Part of the raw gap comes from smokers differing in age, education and marital status.
+In the 401(k) data, linear RA with covariates de-meaned at the treated means gives an estimated ATT of \$14,160 with a household bootstrap standard error of \$2,671. The interactions matter because the effect grows with income and age. In the birth-weight data, AIPW gives $-234$ g (23) and IPWRA $-233$ g (bootstrap SE `r round(sd(birth_draws))` g), against a raw gap of $-275$ g. Part of the raw gap comes from smokers differing in age, education and marital status.

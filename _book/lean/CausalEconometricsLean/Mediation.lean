@@ -136,4 +136,25 @@ theorem controlledCellIPW {I : Type*} [Fintype I]
   rw [mediator, treatment]
   field_simp [ha.ne', hm.ne'] <;> ring
 
+/-- For any finite mediator, the own-minus-randomized mean is a sum
+of within-stratum associations between category membership and response.
+Each centered indicator is multiplied by the corresponding potential outcome. -/
+theorem categoricalMediatorGap {I M : Type*} [Fintype I] [Fintype M] [DecidableEq M]
+    (w : I → ℝ) (m : I → M) (y : I → M → ℝ) :
+    let p := fun k => ∑ i, w i * (if m i = k then 1 else 0 : ℝ)
+    (∑ i, w i * y i (m i)) - (∑ k, p k * ∑ i, w i * y i k) =
+      ∑ k, ∑ i, w i * ((if m i = k then 1 else 0) - p k) * y i k := by
+  intro p
+  have own : (∑ i, w i * y i (m i)) =
+      ∑ k, ∑ i, (if m i = k then w i * y i k else 0) := by
+    rw [Finset.sum_comm]
+    simp
+  rw [own, ← Finset.sum_sub_distrib]
+  apply Finset.sum_congr rfl
+  intro k _
+  rw [Finset.mul_sum, ← Finset.sum_sub_distrib]
+  apply Finset.sum_congr rfl
+  intro i _
+  split_ifs <;> ring
+
 end CausalEconometrics.Mediation

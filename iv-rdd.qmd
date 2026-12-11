@@ -521,7 +521,7 @@ FRDD is IV.
 
 The main question of @fetter-2013 is how much of the increase in the home ownership rate in the midcentury US was due to mortgage subsidies given out by the government.
 
-We're using the running variable quarter of birth (qob), which has been centered on the quarter of birth you'd need to be to be eligible for a mortgage subsidy for fighting in the Korean War (qob_minus_kw). This determines whether you were a veteran of either the Korean War or World War II (vet_wwko).
+We're using the running variable quarter of birth (qob), which has been centered on the quarter of birth you'd need to be to be eligible for a mortgage subsidy for fighting in the Korean War (qob_minus_kw). Crossing the cutoff changes the probability of veteran status (`vet_wwko`). Veterans can appear on either side.
 
 ```{r rdd5, warning=FALSE, cache=TRUE, message=FALSE, echo=TRUE}
 vet <- causaldata::mortgages
@@ -547,6 +547,22 @@ summary(m)
 ```
 
 The 12-quarter specification gives a veteran-status coefficient at the cutoff of 0.1702 (robust SE 0.0459). It uses 56,901 observations and adjusts for birthplace and calendar quarter of birth. The separate first-stage F statistics are 316 and 1,861. Assessing joint instrument strength also requires checking that the instruments separately identify veteran status and its interaction with the running variable. The Wu–Hausman test rejects their joint exogeneity ($p=0.001$). The interaction coefficient is −0.00285 (SE 0.00264).
+
+We can test whether the veteran-status coefficient and its interaction with the running variable are both zero. Under this joint null, the Anderson–Rubin test uses the reduced-form regression of home ownership on the two excluded instruments, with the same controls and fixed effects.
+
+```{r}
+rf <- fixest::feols(
+  home_ownership ~ nonwhite + qob_minus_kw + above + qob_minus_kw:above | bpl + qob,
+  data = vet, vcov = "hetero"
+)
+terms_ar <- grep("above", names(coef(rf)))
+b_ar <- coef(rf)[terms_ar]
+V_ar <- vcov(rf)[terms_ar, terms_ar]
+W_ar <- drop(crossprod(b_ar, solve(V_ar, b_ar)))
+c(statistic = W_ar, p_value = pchisq(W_ar, df = 2, lower.tail = FALSE))
+```
+
+The robust statistic is 14.52 on two degrees of freedom ($p=0.00070$). We reject the joint null. The test alone does not tell us which coefficient differs from zero.
 
 Now the same design estimated locally with `rdrobust`. We pass race and state
 of birth as covariates, but not quarter of birth. Quarter of birth is a

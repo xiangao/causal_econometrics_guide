@@ -755,22 +755,18 @@ which clustering did not touch. The estimate sits close to the average effect of
 forest targets the weighted within-firm contrast described above, and with
 heterogeneous effects that target need not equal the original ATE.
 
-The clustered, within-transformed causal forest is a heuristic analogue to a
-fixed-effect regression with heterogeneous effects, but it does not target
-the same estimand as a textbook within estimator: properly identified
-heterogeneous panel effects need stronger assumptions or a dedicated panel/DML
-construction with an orthogonal score.
-So how much does ignoring the panel cost? The two ways of ignoring it have very
-different prices, and this section has kept them apart on purpose. Ignoring the
-panel in the *inference* costs little here: clustering moved the estimate from
-1.715 to 1.746 and widened the standard error from 0.125 to 0.165. Ignoring it
-in the *identification* costs everything: 1.715 against a true 0.566 is three
-times the truth and about nine standard errors out, and clustering does not
-touch it. The magnitude is specific to this design --- it scales with how
-strongly the unit effect drives treatment and outcome, 0.5 and 1 here --- but
-the direction is not: a unit effect that raises both leaves the naive estimate
-biased upward. When the panel exists and the unit effect is plausibly
-confounding, the within transform is not optional.
+We can see the weighting directly in this simulation because we know each observation’s treatment effect. Remove the entire untreated potential outcome and regress the remaining treatment contribution, $W_{it}\tau_{it}$, on treatment after centering both within firm. Firm $i$ contributes $(1-\bar W_i)\sum_t W_{it}\tau_{it}$ to the slope numerator. The denominator is the same sum with every effect set to one. Thus a treated period receives weight proportional to its firm’s untreated share.
+
+```{r panel-signal-slope}
+firm_share <- ave(W, firm_id)
+signal <- W * tau_panel
+centered_signal <- signal - ave(signal, firm_id)
+within_slope <- sum((W-firm_share)*centered_signal)/sum((W-firm_share)^2)
+weights <- W*(1-firm_share)
+stopifnot(abs(within_slope-weighted.mean(tau_panel, weights)) < 1e-10)
+```
+
+In this draw, 34 of 200 firms have no within-firm treatment variation. The slope for the known treatment contribution is `r sprintf("%.3f", within_slope)`, compared with the realized average effect of 0.566. This calculation isolates the weighting in a linear within-firm comparison. The forest’s 0.584 also reflects its fitted nuisance functions and local treatment contrasts. Clustering and removing additive firm effects address different problems, and the choice of estimator still depends on which average effect we want.
 
 See the [companion blog chapter on causal forests in panel data](https://xiangao.github.io/blog_book/causal-forest-panel.html)
 for an extended simulation study comparing the panel CF to fixed-effect

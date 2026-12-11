@@ -4280,4 +4280,55 @@ theorem reportedPositiveNonrecovery (g : ADMG) (fuel : Nat) (vs y x : List Nat) 
   have positive : 0 < ∏ _v : D, (1-2*(1/4 : ℚ)) := Finset.prod_pos (fun _ _ => by norm_num)
   linarith
 
+/-- The hidden input of a district equation reads only incident bidirected
+edges. Two distinct vertices sharing an input are adjacent in the ADMG. -/
+theorem districtPrimitiveLocality (g : ADMG) (vs : List Nat) :
+    let child := fun (e : DistrictEdge g vs) (i : Nat) => e.val.1.val = i ∨ e.val.2.val = i
+    (∀ e i j, child e i → child e j → i ≠ j →
+      (i,j) ∈ g.bidirected ∨ (j,i) ∈ g.bidirected) ∧
+    ∀ (v : DistrictVertex vs) (z z' : DistrictEdge g vs → ZMod 2),
+      (∀ e, child e v.val → z e = z' e) →
+      (∑ e, z e * ((if e.val.1 = v then 1 else 0) - (if e.val.2 = v then 1 else 0))) =
+        ∑ e, z' e * ((if e.val.1 = v then 1 else 0) - (if e.val.2 = v then 1 else 0)) := by
+  intro child
+  constructor
+  · intro e i j hi hj ne
+    rcases hi with rfl|rfl <;> rcases hj with rfl|rfl
+    · exact (ne rfl).elim
+    · exact Or.inl e.property
+    · exact Or.inr e.property
+    · exact (ne rfl).elim
+  · intro v z z' agree
+    apply Finset.sum_congr rfl
+    intro e _
+    by_cases l : e.val.1 = v
+    · rw [agree e (Or.inl (congrArg Subtype.val l))]
+    by_cases r : e.val.2 = v
+    · rw [agree e (Or.inr (congrArg Subtype.val r))]
+    simp [l,r]
+
+/-- The selected district forest reads only parents in the original graph,
+including when a label is converted back into a typed district vertex. -/
+theorem districtParentLocality (g : ADMG) (vs : List Nat) (single : districts g vs = [vs])
+    (base : DistrictVertex vs) (next : Nat → Option Nat) (rank : Nat → Nat)
+    (ordered : ∀ u v, (u,v) ∈ g.directed → rank u < rank v)
+    (closed : ∀ u ∈ vs, ∀ v, next u = some v → v ∈ vs ∧ (u,v) ∈ g.directed) :
+    let m := graphBinaryDistrict g vs single base next rank ordered closed
+    ∀ (v : DistrictVertex vs) (w w' : DistrictVertex vs → ZMod 2),
+      (∀ u : DistrictVertex vs, (u.val,v.val) ∈ g.directed → w u = w' u) →
+      (∑ u, if m.next u = some v then w u else 0) =
+        ∑ u, if m.next u = some v then w' u else 0 := by
+  intro m v w w' agree
+  apply Finset.sum_congr rfl
+  intro u _
+  by_cases edge : m.next u = some v
+  · simp only [edge,if_true]
+    apply agree
+    obtain ⟨j,hj,hv⟩ := Option.map_eq_some_iff.mp edge
+    obtain ⟨member,parent⟩ := closed u (List.mem_toFinset.mp u.property) j hj
+    have label := congrArg Subtype.val hv
+    simp [member] at label
+    simpa [← label] using parent
+  · simp [edge]
+
 end CausalEconometrics.GraphID

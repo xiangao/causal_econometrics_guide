@@ -898,4 +898,19 @@ theorem augmentedFitDifference {I K : Type*} [Fintype I] [Fintype K]
   simp_rw [each, Finset.mul_sum, ← mul_assoc]
   rw [Finset.sum_comm]
   simp_rw [Finset.sum_mul]
+/-- Equation 10 divides the weighted control total by the treated count.
+A common outcome shift cancels precisely when the weight totals balance. -/
+theorem attOutcomeShift {I : Type*} [Fintype I] (treated odds y : I → ℝ)
+    (shift : ℝ) (positive : 0 < ∑ i, treated i) :
+    let estimate := fun f : I → ℝ =>
+      (∑ i, (treated i - odds i)*f i) / (∑ i, treated i)
+    estimate (fun i => y i + shift) - estimate y =
+      shift * (1 - (∑ i, odds i)/(∑ i, treated i)) := by
+  intro estimate
+  dsimp [estimate]
+  simp_rw [mul_add]
+  rw [Finset.sum_add_distrib, ← Finset.sum_mul, Finset.sum_sub_distrib]
+  field_simp [positive.ne']
+  ring
+
 end CausalEconometrics.RegressionAdjustment

@@ -267,7 +267,7 @@ ATE &= NIE + NDE \\
 $$ {#eq-mediation-13}
 
 
-The advantage of NDE and NIE comparing to CDE is that it's more "natural"; that is, you don't set the level of mediator deterministically. And it can decompose the ATE into direct and indirect effects.
+This decomposition first changes treatment while keeping the mediator at its control value, then changes the mediator while holding treatment at one. We can also reverse the order by adding and subtracting $E[Y(0,M(1))]$. Both decompositions give the same total effect. If the effect of treatment depends on the mediator value, the two orders can assign different amounts to the direct and indirect effects.
 
 However, there is an additional assumption needed to identify NDE and NIE.
 
@@ -366,6 +366,21 @@ cat(sprintf("NDE = %.3f\nNIE = %.3f\nATE = NDE + NIE = %.3f\n", NDE, NIE, ATE))
 ```
 
 The estimated natural direct effect is 0.24745 and the indirect effect is −0.00976. Their sum is 0.23769, which rounds to the reported total of 0.238. The corresponding population values are approximately 0.218, −0.008 and 0.211. The negative indirect effect offsets a small part of the positive direct effect.
+
+We can check the reverse order using the fourth nested mean already computed above.
+
+```{r mediation-path-orders}
+paths <- data.frame(
+  Order = c("Treatment first", "Mediator first"),
+  Direct = c(NDE, E_Y1M1 - E_Y0M1),
+  Indirect = c(NIE, E_Y0M1 - E_Y0M0)
+)
+paths$Total <- paths$Direct + paths$Indirect
+stopifnot(all(abs(paths$Total - ATE) < 1e-12))
+knitr::kable(paths, digits = 5)
+```
+
+The change in the direct component is exactly offset by the change in the indirect component. This identity concerns the decomposition. Giving either pair a causal interpretation still requires the identification assumptions above.
 
 Note how much smaller the indirect effect is than the direct one, $-0.010$
 against 0.247. Reporting only the total effect of 0.238 would hide that the

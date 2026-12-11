@@ -1019,4 +1019,34 @@ theorem uniformGainExcess (t : ℝ) (ht : t ∈ Set.Icc (1 : ℝ) 3) :
   simp [intervalIntegral.integral_const_mul, integral_id, cut]
   ring
 
+/-- Mixing two feasible defier allocations attains every intermediate
+complier mean. The mixing weight accounts for different complier shares. -/
+theorem complierMeanInterval (c₀ c₁ t₀ t₁ t : ℝ) (h₀ : 0 < c₀) (h₁ : 0 < c₁)
+    (order : t₀ < t₁) (target : t ∈ Set.Icc t₀ t₁) :
+    ∃ p ∈ Set.Icc (0 : ℝ) 1,
+      ((1-p)*c₀*t₀ + p*c₁*t₁) / ((1-p)*c₀+p*c₁) = t := by
+  let a := c₀*(t-t₀)
+  let b := c₁*(t₁-t)
+  have ha : 0 ≤ a := mul_nonneg h₀.le (sub_nonneg.mpr target.1)
+  have hb : 0 ≤ b := mul_nonneg h₁.le (sub_nonneg.mpr target.2)
+  have pos : 0 < a+b := by
+    rcases eq_or_lt_of_le target.1 with e | lt
+    · subst t
+      exact add_pos_of_nonneg_of_pos ha (mul_pos h₁ (sub_pos.mpr order))
+    · exact add_pos_of_pos_of_nonneg (mul_pos h₀ (sub_pos.mpr lt)) hb
+  have ratio : 1-a/(a+b) = b/(a+b) := by field_simp
+  refine ⟨a/(a+b),⟨div_nonneg ha pos.le,(div_le_one pos).2 (by linarith)⟩,?_⟩
+  rw [ratio]
+  have mass : 0 < b*c₀+a*c₁ := by
+    rcases hb.eq_or_lt with eq | lt
+    · have : 0 < a := by linarith
+      positivity
+    · positivity
+  apply (div_eq_iff (show b/(a+b)*c₀+a/(a+b)*c₁ ≠ 0 by
+    rw [div_mul_eq_mul_div,div_mul_eq_mul_div,← add_div]
+    exact (div_pos mass pos).ne')).2
+  field_simp [pos.ne']
+  dsimp [a,b]
+  ring
+
 end CausalEconometrics.Estimands

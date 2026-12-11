@@ -92,6 +92,29 @@ theorem transportedControlMean {Ω S : Type*} [mΩ : MeasurableSpace Ω] [Measur
       (integral_map hx.aemeasurable hm.aestronglyMeasurable).symm
     _ = _ := integral_congr_ae (overlap.ae_eq version).symm
 
+open MeasureTheory in
+/-- Standardizing both observed arm regressions over the same target profile
+law identifies the mean individual gain, including for continuous covariates. -/
+theorem transportedPopulationATE {Ω S : Type*} [MeasurableSpace Ω] [MeasurableSpace S]
+    (target : Measure Ω) [IsProbabilityMeasure target] (arm : Bool → Measure Ω)
+    [∀ d, IsProbabilityMeasure (arm d)] (profile : Ω → S) (hx : Measurable profile)
+    (y : Bool → Ω → ℝ) (observed reference : Bool → S → ℝ)
+    (hm : ∀ d, Measurable (reference d)) (hy : ∀ d, Integrable (y d) target)
+    (overlap : ∀ d, target.map profile ≪ (arm d).map profile)
+    (version : ∀ d, observed d =ᵐ[(arm d).map profile] reference d)
+    (exchange : ∀ d, target[y d | MeasurableSpace.comap profile ‹MeasurableSpace S›]
+      =ᵐ[target] fun ω => reference d (profile ω)) :
+    (∫ ω, y true ω - y false ω ∂target) =
+      ∫ x, observed true x - observed false x ∂(target.map profile) := by
+  have finite (d : Bool) : Integrable (observed d) (target.map profile) := by
+    apply Integrable.congr _ ((overlap d).ae_eq (version d)).symm
+    apply (integrable_map_measure (hm d).aestronglyMeasurable hx.aemeasurable).2
+    exact integrable_condExp.congr (exchange d)
+  have mean (d : Bool) := transportedControlMean target (arm d) profile hx (y d)
+    (observed d) (reference d) (hm d) (overlap d) (version d) (exchange d) (hy d)
+  rw [integral_sub (hy true) (hy false), integral_sub (finite true) (finite false),
+    mean true, mean false]
+
 /-- Equations 12–13 for finite profiles. Exchangeability identifies each
 arm's population outcome total from its observed mean on target support. -/
 theorem ateStandardization (mass treated control totalOne totalZero obsOne obsZero : X → ℝ)

@@ -4446,4 +4446,63 @@ theorem witnessPrimitiveProduct {g : ADMG} {forest vs route : List Nat}
       ∏ v : DistrictVertex route, (if h (.inr (.inr (.inr v))) = 0 then 3/4 else 1/4) := by
   simp [WitnessPrimitive,Fintype.prod_sum_type,witnessPrimitiveWeight,mul_assoc]
 
+/-- Marginalize any response, including a structural-equation indicator,
+under the primitive ID weights. Each tuple of the four input types occurs
+exactly once in the nested sum. -/
+theorem witnessPrimitiveAverage {g : ADMG} {forest vs route : List Nat}
+    (response : (DistrictEdge g forest → ZMod 2) → (DistrictVertex vs → ZMod 2) →
+      ZMod 2 → (DistrictVertex route → ZMod 2) → ℝ) :
+    (∑ h : WitnessPrimitive g forest vs route → ZMod 2, (∏ j, witnessPrimitiveWeight j (h j)) *
+      response (fun e => h (.inl e)) (fun v => h (.inr (.inl v))) (h (.inr (.inr (.inl ()))))
+        (fun v => h (.inr (.inr (.inr v))))) =
+    ∑ e, ∑ p, ∑ b, ∑ n,
+      ((1/2 : ℝ)^Fintype.card (DistrictEdge g forest) * (1/2 : ℝ)^Fintype.card (DistrictVertex vs) *
+        (if b = 0 then 3/4 else 1/4) *
+        (∏ v, if n v = 0 then 3/4 else 1/4)) * response e p b n := by
+  classical
+  let E := DistrictEdge g forest → ZMod 2
+  let P := DistrictVertex vs → ZMod 2
+  let N := DistrictVertex route → ZMod 2
+  let equiv : (WitnessPrimitive g forest vs route → ZMod 2) ≃ E × P × ZMod 2 × N :=
+    { toFun := fun h => (fun e => h (.inl e), fun v => h (.inr (.inl v)),
+          h (.inr (.inr (.inl ()))), fun v => h (.inr (.inr (.inr v))))
+      invFun := fun t => Sum.elim t.1 (Sum.elim t.2.1 (Sum.elim (fun _ => t.2.2.1) t.2.2.2))
+      left_inv := by intro h; funext j; rcases j with e|v|u|v <;> rfl
+      right_inv := by intro t; rfl }
+  let term := fun t : E × P × ZMod 2 × N =>
+    ((1/2 : ℝ)^Fintype.card (DistrictEdge g forest) * (1/2 : ℝ)^Fintype.card (DistrictVertex vs) *
+      (if t.2.2.1 = 0 then 3/4 else 1/4) *
+      (∏ v, if t.2.2.2 v = 0 then 3/4 else 1/4)) * response t.1 t.2.1 t.2.2.1 t.2.2.2
+  simp_rw [witnessPrimitiveProduct]
+  change (∑ h, term (equiv h)) = _
+  rw [equiv.sum_comp]
+  simp only [term,Fintype.sum_prod_type]
+  rfl
+
+/-- Average an arbitrary downstream response over the actual district
+observations or directly over all uniform edge and padding assignments. -/
+theorem districtObservationAverage {g : ADMG} {vs forest : List Nat}
+    (m : GraphIdentification.BinaryDistrict (DistrictVertex forest) (DistrictEdge g forest))
+    (response : (DistrictVertex vs → ZMod 2) → ℚ) :
+    (∑ z, response (fullDistrictObservation m z)) /
+      Nat.card ((DistrictEdge g forest → ZMod 2) × (DistrictVertex vs → ZMod 2)) =
+      ∑ w, districtCellMass m w * response w := by
+  classical
+  let f := fullDistrictObservation (vs := vs) m
+  have group (w) : (∑ z, if f z = w then response w else 0) =
+      (Nat.card {z // f z = w} : ℚ) * response w := by
+    rw [← Finset.sum_filter]
+    simp [Nat.card_eq_fintype_card,Fintype.card_subtype]
+  have regroup : (∑ z, response (f z)) = ∑ w, ∑ z, if f z = w then response w else 0 := by
+    rw [Finset.sum_comm]
+    simp
+  change (∑ z, response (f z)) / _ = _
+  rw [regroup,Finset.sum_div]
+  apply Finset.sum_congr rfl
+  intro w _
+  rw [group]
+  unfold districtCellMass
+  dsimp [f]
+  ring
+
 end CausalEconometrics.GraphID

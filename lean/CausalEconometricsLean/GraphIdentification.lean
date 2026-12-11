@@ -209,6 +209,37 @@ theorem frontDoorCompletionWitness {A M : Type*} [Fintype A] [Fintype M]
     intro u _
     ring
 
+/-- Collapse any finite hidden-type model into completed arm-specific
+risks. Their values are bounded even for unobserved mediator cells. -/
+theorem frontDoorModelCompletion {U A M : Type*} [Fintype U] [Fintype A] [Fintype M]
+    (joint : U → A → ℝ) (med : A → M → ℝ) (y : U → M → ℝ)
+    (mass : ∀ u a, 0 ≤ joint u a) (risk : ∀ u m, y u m ∈ Set.Icc (0 : ℝ) 1)
+    (arm : ∀ a, 0 < ∑ u, joint u a) :
+    let share := fun a => ∑ u, joint u a
+    ∃ r : A → M → ℝ, (∀ a m, r a m ∈ Set.Icc (0 : ℝ) 1) ∧
+      (∀ a m, (share a * med a m) * r a m = ∑ u, joint u a * med a m * y u m) ∧
+      ∀ t, (∑ m, med t m * ∑ u, (∑ a, joint u a) * y u m) =
+        ∑ m, med t m * ∑ a, share a * r a m := by
+  intro share
+  let r := fun a m => (∑ u, joint u a * y u m) / share a
+  have cancel (a m) : share a * r a m = ∑ u, joint u a * y u m := by
+    dsimp only [r]
+    field_simp [show share a ≠ 0 from (arm a).ne']
+  refine ⟨r,?_,?_,?_⟩
+  · intro a m
+    refine ⟨div_nonneg (Finset.sum_nonneg fun u _ => mul_nonneg (mass u a) (risk u m).1)
+      (arm a).le,(div_le_one (arm a)).2 ?_⟩
+    exact Finset.sum_le_sum fun u _ => mul_le_of_le_one_right (mass u a) (risk u m).2
+  · intro a m
+    rw [mul_right_comm, cancel, Finset.sum_mul]
+    exact Finset.sum_congr rfl fun u _ => by ring
+  · intro t
+    simp_rw [cancel]
+    apply Finset.sum_congr rfl
+    intro m _
+    rw [Finset.sum_comm]
+    simp_rw [Finset.sum_mul]
+
 /-- Binary bow model. U is fair, A = U observationally. Conditional on
 the assigned A and U, Y is Bernoulli with the given success probability. -/
 def bowRisk (t : ℚ) (a u : Bool) : ℚ :=

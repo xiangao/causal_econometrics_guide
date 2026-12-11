@@ -336,6 +336,28 @@ knitr::kable(group_table, digits = 3)
 
 In the generating population the contrast is exactly 1. The mean $X_1$ values are 0.75 and 0.25 in the two groups, and the effect increases by two units per unit of $X_1$. For these observed profiles the true contrast is `r sprintf("%.3f",mean(tau[high])-mean(tau[!high]))`. The intervals in the table describe posterior uncertainty for that observed-profile contrast.
 
+We can also ask how much of the variation across profiles the two groups capture. In each draw, let $p$ be the observed high-group share and $g$ the difference between group means. The variance between the two group means is $p(1-p)g^2$. Dividing by the variance across all observed profiles gives the fraction explained by this split.
+
+```{r group-effect-variation}
+group_fraction <- function(draws) {
+  high_mean <- rowMeans(draws[, high, drop = FALSE])
+  low_mean <- rowMeans(draws[, !high, drop = FALSE])
+  between <- mean(high)*(1-mean(high))*(high_mean-low_mean)^2
+  total <- rowMeans((draws-rowMeans(draws))^2)
+  stopifnot(all(total > 0), all(between <= total + 1e-10))
+  between/total
+}
+fraction_summary <- function(draws) {
+  fraction <- group_fraction(draws)
+  c(mean = mean(fraction), lower = unname(quantile(fraction,.025)),
+    upper = unname(quantile(fraction,.975)))
+}
+knitr::kable(rbind(BART=fraction_summary(tau_post),
+                   BCF=fraction_summary(tau_post_bcf)), digits=3)
+```
+
+The true fraction on these profiles is `r sprintf("%.3f",group_fraction(matrix(tau,nrow=1)))`. The table summarizes how much variation the split explains within each posterior effect surface. Variation in the group contrast across draws measures posterior uncertainty about that contrast.
+
 Both sets of numbers here are reproducible. BART is seeded in this session, and
 the BCF worker seeds itself --- a seed set in the parent session does not reach
 a separate R process, so the `set.seed(42)` inside the `Rscript` call is what

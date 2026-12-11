@@ -4394,4 +4394,56 @@ theorem pairedKernelProduct {H : Type*} (free : List Nat)
     · simp [pairedNodeKernel, List.map_cons,List.prod_cons,head, ← ih]
     · simp [pairedNodeKernel,head]
 
+/-- Indices for independent edge bits, padding bits, a root flip and
+routing flips. Private bits have one child even if their indices coincide
+as vertex labels. -/
+abbrev WitnessPrimitive (g : ADMG) (forest vs route : List Nat) :=
+  DistrictEdge g forest ⊕ (DistrictVertex vs ⊕ (Unit ⊕ DistrictVertex route))
+
+def witnessPrimitiveChild {g : ADMG} {forest vs route : List Nat} (r : Nat) :
+    WitnessPrimitive g forest vs route → Nat → Prop
+  | .inl e, i => e.val.1.val = i ∨ e.val.2.val = i
+  | .inr (.inl v), i => v.val = i
+  | .inr (.inr (.inl _)), i => r = i
+  | .inr (.inr (.inr v)), i => v.val = i
+
+noncomputable def witnessPrimitiveWeight {g : ADMG} {forest vs route : List Nat} :
+    WitnessPrimitive g forest vs route → ZMod 2 → ℝ
+  | .inl _, _ => 1/2
+  | .inr (.inl _), _ => 1/2
+  | .inr (.inr _), b => if b = 0 then 3/4 else 1/4
+
+theorem witnessPrimitiveLaw (g : ADMG) (forest vs route : List Nat) (r : Nat) :
+    let H := WitnessPrimitive g forest vs route
+    let w : H → ZMod 2 → ℝ := witnessPrimitiveWeight
+    (∀ j, ∑ b, w j b = 1) ∧ (∀ j b, 0 < w j b) ∧
+    (∑ h : H → ZMod 2, ∏ j, w j (h j)) = 1 ∧
+    ∀ (j : H) i k, witnessPrimitiveChild r j i → witnessPrimitiveChild r j k →
+      i ≠ k → (i,k) ∈ g.bidirected ∨ (k,i) ∈ g.bidirected := by
+  intro H w
+  have norm (j : H) : ∑ b, w j b = 1 := by
+    change ∑ b : Fin 2, w j b = 1
+    rw [Fin.sum_univ_two]
+    rcases j with e|v|v <;> norm_num [w,witnessPrimitiveWeight]
+  refine ⟨norm,?_,?_,?_⟩
+  · intro j b
+    rcases j with e|v|v <;> dsimp [w,witnessPrimitiveWeight] <;> by_cases h : b = 0 <;> simp [h]
+  · rw [← Fintype.prod_sum w]
+    simp [norm]
+  · intro j i k hi hk ne
+    rcases j with e|v|u|v
+    · exact (districtPrimitiveLocality g forest).1 e i k hi hk ne
+    all_goals exact (ne (hi.symm.trans hk)).elim
+
+/-- The primitive product gives the weight used in the two-layer witness
+calculation for every individual hidden assignment. -/
+theorem witnessPrimitiveProduct {g : ADMG} {forest vs route : List Nat}
+    (h : WitnessPrimitive g forest vs route → ZMod 2) :
+    (∏ j, witnessPrimitiveWeight j (h j)) =
+      ((1/2 : ℝ) ^ Fintype.card (DistrictEdge g forest)) *
+      ((1/2 : ℝ) ^ Fintype.card (DistrictVertex vs)) *
+      (if h (.inr (.inr (.inl ()))) = 0 then 3/4 else 1/4) *
+      ∏ v : DistrictVertex route, (if h (.inr (.inr (.inr v))) = 0 then 3/4 else 1/4) := by
+  simp [WitnessPrimitive,Fintype.prod_sum_type,witnessPrimitiveWeight,mul_assoc]
+
 end CausalEconometrics.GraphID

@@ -134,6 +134,47 @@ theorem frontDoorSingleCellBounds (p m y₀₀ y₁₀ y₁₁ effect : ℝ)
         (div_le_one pos).2 (by linarith [h.2])⟩,?_⟩
       field_simp
 
+/-- For the missing arm–mediator cells, w is the arm share times the change
+in mediator probability. Holding observed terms fixed, the range of the
+contrast has width equal to the sum of absolute missing-cell weights. -/
+theorem frontDoorMissingCells {I : Type*} [Fintype I] (w : I → ℝ) (known effect : ℝ) :
+    let lower := known + ∑ i, min (w i) 0
+    let width := ∑ i, |w i|
+    (∃ risk : I → ℝ, (∀ i, risk i ∈ Set.Icc (0 : ℝ) 1) ∧
+      effect = known + ∑ i, w i * risk i) ↔ effect ∈ Set.Icc lower (lower+width) := by
+  intro lower width
+  have hw : 0 ≤ width := Finset.sum_nonneg (fun i _ => abs_nonneg (w i))
+  constructor
+  · rintro ⟨r,hr,rfl⟩
+    have bounds (i) : min (w i) 0 ≤ w i*r i ∧ w i*r i ≤ min (w i) 0 + |w i| := by
+      rcases le_total 0 (w i) with pos | neg
+      · rw [min_eq_right pos,abs_of_nonneg pos]
+        constructor <;> nlinarith only [mul_nonneg pos (hr i).1,mul_nonneg pos (sub_nonneg.mpr (hr i).2)]
+      · rw [min_eq_left neg,abs_of_nonpos neg]
+        constructor <;> nlinarith only [mul_nonpos_of_nonpos_of_nonneg neg (hr i).1,
+          mul_nonpos_of_nonpos_of_nonneg neg (sub_nonneg.mpr (hr i).2)]
+    have hi := Finset.sum_le_sum (s := Finset.univ) (fun i _ => (bounds i).2)
+    rw [Finset.sum_add_distrib] at hi
+    exact ⟨add_le_add_left (Finset.sum_le_sum (fun i _ => (bounds i).1)) _,by dsimp [lower,width]; linarith⟩
+  · intro h
+    obtain ⟨p,hp,eq⟩ : ∃ p ∈ Set.Icc (0 : ℝ) 1, effect = lower+width*p := by
+      rcases hw.eq_or_lt with zero | pos
+      · exact ⟨0,⟨le_rfl,zero_le_one⟩,by linarith [h.1,h.2]⟩
+      · refine ⟨(effect-lower)/width,⟨div_nonneg (sub_nonneg.mpr h.1) hw,
+          (div_le_one pos).2 (by linarith [h.2])⟩,by field_simp⟩
+    let r := fun i => if 0 ≤ w i then p else 1-p
+    refine ⟨r,fun i => ?_,?_⟩
+    · dsimp [r]; split
+      · exact hp
+      · constructor <;> linarith [hp.1,hp.2]
+    · have cell (i) : w i*r i = min (w i) 0 + |w i| * p := by
+        by_cases pos : 0 ≤ w i
+        · simp [r,pos,min_eq_right pos,abs_of_nonneg pos]
+        · simp [r,pos,min_eq_left (le_of_not_ge pos),abs_of_nonpos (le_of_not_ge pos)]; ring
+      simp_rw [cell]
+      rw [Finset.sum_add_distrib,← Finset.sum_mul,← add_assoc]
+      exact eq
+
 /-- Binary bow model. U is fair, A = U observationally. Conditional on
 the assigned A and U, Y is Bernoulli with the given success probability. -/
 def bowRisk (t : ℚ) (a u : Bool) : ℚ :=

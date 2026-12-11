@@ -3987,6 +3987,13 @@ theorem reportedPositiveRootContrast (g : ADMG) (fuel : Nat) (vs y x : List Nat)
       r.val ∉ x ∧ (∃ v, v.val = r.val ∧ outer.next v = none) ∧
       (∃ v, v.val = r.val ∧ inner.next v = none) ∧
       r.val ∈ roots ∧
+      (let D := DistrictVertex (ancestors g (minus vs x) y)
+       ∃ next : D → Option D, ∃ order : ∀ u v, next u = some v → rank u.val < rank v.val,
+        (∀ u v, next u = some v → (u.val,v.val) ∈ g.directed ∧ u.val ∉ x ∧ v.val ∉ x) ∧
+        ∀ (domain : List Nat) (bits : DistrictVertex domain → ZMod 2) (noise : D → ZMod 2),
+          (∑ v : D, if v.val ∈ y then GraphIdentification.forestResponse next
+            (fun u => rank u.val) order (fun u => rootInput roots bits u + noise u) v else 0) =
+          (∑ v, if v.val ∈ roots then bits v else 0) + ∑ u, noise u) ∧
       (∀ assigned : Nat → ZMod 2,
         let risk := fun {domain : List Nat}
           (m : GraphIdentification.BinaryDistrict (DistrictVertex domain) (DistrictEdge g domain)) =>
@@ -3999,7 +4006,7 @@ theorem reportedPositiveRootContrast (g : ADMG) (fuel : Nat) (vs y x : List Nat)
       table (districtCellMass outer) = table (districtCellMass inner) ∧
         ∀ w, 0 < table (districtCellMass outer) w := by
   classical
-  obtain ⟨roots,hn,sub,_,outer,inner,so,si,ho,hi,contrast⟩ :=
+  obtain ⟨roots,hn,sub,paths,outer,inner,so,si,ho,hi,contrast⟩ :=
     reportedRootInterventionWithSinks g fuel vs y x p inside enough outcome untreated big small reported rank ordered
   obtain ⟨a,ha⟩ := List.exists_mem_of_ne_nil roots hn
   have nested := (reportedHedgeStage g fuel vs y x p inside enough big small reported).nested
@@ -4007,7 +4014,15 @@ theorem reportedPositiveRootContrast (g : ADMG) (fuel : Nat) (vs y x : List Nat)
   let r : DistrictVertex vs := ⟨a,List.mem_toFinset.mpr (whole (nested (sub ha)))⟩
   refine ⟨roots,r,outer,inner,(reportedInnerUntreated g fuel vs y x p inside enough outcome untreated big small reported _ (sub ha)).2,
     ⟨⟨a,List.mem_toFinset.mpr (nested (sub ha))⟩,rfl,(so _).mpr ha⟩,
-    ⟨⟨a,List.mem_toFinset.mpr (sub ha)⟩,rfl,(si _).mpr ha⟩,ha,?_,?_⟩
+    ⟨⟨a,List.mem_toFinset.mpr (sub ha)⟩,rfl,(si _).mpr ha⟩,ha,?_,?_,?_⟩
+  · intro D
+    obtain ⟨subDomain,next,edges,channel⟩ := originalOutcomeChannel g vs x y roots untreated paths rank ordered
+    let order := fun u v h => ordered _ _ (edges u v h).1
+    refine ⟨next,order,edges,?_⟩
+    intro domain bits noise
+    obtain ⟨val,eqs,parity⟩ := channel (fun u => rootInput roots bits u + noise u)
+    have sol := (GraphIdentification.forestSolution next _ order _ val).mp eqs
+    simpa only [sol,Finset.sum_add_distrib,rootInputSum roots subDomain] using parity
   · intro assigned risk
     obtain ⟨v,fit,odd⟩ := (contrast 0).1
     obtain ⟨z,rfl⟩ := (districtDoRange outer x 0 v).mp fit
@@ -4067,7 +4082,7 @@ theorem reportedPositiveRootTable (g : ADMG) (fuel : Nat) (vs y x : List Nat) (p
         ∑ b, flip b * mass (fun i => w i - if i = r then b else 0)
       table (districtCellMass outer) = table (districtCellMass inner) ∧
         ∀ w, 0 < table (districtCellMass outer) w := by
-  obtain ⟨_,r,outer,inner,free,so,si,_,_,tables⟩ :=
+  obtain ⟨_,r,outer,inner,free,so,si,_,_,_,tables⟩ :=
     reportedPositiveRootContrast g fuel vs y x p inside enough outcome untreated big small reported rank ordered
   exact ⟨r,outer,inner,free,so,si,tables⟩
 

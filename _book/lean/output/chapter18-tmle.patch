@@ -1,7 +1,6 @@
 --- a/g-methods.qmd
 +++ b/g-methods.qmd
-@@ -396,7 +396,9 @@
- the intercept of the outcome model and they would not be.
+@@ -397,5 +397,7 @@
 
 -Comparing the TMLE estimate with its IPTW and g-computation counterparts
 -(via the options above) is a useful check on how much the answer depends on
@@ -12,9 +11,7 @@
 +probabilities below at 0.01 by default. This bound is different from the
 +99th-percentile cap on stabilized weights.
 
- To estimate a *contrast* — the always-treated vs never-treated effect —
-@@ -420,16 +422,37 @@
- ```
+@@ -421,7 +423,40 @@
 
 -Now all three quantities are printed. The treated mean is 1.5106, the control
 -mean is $-0.0263$, and the additive treatment effect is 1.5369 with a standard
@@ -46,8 +43,21 @@
 +We use the sample standard deviation of $D_1-D_0$ divided by $\sqrt n$.
 +Ignoring the covariance would give 0.0499 here. The 0.01 bound changed
 +none of the denominators used in the two updates in this sample.
++Of the 10,000 predicted final cumulative probabilities, 47 fell below
++0.01. None of those predictions was used for a person who followed
++the corresponding regimen.
++
++Why check the bound? Write $\tilde p_a$ and $\tilde g_a$ for the first
++and final cumulative probabilities after bounding. The second action
++probability implicit in these weights is $\tilde g_a/\tilde p_a$.
++Suppose the true action probabilities are 0.5 and 0.01. Their product
++is 0.005. Raising it to 0.01 gives an effective second probability of
++$0.01/0.5=0.02$. Even if we fit both treatment models correctly, the
++last residual now receives half its intended weight. If the final
++outcome regression is wrong, the weighted residual may no longer
++cancel its error.
 
- The control mean is −0.0263 on the original outcome scale, with SE 0.0302 and a 95% interval of $[-0.085,0.033]$. Testing an original-scale mean of zero gives $z=-0.87$ and $p\simeq0.38$. The package’s very small arm p-value tests zero on its internally rescaled outcome. This scale issue concerns the arm mean. Subtracting the two means cancels the shift in origin.
+@@ -429,6 +464,7 @@
 
 -Collecting the estimates of the always-versus-never effect: the g-formula gives
 -1.548, the MSM 1.652 trimmed and 1.560 untrimmed, and LTMLE 1.537, against a
@@ -59,34 +69,27 @@
 +The package’s IPTW comparison gives 1.553, in agreement with the
 +unrestricted uncapped comparison above.
 
- ## Choosing among the approaches
-@@ -438,6 +461,6 @@
- |---|---|---|
+@@ -439,4 +475,4 @@
  | **G-formula** | Handles arbitrary regimes; transparent | Sensitive to model misspecification on $L_t$ and $Y$ |
 -| **IPTW + MSM** | Simple, intuitive; valid with correct propensity model | Variance can be large with extreme weights |
 -| **LTMLE** | Doubly robust; efficient | More complex; needs care with super-learners |
 +| **IPTW + MSM** | Uses a treatment model and a model for regime means | Extreme weights can inflate variance. Capping can change the target. |
 +| **LTMLE** | Can remain consistent under alternative sets of correct nuisance models | Efficiency and interval coverage require stronger conditions. |
 
- In practice:
-@@ -445,5 +468,10 @@
- - Use the g-formula when the covariate and outcome models are credible.
+@@ -446,3 +482,8 @@
  - Use IPTW + MSM when the treatment-history model is more credible.
 -- Use LTMLE when available and when the extra modeling work is justified.
-+- For longitudinal TMLE, check the fitted probabilities and targeting
-+  residuals. At each decision, correctness of the corresponding outcome
-+  regression or treatment probability can suffice for the population
-+  identity. An efficient interval also requires control of the errors
-+  from fitting these functions. A fixed probability floor can matter
-+  when the true probabilities approach zero.
++- For longitudinal TMLE, check the probabilities used in the weights
++  and the targeting residuals. At each decision the population argument
++  requires a correct outcome regression or a correct treatment probability
++  as used in the weights. Bounding the cumulative probabilities can change
++  that condition. Valid intervals also require control of the errors from
++  fitting and updating the regressions and estimating the weights.
 
- ## When to reach for these methods
-@@ -466,6 +494,6 @@
- ## Summary
+@@ -467,4 +508,4 @@
 
 -- Standard regression fails when a time-varying confounder is itself
 -  affected by past treatment.
 +- Conditioning on a treatment-affected confounder in a single outcome
 +  regression can remove part of the effect we want to estimate.
  - G-formula simulates outcomes under treatment regimes.
- - IPTW + MSM reweights the population and then fits a weighted treatment

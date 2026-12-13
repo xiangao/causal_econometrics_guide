@@ -135,8 +135,13 @@ two coincide. It is a faster screening tool.
 We reuse the same 8-node Gaussian linear DAG from the previous chapter --- same
 seed, same `randomDAG` call with edge probability 0.35 and coefficients drawn
 from $[0.25, 1]$, same $n = 2000$ draws with standard normal errors --- and then
-hide two of the nodes, $X_3$ and $X_6$, treating them as unobserved
-confounders. The algorithms below see a $2000 \times 6$ matrix; the full
+hide $X_3$ and $X_6$. Their roles differ. $X_3$ is a common cause of
+$X_7$ and $X_8$. The root $X_6$ has just one child, $X_7$. If its
+coefficient is $d$, we can absorb $X_6$ into the disturbance of $X_7$.
+The new disturbance $\epsilon_7+d\epsilon_6$ has variance $1+d^2$.
+The other structural equations are unchanged.
+
+The algorithms below see a $2000 \times 6$ matrix; the full
 8-column matrix is kept only to construct the truth.
 
 The aim is to see what latent confounding costs. The previous chapter's PC
@@ -320,10 +325,13 @@ ig_fci    <- pag_to_ig(fci_fit@amat, obs_labels)
 sprintf("FCI:    skeleton F1 = %.3f   CI tests = %d", f1_fci_v, ci_tests_fci)
 ```
 
-FCI recovers the skeleton with an F1 of 0.824, using 165 CI tests. That is a
-long way below PC's 0.952 on the same underlying DAG with nothing hidden, and
-the dense MAG is why: with two thirds of all pairs adjacent, there are few
-conditional independences left to find, and each missed edge costs more.
+FCI uses 165 tests and recovers seven of the ten adjacencies, with no
+extra edges. Its skeleton F1 is 0.824. The initial search drops all
+three adjacencies added by hiding variables. It drops $X_1$–$X_7$
+given $X_5$ ($p=0.153$), $X_5$–$X_8$ given $X_1,X_7$ ($p=0.181$)
+and $X_4$–$X_8$ given $X_1,X_7$ ($p=0.118$). All three pairs remain
+connected given those sets in the generating DAG. Replacing the sample
+tests with exact graphical separation recovers all ten edges.
 
 ```{r}
 #| label: fig-fci-pag
@@ -373,11 +381,11 @@ sprintf("RFCI:   skeleton F1 = %.3f   CI tests = %d", f1_rfci_v, ci_tests_rfci)
 
 The two fitted skeletons have the same edges in this draw and both score 0.824. FCI runs 165 conditional-independence tests and RFCI runs 138, a net reduction of 27 tests (16%). Both algorithms perform tests outside the common initial search, so these totals do not count the Possible-D-SEP tests separately.
 
-**FCI vs. RFCI output: same plot type, fewer marks**
+**Comparing the fitted endpoint marks**
 
-Both functions return an object of class fciAlgo. In this example the RFCI graph has seven edges with nine arrowheads, four tails and one circle across their fourteen endpoints. Those marks represent the algorithm’s orientation decisions. Sampling errors in the independence tests can change them.
+Both functions return an object of class fciAlgo. In this example the RFCI graph has seven edges with nine arrowheads, four tails and one circle across their fourteen endpoints. FCI gives exactly the same marks. Both fits report $X_4\leftrightarrow X_5$ and $X_4\leftrightarrow X_7$, although $X_4$ is a parent of both variables in the generating DAG. Sampling errors can affect directions as well as adjacencies.
 
-If you only need the skeleton (the most common use case in large-$p$ screening problems), RFCI is the right default. If you need orientations to plan an IV strategy, run FCI on top.
+Even with exact tests, an RFCI edge can have a weaker interpretation. In Example 2 of @colombo-maathuis-kalisch-richardson-2012-rfci, the only observed separator for $X_1$ and $X_5$ is $\{X_2,X_3,X_4\}$. FCI finds it. RFCI returns $X_1\leftrightarrow X_5$. The arrowheads rule out ancestry in either direction under the maintained assumptions. This RFCI adjacency leaves open whether an observed separator exists.
 
 ## Comparison
 
@@ -540,6 +548,12 @@ still does the hard work.
 **Going further: orientation in the latent case**
 
 FCI's PAG output distinguishes invariant tails and arrowheads: ancestral relations that hold in every MAG in the class ($\to$), edges bidirected in every MAG and so attributable to a latent path ($\leftrightarrow$), and endpoints the data cannot orient ($\circ$). All three readings are conditional on the maintained discovery assumptions. The PAG can be combined with background knowledge such as temporal ordering to further orient edges before estimation.
+
+For the six observed variables in our simulation we can check each circle directly. Keep the ten adjacencies and try both directions and a bidirected edge for each pair. Discard graphs with an arrowhead at an ancestor of the other endpoint. Keep only graphs that agree with the generating DAG on all 240 observed separation queries. This leaves 722 maximal ancestral graphs under the no-selection assumption. All agree on six arrowheads. The other fourteen endpoints vary.
+
+Suppose we also know that $X_2$ precedes $X_4$. This leaves 196 graphs. In every one $X_4$ is an ancestor of $X_5$, $X_7$ and $X_8$. To see why, consider $X_2$ and $X_7$. Conditioning on $X_4$ separates them. The time restriction forces an arrowhead at $X_4$ on the $X_2$–$X_4$ edge. Another head at $X_4$ on the $X_4$–$X_7$ edge would make $X_4$ a collider. Conditioning on it would open the path. So the mark toward $X_7$ must be a tail at $X_4$.
+
+Now drop that restriction and suppose only that $X_7$ precedes $X_8$. Of the 532 remaining graphs, 190 have $X_7\to X_8$ and 342 have $X_7\leftrightarrow X_8$. The counts describe possibilities. They give no probabilities for the orientations.
 
 ## How Much Does Causal Discovery Help in Economics?
 

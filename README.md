@@ -20,6 +20,12 @@ not used, and an ordinary explanation is written as prose rather than a list of 
 labels. Tightening prose must not make a claim stronger or more general than the
 algebra, code or evidence supports. The full convention is in `CLAUDE.md`.
 
+## Proof notes and corrections
+
+The [Lean reader](lean/CausalEconometrics.html) links each chapter to the assumptions, proofs and R checks. We incorporated 14 corrections in Chapters 13, 17–20, 22 and 23 from the companion project at `7d995aa`. The patches in [lean/output](lean/output) and the original replication reports use the manuscript at `9068c14` as their baseline. The seven chapter sources were identical at `28f0115`.
+
+The first-entry analysis in Chapter 13 now aggregates the covariance matrix on both axes. In Chapter 17 the residual test checks the conditional mean and the approximation bound concerns the log correction. Chapters 18 and 20 specify how probability bounds affect weighting and which mediator values must be observed in each stratum.
+
 ## Build
 
 ```bash
@@ -27,7 +33,7 @@ quarto render        # build the book
 quarto preview       # live preview
 ```
 
-CI auto-publishes to GitHub Pages on push to `master` via `.github/workflows/publish.yml`.
+Render both formats together. The full render refreshes `_freeze/` and builds the HTML and PDF editions in `_book/`, including a copy of `lean/`. Commit the rendered files with the sources. On push to `master`, `.github/workflows/publish.yml` deploys the committed `_book/` to GitHub Pages.
 
 ## Requirements
 

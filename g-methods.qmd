@@ -153,13 +153,16 @@ This is exactly the setting g-methods were designed for.
 
 ## Parametric g-formula
 
-The estimator is Robins's [-@robins-1986-gformula]. It identifies the mean outcome
-under a fixed regime $\bar a$ under three assumptions. Consistency: a unit that
-follows $\bar a$ has outcome $Y(\bar a)$. Sequential exchangeability: at each time
-$t$, $Y(\bar a) \perp A_t \mid \bar A_{t-1} = \bar a_{t-1}, \bar L_t$. Positivity: every
-history that occurs under the regime has a positive probability of receiving the
-next treatment the regime assigns. In the simulation the first two hold by
-construction, since $L_0$ and $L_1$ are the only causes of treatment.
+Robins's g-formula [-@robins-1986-gformula] identifies the mean outcome
+under a fixed regime $\bar a$ under three assumptions. Consistency means
+that a unit following $\bar a$ has outcome $Y(\bar a)$. Sequential
+exchangeability requires $Y(\bar a) \perp A_t \mid \bar A_{t-1} = \bar a_{t-1}, \bar L_t$
+at each decision. Positivity requires a positive probability of the
+prescribed action at histories reached under the regime, almost surely.
+In the simulation the treatment draws use independent random numbers
+given the covariates, and both logistic probabilities lie strictly
+between zero and one. We also need adequate models for the conditional
+means or distributions used in estimation.
 
 The g-formula writes the mean outcome under a treatment regime as:
 
@@ -168,10 +171,13 @@ $$
 \prod_{t=0}^{K} f(l_t \mid \bar a_{t-1}, \bar l_{t-1}),
 $$ {#eq-g-methods-1}
 
-where $\bar a=(a_0,a_1,\ldots,a_K)$ is a treatment regime and $\bar l$ is
-the covariate history. In practice, we fit models for the time-varying
-covariates and the outcome, then simulate the data under the treatment
-regime.
+Here $\bar a=(a_0,a_1,\ldots,a_K)$ is a treatment regime and $\bar l$ is
+the covariate history. For continuous covariates we integrate. In our
+example we first estimate the outcome mean given both treatments and
+both covariates. We average that mean over the distribution of $L_1$
+given $L_0$ and $A_0=a_0$, then average over the original distribution
+of $L_0$. The first average uses everyone who took the prescribed first
+action, including people who took a different second action.
 
 ```{r}
 #| label: gformula
@@ -187,15 +193,13 @@ mod_Y  <- lm(Y  ~ L0 + A0 + L1 + A1, data = df)
 # Regime 1: always treat (A0=1, A1=1)
 # Regime 2: never treat (A0=0, A1=0)
 
-# Because both mod_L1 and mod_Y are linear, E[Y | do(A0=a0,A1=a1)] could be
-# obtained by a deterministic plug-in instead: substitute the conditional
-# mean E[L1|L0,A0=a0] directly into mod_Y, without ever drawing rnorm(). We
-# simulate a full stochastic draw of L1 here instead, because that approach
-# generalizes directly to non-linear systems (e.g. a binary L1 fit with
-# logistic regression, or an interaction between L1 and A1 in mod_Y) where
-# E[Y | do(...)] is NOT just mod_Y evaluated at the plugged-in conditional
-# mean of L1 -- you genuinely need to integrate Y's model over the
-# distribution of L1, which Monte Carlo simulation does automatically.
+# With the treatments and baseline fixed, the fitted outcome mean is
+# affine in L1. Substituting the fitted conditional mean of L1 is exact.
+# This remains true with an L1:A1 interaction or a binary L1.
+# Curvature in L1 changes the calculation. For example, a term c*L1^2
+# adds c times the conditional variance to the mean-substitution result.
+# We simulate here to illustrate integration. With binary L1 we can
+# instead average the two outcome predictions using their probabilities.
 g_compute <- function(a0, a1) {
   L1_sim <- predict(mod_L1, newdata = transform(df, A0 = a0)) +
             rnorm(n, 0, sigma(mod_L1))   # simulate from L1 | L0, A0=a0
@@ -217,9 +221,11 @@ cat("True total effect: 1.5\n")
 The g-formula gives 1.548 against a true 1.5, where the two regressions gave
 1.813 and 1.048.
 
-The important step is simulating $L_1$ under the counterfactual treatment.
-We do not condition on the observed $L_1$, because observed $L_1$ is partly
-a consequence of observed treatment.
+We average over $L_1$ under each intervention. With the linear models
+above, substituting the fitted conditional mean of $L_1$ gives 1.549
+without simulation. The difference from 1.548 reflects Monte Carlo
+variation. Holding each unit's observed $L_1$ fixed would remove the
+path from $A_0$ through $L_1$.
 
 ### What if we wanted the effect of treating only at t=0?
 
@@ -255,8 +261,13 @@ $$ {#eq-g-methods-2}
 The numerator uses treatment history only. The denominator also conditions
 on the covariate history up to and including $L_t$ --- the covariates
 measured just before $A_t$. (Skipping $L_t$ would leave the $L_t \to A_t$
-confounding intact in the pseudo-population.) Stabilized weights usually have lower variance than
-unstabilized weights.
+confounding intact in the pseudo-population.) With the true probabilities
+and overlap, the stabilized weights have mean one. The unstabilized weights
+have mean four here, one unit for each treatment history. With finite second
+moments, stabilization weakly reduces the variance on these original scales.
+If we rescale both sets to mean one, either can have the smaller variance.
+The variance of the weights alone does not tell us the precision of a
+particular treatment contrast.
 
 ```{r}
 #| label: iptw
@@ -288,14 +299,15 @@ sw <- (w_t0_num * w_t1_num) / (w_t0_den * w_t1_den)
 cat(sprintf("Weight summary: min=%.3f, mean=%.3f, max=%.3f\n",
             min(sw), mean(sw), max(sw)))
 
-# Trim extreme weights (standard practice)
+# Cap the largest weights at the sample 99th percentile. Keep every row.
 sw_trimmed <- pmin(sw, quantile(sw, 0.99))
 ```
 
-The weights run from 0.267 to 14.792 with a mean of 0.999. A mean of essentially
-one is what stabilized weights should give; the maximum of 14.8 is the part to
-watch, since a handful of observations carrying fifteen times their share will
-dominate the variance. That is what the trimming step addresses.
+The weights run from 0.267 to 14.792 with a mean of 0.999. A mean
+close to one is consistent with the calculation above. It cannot verify
+the treatment models. We cap 50 weights at about 3.417. How much those
+rows contribute to the variance of a contrast also depends on their
+outcome residuals and treatment histories.
 
 ## Marginal structural models
 
@@ -306,16 +318,16 @@ regression of $Y$ on treatment history:
 #| label: msm
 #| cache: true
 
-# MSM: linear in cumulative treatment.
+# Fit separate main effects for early and late treatment.
 # Use self-documenting column names so the trimmed vs untrimmed weights
 # are never confused in the survey design formulas below.
 df$sw_trimmed <- sw_trimmed
 design <- svydesign(ids = ~1, weights = ~sw_trimmed, data = df)
 msm_fit <- svyglm(Y ~ A0 + A1, design = design)
-# Note: svyglm treats these weights as given. It does not propagate the
-# uncertainty from estimating the weights in the first stage, and trimming
-# changes the estimand as well as the variance. A bootstrap over the whole
-# two-stage procedure is the honest interval here.
+# svyglm treats the estimated weights and cutoff as given.
+# To study sampling variation, resample rows, refit all four treatment
+# models, recompute the cutoff and refit the weighted regression.
+# This procedure retains any change in the target due to capping.
 
 tidy(msm_fit) |> knitr::kable(digits = 3,
                               caption = "MSM coefficients with stabilized weights")
@@ -331,14 +343,34 @@ cat(sprintf("Untrimmed MSM total effect: %.3f\n",
             coef(msm_untrimmed)["A0"] + coef(msm_untrimmed)["A1"]))
 ```
 
-In the weighted population, $A_0$ gets 1.108 and $A_1$ gets 0.545, against true
-MSM coefficients of 1.0 and 0.5, each the effect of one treatment with the other
-held fixed. Note what changed: with $L_1$ in the regression,
-$A_0$'s coefficient was 0.545, its *direct* effect. Weighting instead of
-conditioning lets $A_0$ keep its effect through $L_1$, and the coefficient
-roughly doubles.
+In this sample the capped fit gives 1.108 for $A_0$ and 0.545 for $A_1$.
+Under the interventions the corresponding coefficients are 1 and 0.5.
+Setting $A_0$ to one raises $L_1$ by one. With $A_1$ fixed, the path
+through $L_1$ adds 0.5 to the direct effect of 0.5. The earlier outcome
+regression held $L_1$ fixed and estimated a direct effect of 0.545.
 
-With correctly specified treatment probabilities and uncapped stabilized weights, current treatment is independent of covariate history conditional on past treatment in the weighted population. Here the estimated always-versus-never contrast is 1.560 with uncapped weights and 1.652 after capping the top 1%. The truth is 1.5. The cap limits large weights and can introduce bias. This draw shows a shift of 0.092.
+With true assignment probabilities and overlap, uncapped stabilized weights
+make current treatment independent of covariate history given past treatment
+in the weighted population. The estimated always-versus-never contrast is
+1.560 with uncapped weights and 1.652 after capping. The truth is 1.5.
+The increase of 0.092 describes this draw.
+
+To see why the cap can change the population target, fix a history $h$.
+Let $e_h$ be the probability of that history given the baseline and covariate
+shock in this simulation, and let $q_h$ be its marginal probability.
+At cutoff $c$ the weighted mass factor is
+
+$$
+e_h\min(q_h/e_h,c)=q_h\min(1,c e_h/q_h).
+$$
+
+The extra factor downweights covariate histories where the prescribed
+treatment sequence was unlikely. For always treating, both assignment
+probabilities increase with the baseline covariate, and the second also
+increases with the covariate shock. Both variables raise the outcome.
+Capping therefore raises the always-treated mean. For never treating
+the same argument reverses the direction. The additive regression
+imposes a further restriction on these means.
 
 How much of the result depends on fitting separate main effects for early and late treatment? We can also compare the weighted mean for participants treated twice with the weighted mean for participants never treated. This comparison leaves the four treatment-history means unrestricted.
 
@@ -395,9 +427,11 @@ with $L_1 = 0.5L_0 + \nu$, and $L_0$ is mean zero. When the never-treated mean
 is zero, the mean under treatment and the effect are the same number. Change
 the intercept of the outcome model and they would not be.
 
-Comparing the TMLE estimate with its IPTW and g-computation counterparts
-(via the options above) is a useful check on how much the answer depends on
-the modeling choices.
+For the two-regime call below, the package’s IPTW option compares
+two normalized weighted means. The restriction to separate main effects in
+the preceding MSM is absent. The package bounds cumulative treatment
+probabilities below at 0.01 by default. This bound is different from the
+99th-percentile cap on stabilized weights.
 
 To estimate a *contrast* — the always-treated vs never-treated effect —
 specify both regimes:
@@ -419,32 +453,71 @@ ltmle_contrast <- ltmle(
 summary(ltmle_contrast)
 ```
 
-Now all three quantities are printed. The treated mean is 1.5106, the control
-mean is $-0.0263$, and the additive treatment effect is 1.5369 with a standard
-error of 0.0476 and a 95% interval of $[1.444, 1.630]$, which covers the true
-1.5. The control mean confirms the point above: it is essentially zero, which
-is why the single-regime call looked like an effect estimate.
+The treated mean is 1.5106 and the control mean is $-0.0263$. Their
+difference is 1.5369. We estimate both means on the same people. The
+standard error of the difference is 0.0476 and the 95% interval is
+$[1.444,1.630]$, which covers 1.5.
+
+To see where the standard error comes from, fix a regimen $(a,a)$.
+Write $p_a$ for the fitted probability of taking the first action,
+$g_a$ for the product of the two fitted action probabilities, and apply
+the lower bound to each cumulative probability. Let $Q_a$ denote the
+updated outcome prediction and $B_a$ the updated regression of that
+prediction on the earlier history. We evaluate both under the regimen.
+On the original outcome scale the influence row is
+
+$$
+\begin{aligned}
+D_a={}&B_a-\bar B_a+
+ \frac{1\{A_0=a\}}{p_a}(Q_a-B_a)\\
+ &+\frac{1\{A_0=A_1=a\}}{g_a}(Y-Q_a).
+\end{aligned}
+$$
+
+The updates make the two weighted residual averages close to zero.
+We use the sample standard deviation of $D_1-D_0$ divided by $\sqrt n$.
+Ignoring the covariance would give 0.0499 here. The 0.01 bound changed
+none of the denominators used in the two updates in this sample.
+Of the 10,000 predicted final cumulative probabilities, 47 fell below
+0.01. None of those predictions was used for a person who followed
+the corresponding regimen.
+
+Why check the bound? Write $\tilde p_a$ and $\tilde g_a$ for the first
+and final cumulative probabilities after bounding. The second action
+probability implicit in these weights is $\tilde g_a/\tilde p_a$.
+Suppose the true action probabilities are 0.5 and 0.01. Their product
+is 0.005. Raising it to 0.01 gives an effective second probability of
+$0.01/0.5=0.02$. Even if we fit both treatment models correctly, the
+last residual now receives half its intended weight. If the final
+outcome regression is wrong, the weighted residual may no longer
+cancel its error.
 
 The control mean is −0.0263 on the original outcome scale, with SE 0.0302 and a 95% interval of $[-0.085,0.033]$. Testing an original-scale mean of zero gives $z=-0.87$ and $p\simeq0.38$. The package’s very small arm p-value tests zero on its internally rescaled outcome. This scale issue concerns the arm mean. Subtracting the two means cancels the shift in origin.
 
-Collecting the estimates of the always-versus-never effect: the g-formula gives
-1.548, the MSM 1.652 trimmed and 1.560 untrimmed, and LTMLE 1.537, against a
-truth of 1.5. The two naive regressions gave 1.813 and 1.048. Every g-method
-lands within about 0.15 of the truth; neither regression comes close.
+The g-formula gives 1.548, the capped MSM 1.652, the uncapped MSM 1.560
+and longitudinal TMLE 1.537. The two earlier regressions gave 1.813 and
+1.048. These are estimates from one sample. The true contrast is 1.5.
+The package’s IPTW comparison gives 1.553, in agreement with the
+unrestricted uncapped comparison above.
 
 ## Choosing among the approaches
 
 | Estimator | Strengths | Weaknesses |
 |---|---|---|
 | **G-formula** | Handles arbitrary regimes; transparent | Sensitive to model misspecification on $L_t$ and $Y$ |
-| **IPTW + MSM** | Simple, intuitive; valid with correct propensity model | Variance can be large with extreme weights |
-| **LTMLE** | Doubly robust; efficient | More complex; needs care with super-learners |
+| **IPTW + MSM** | Uses a treatment model and a model for regime means | Extreme weights can inflate variance. Capping can change the target. |
+| **LTMLE** | Can remain consistent under alternative sets of correct nuisance models | Efficiency and interval coverage require stronger conditions. |
 
 In practice:
 
 - Use the g-formula when the covariate and outcome models are credible.
 - Use IPTW + MSM when the treatment-history model is more credible.
-- Use LTMLE when available and when the extra modeling work is justified.
+- For longitudinal TMLE, check the probabilities used in the weights
+  and the targeting residuals. At each decision the population argument
+  requires a correct outcome regression or a correct treatment probability
+  as used in the weights. Bounding the cumulative probabilities can change
+  that condition. Valid intervals also require control of the errors from
+  fitting and updating the regressions and estimating the weights.
 
 ## When to reach for these methods
 
@@ -465,8 +538,8 @@ time-varying confounder problem is present.
 
 ## Summary
 
-- Standard regression fails when a time-varying confounder is itself
-  affected by past treatment.
+- Conditioning on a treatment-affected confounder in a single outcome
+  regression can remove part of the effect we want to estimate.
 - G-formula simulates outcomes under treatment regimes.
 - IPTW + MSM reweights the population and then fits a weighted treatment
   history model.

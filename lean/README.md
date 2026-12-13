@@ -6,6 +6,8 @@ For example, [Chapter 19](#chapter-19.-causal-survival-analysis) shows why an ev
 
 ## Source inventory
 
+The R edition incorporates 14 corrections across Chapters 13, 17–20, 22 and 23. The linked patches record the changes relative to `9068c14`. The replication reports retain the original calculations for comparison. In particular, the corrected [first-entry analysis](#which-covariance-belongs-to-first-entry) uses the covariance of the event-time averages.
+
 Lean checked the dependencies of 1,085 public theorems in the 111 main modules and 3,450 in the 698 companion modules. The only axioms used were propositional extensionality, classical choice and quotient soundness. The chapter order and counts of all 161 labeled equation displays match the 23 chapters and package appendix in R manuscript commit `9068c14`. The list excludes the preface and bibliography. Each chapter records the scope of its proofs and any outstanding claims. Run `lake build` in the project root and in `oracle-clt/` to check both builds. Run `./render-reader.sh` in the root to rebuild the browser reader.
 
 The [proof audit](output/book-audit.md) also checks two theorems in the standalone [PAG executable](code/pag.lean). The [theorem inventory](output/proof-inventory.csv) gives the source file, line and axiom dependencies for each of the 4,537 results. The [manuscript inventory](output/chapter-inventory.csv) lists each equation label. One proof can use several displays, and some displays state definitions or assumptions. To repeat the checks, also run `lake build pag` in the project root and render [the audit](report/book-audit.Rmd) to `output/`.
@@ -2636,14 +2638,14 @@ $$
 
 We independently computed all 121 entries of the selected covariance from county contributions. The maximum discrepancy was below $3\times10^{-16}$. We also checked the displayed standard errors and the aggregation helper in `HonestDiD` 0.2.8.
 
-| First-entry interval | Chapter code | Matched covariance |
+| First-entry interval | Original code | Corrected covariance |
 |---|---:|---:|
 | Conventional 95% | [−0.02426, 0.07391] | [0.01965, 0.03001] |
 | $M=0$ | [−0.12283, 0.16595] | [0.01539, 0.02787] |
 | $M=0.005$ | [−0.12608, 0.16963] | [0.01117, 0.03213] |
 | $M=0.010$ | [−0.13040, 0.17335] | [0.00635, 0.03692] |
 
-The matched sensitivity intervals exclude zero at all three restrictions. The treatment here is first entry. The separate regression with cohort trends estimates a slope per store. We tested the [proposed R correction](output/chapter13-honest.patch) on a copy of the chapter. The book checkout remains unchanged.
+The matched sensitivity intervals exclude zero at all three restrictions. The treatment here is first entry. The separate regression with cohort trends estimates a slope per store. The [R correction](output/chapter13-honest.patch) aligns both covariance indices.
 
 ### Which leads enter the sensitivity calculation?
 
@@ -2689,7 +2691,7 @@ The package simulates $L$ and returns the smallest and largest accepted points o
 
 For a Gaussian reference experiment with the matched covariance held fixed, $\theta=0$ and $M=0$, the exact continuous rule covers with probability 0.95000. Its grid version covers with probability 0.94804. Using the seed-zero simulated cutoff gives 0.95071 before rounding and 0.94878 on the grid. These are analytical probabilities under that reference law. They do not establish repeated-sample coverage for Walmart.
 
-[Full comparison](output/chapter13-honest.md) · [R notebook](report/chapter13-honest.Rmd) · [Calculations](code/dose_honest.R) · [Proposed chapter patch](output/chapter13-honest.patch).
+[Full comparison](output/chapter13-honest.md) · [R notebook](report/chapter13-honest.Rmd) · [Calculations](code/dose_honest.R) · [Chapter patch](output/chapter13-honest.patch).
 
 ## Chapter 14. Instrumental variables and regression discontinuity
 
@@ -3479,7 +3481,7 @@ We reran the book’s binary example. The latent index is $0.8Z+0.5X+C_i+V$, the
 
 A separate probit and Newton solver reproduced both coefficients in the original fit and all 499 refits within $2.2\times10^{-6}$. The comparison checks the calculations. Bootstrap validity, the fitted exogeneity test’s limiting law and consistency with a generated residual require further arguments.
 
-[Rendered checks](output/chapter17-control.md), [R notebook](report/chapter17-control.Rmd), [functions](code/poisson_control.R) and [proposed wording changes](output/chapter17-control.patch). The patch was applied and rendered in a temporary copy of R book commit `9068c14`. The book checkout is unchanged.
+[Rendered checks](output/chapter17-control.md), [R notebook](report/chapter17-control.Rmd), [functions](code/poisson_control.R) and [wording changes](output/chapter17-control.patch). We checked the changes against R book commit `9068c14`.
 
 ### When is the Terza correction exact?
 
@@ -3494,7 +3496,7 @@ $$
 
 The observed mean is $\exp(a+k)$. [TerzaLaw](CausalEconometricsLean/TerzaLaw.lean) proves the two arm integrals, including their denominators. Weighting the two multipliers by their arm probabilities recovers $\exp(r^2/2)$. The common term $r^2/2$ can be absorbed by the intercept.
 
-The chapter says the correction is exact only under joint normality. Take $C=rV+E$, where $\exp(E)$ independently equals $1/2$ or $3/2$ with equal probability. The difference $C-rV$ takes two distinct values, which rules out a jointly normal pair. [TerzaMixture](CausalEconometricsLean/TerzaMixture.lean) proves that averaging the intensity still gives the same observed mean. The average squared intensity acquires a factor of $5/4$. At $r=0$, conditionally Poisson draws therefore have variance $\exp(a)+\exp(2a)/4$ after mixing. The correction specifies a mean and permits overdispersion.
+The original chapter required joint normality for the exact correction. We can weaken that assumption. Take $C=rV+E$, where $\exp(E)$ independently equals $1/2$ or $3/2$ with equal probability. The difference $C-rV$ takes two distinct values, which rules out a jointly normal pair. [TerzaMixture](CausalEconometricsLean/TerzaMixture.lean) proves that averaging the intensity still gives the same observed mean. The average squared intensity acquires a factor of $5/4$. At $r=0$, conditionally Poisson draws therefore have variance $\exp(a)+\exp(2a)/4$ after mixing. The correction specifies a mean and permits overdispersion.
 
 ### Which changes in the offset can the controls absorb?
 
@@ -3552,7 +3554,7 @@ For the count fit with the estimated index, we residualized $g$ against $U$ and 
 
 Across the same 499 unit resamples, the treatment slopes had standard deviations 0.05857 and 0.05529 for the exact and linear fits. Their paired difference had standard deviation 0.00913. For these refits we solved the profile score equation. Bootstrap validity and global optimality for each resample remain open.
 
-[Rendered calculations](output/chapter17-terza.md), [R notebook](report/chapter17-terza.Rmd), [functions](code/terza_profile.R) and [proposed edits](output/chapter17-terza.patch). The edits target R book `9068c14` and leave the book checkout unchanged.
+[Rendered calculations](output/chapter17-terza.md), [R notebook](report/chapter17-terza.Rmd), [functions](code/terza_profile.R) and [edits](output/chapter17-terza.patch). The simulations use R book `9068c14`.
 
 ### What does the multiplicative IV moment require?
 
@@ -3652,7 +3654,7 @@ where $z$ is the normal critical value and the sample covariances use divisor $n
 
 We checked coverage in 2,000 paired samples of 500 independent draws from the eight cells above. The unidentified design used example 2. The identified design used counts $(1,2,1,2)$ in each instrument group. We used $2Z-1$ as the weight and zero as the true treatment slope. Coverage was 94.70% without identification and 95.25% with identification. Without identification, 87.15% of the sets contained every real slope.
 
-[Rendered calculations](output/chapter17-gmm.md), [R notebook](report/chapter17-gmm.Rmd), [functions](code/count_iv.R) and [proposed edits](output/chapter17-gmm.patch). The GMM fits and eight-cell simulations extend R book `9068c14`. The book checkout is unchanged.
+[Rendered calculations](output/chapter17-gmm.md), [R notebook](report/chapter17-gmm.Rmd), [functions](code/count_iv.R) and [edits](output/chapter17-gmm.patch). The GMM fits and eight-cell simulations extend R book `9068c14`.
 
 ## Chapter 18. Longitudinal g-methods
 
@@ -3748,7 +3750,7 @@ Fix the baseline and both actions. If the outcome mean is affine in $M$, substit
 
 The book simulates 100 intermediate draws per person per regime. [GFormulaSimulation](oracle-clt/ProfileInference/GFormulaSimulation.lean) proves that for independent standardized draws the conditional simulation error has mean zero and variance $2d^2\hat\sigma_M^2/(100n)$. Its standard deviation was 0.000956. Simulation gave 1.548361 against 1.548986 by exact substitution. Reusing the same shocks across the two regimes cancels this error in the book’s additive model. The book already reuses the always-treated shocks for early only by resetting seed 99.
 
-[Rendered calculations](output/chapter18-formula.md), [R notebook](report/chapter18-formula.Rmd), [functions](code/g_formula.R) and [proposed edits](output/chapter18-formula.patch). We reproduced the data, fitted coefficients and simulated means from the three R caches at book commit `9068c14`. We rendered the proposed edits in a separate copy.
+[Rendered calculations](output/chapter18-formula.md), [R notebook](report/chapter18-formula.Rmd), [functions](code/g_formula.R) and [edits](output/chapter18-formula.patch). We reproduced the data, fitted coefficients and simulated means from the three R caches at book commit `9068c14`.
 
 ### What does stabilization change?
 
@@ -3817,7 +3819,7 @@ For $z_i$ equal to a history indicator or that indicator times the outcome, assu
 
 We reran the chapter and resampled its 5,000 rows 999 times. Holding the capped weights fixed gave a bootstrap standard error of 0.0558. Refitting all probabilities and recomputing the cutoff gave 0.0482. In 1,000 fresh samples of the same size, the capped additive estimate averaged 1.5959 with standard deviation 0.0496. Its nominal 95% fixed-weight intervals covered the capped target in 97.8% of samples and the causal contrast in 66.4%.
 
-[Rendered calculations](output/chapter18-weights.md), [R notebook](report/chapter18-weights.Rmd), [functions](code/iptw_msm.R) and [proposed edits](output/chapter18-weights.patch). We tested the patch separately against R book `9068c14`. The book checkout is unchanged.
+[Rendered calculations](output/chapter18-weights.md), [R notebook](report/chapter18-weights.Rmd), [functions](code/iptw_msm.R) and [edits](output/chapter18-weights.patch). We tested the patch separately against R book `9068c14`.
 
 ### How do we get the paired TMLE interval?
 
@@ -3878,7 +3880,7 @@ The package bounds both cumulative probabilities below by 0.01. For any fixed fl
 
 In the book sample, the floor changed none of the denominators used for targeting. We reran the same simulation in 1,000 samples of 5,000. The floor affected a targeting weight in 81 samples. The 95% intervals covered 1.5 in 94.2% of samples both with and without the default floor.
 
-[Rendered calculations](output/chapter18-tmle.md), [R notebook](report/chapter18-tmle.Rmd), [functions](code/longitudinal_tmle.R) and [proposed edits](output/chapter18-tmle.patch). We checked the independent solver against `ltmle` on the book sample and six draws where the floor affected targeting. We rendered the edits separately against R book `9068c14`. The book checkout is unchanged.
+[Rendered calculations](output/chapter18-tmle.md), [R notebook](report/chapter18-tmle.Rmd), [functions](code/longitudinal_tmle.R) and [edits](output/chapter18-tmle.patch). We checked the independent solver against `ltmle` on the book sample and six draws where the floor affected targeting. We checked the estimates against R book `9068c14`.
 
 ## Chapter 19. Causal survival analysis
 
@@ -3995,7 +3997,7 @@ We computed the population column by numerical quadrature. The pooled population
 
 The convergence argument assumes almost sure consistency of the logistic coefficients. With finite first moments, [`logit`](oracle-clt/ProfileInference/KMLogit.lean) then bounds the mean absolute log-weight error. If the true log-weight distribution crosses the requested percentile strictly, [`percentile`](oracle-clt/ProfileInference/KMPercentile.lean) proves convergence of fitted cutoffs satisfying the sample rank inequalities. [`capped`](oracle-clt/ProfileInference/KMCapped.lean) gives the required weight convergence. For [uncapped weights](oracle-clt/ProfileInference/KMUncapped.lean) a sufficient condition is integrability of $R\exp(MR)$, where $R$ sums the absolute regressors and $M$ exceeds the largest absolute coefficient by at least one. These are sufficient conditions. We have not proved convergence of the numerical logistic solver or confidence interval coverage for these curves.
 
-[Replication](output/chapter19-km.md) · [R Markdown](report/chapter19-km.Rmd) · [R code](code/kaplan_meier.R) · [Proposed chapter edits](output/chapter19-km.patch)
+[Replication](output/chapter19-km.md) · [R Markdown](report/chapter19-km.Rmd) · [R code](code/kaplan_meier.R) · [Chapter edits](output/chapter19-km.patch)
 
 ### Who fails next in the Cox model?
 
@@ -4084,7 +4086,7 @@ To check coverage we repeated the design above with normal age, independent bina
 
 The fixed rounding grid permits atoms, so the consistency result for diffuse failures does not establish the limit of this rounded fit. For the rounded fit the evidence for coverage is numerical. Its large-sample distribution remains open.
 
-[Replication](output/chapter19-cox.md) · [R Markdown](report/chapter19-cox.Rmd) · [R code](code/cox_partial.R) · [Proposed Cox edits](output/chapter19-cox.patch)
+[Replication](output/chapter19-cox.md) · [R Markdown](report/chapter19-cox.Rmd) · [R code](code/cox_partial.R) · [Cox edits](output/chapter19-cox.patch)
 
 ### When does the Cox interval cover?
 
@@ -4208,7 +4210,7 @@ Both matrix errors fell. Coverage was below 95% at all three sizes, within two M
 
 ### What does the linear path sum establish?
 
-In equations 1–2 the treatment coefficient is $a$, the mediator coefficient is $b$ and the treatment-to-mediator coefficient is $c$. The [linear proofs](CausalEconometricsLean/Mediation.lean) distinguish a regression identity from identification of the paths. The opening graph in R book `9068c14` omits the direct arrow from treatment to outcome. The [proposed correction](output/chapter20-mediation.patch) adds it.
+In equations 1–2 the treatment coefficient is $a$, the mediator coefficient is $b$ and the treatment-to-mediator coefficient is $c$. The [linear proofs](CausalEconometricsLean/Mediation.lean) distinguish a regression identity from identification of the paths. The opening graph in R book `9068c14` omits the direct arrow from treatment to outcome. The [correction](output/chapter20-mediation.patch) adds it.
 
 In the classical mediation example, `fittedPathSum` proves an exact sample identity. Fit both linear regressions on the same observations with intercepts and nonzero treatment variation. The treatment coefficient in the outcome-only-on-treatment regression equals the fitted direct path plus the product of the two fitted mediator paths. With the chapter’s seed, R gives a direct path of 0.285582 and an indirect path of 0.357160. Their sum and the separate treatment regression both give 0.642742. This agreement follows from the regression equations even when the mediator is confounded. A causal interpretation still requires the assumptions in the chapter.
 
@@ -4321,7 +4323,7 @@ $$
 
 In the binary design, treatment raises the mediator probability and the mediator decreases the treated outcome probability in every stratum. [`indirectNegative`](oracle-clt/ProfileInference/MediationDGP.lean) proves the strict sign of the average in the earlier [`binaryIndirect` calculation](CausalEconometricsLean/Mediation.lean). Quadrature gives $\mu_{10}=0.485459$, which rounds to 0.485. The book prints 0.486.
 
-[Replication](output/chapter20-mediation.md) · [R Markdown](report/chapter20-mediation.Rmd) · [R code](code/mediation.R) · [Proposed edits](output/chapter20-mediation.patch)
+[Replication](output/chapter20-mediation.md) · [R Markdown](report/chapter20-mediation.Rmd) · [R code](code/mediation.R) · [Edits](output/chapter20-mediation.patch)
 
 ### What changes when treatment affects a confounder?
 
@@ -4412,7 +4414,7 @@ In the original sample, zero came first in all 20 training sets. We moved observ
 
 Only the first interval excludes zero. The original book estimate of −0.06795 uses the correct labels. The diagnostic changes no installed files.
 
-[Replication](output/chapter20-interventional.md) · [R Markdown](report/chapter20-interventional.Rmd) · [R code](code/interventional.R) · [Proposed edits](output/chapter20-interventional.patch)
+[Replication](output/chapter20-interventional.md) · [R Markdown](report/chapter20-interventional.Rmd) · [R code](code/interventional.R) · [Edits](output/chapter20-interventional.patch)
 
 ## Chapter 21. Causal discovery
 
@@ -4640,7 +4642,7 @@ In the [R replay](output/chapter22-projection.md) the initial search, FCI and RF
 
 Each pair remained connected in the generating graph given that set. With exact tests both algorithms returned all ten adjacencies. With fitted tests their fourteen endpoint marks agreed, including bidirected edges X4–X5 and X4–X7. In the generating DAG X4 is a parent of both X5 and X7.
 
-X3 and X6 play different roles. X3 is a common cause of X7 and X8. X6 is a root with just one child, X7. Theorem [`singleChildRoot`](CausalEconometricsLean/MAGRoot.lean) and its application `hiddenRootSix` show that deleting the arrow from X6 changes no separation among the remaining variables. Absorbing X6 into the independent disturbance of X7 increases its variance to 1.881349 and preserves the observed covariance. The [proposed chapter edit](output/chapter22-projection.patch) applies to the R book at `9068c14`.
+X3 and X6 play different roles. X3 is a common cause of X7 and X8. X6 is a root with just one child, X7. Theorem [`singleChildRoot`](CausalEconometricsLean/MAGRoot.lean) and its application `hiddenRootSix` show that deleting the arrow from X6 changes no separation among the remaining variables. Absorbing X6 into the independent disturbance of X7 increases its variance to 1.881349 and preserves the observed covariance. The [chapter edit](output/chapter22-projection.patch) applies to the R book at `9068c14`.
 
 There is also a difference between FCI and RFCI with perfect tests. In [Colombo et al. (2012), Example 2](https://arxiv.org/pdf/1104.5617#page=17), [`uniqueSeparator`](CausalEconometricsLean/MAGExample.lean) proves that only the set containing all three other observed variables separates X1 from X5. Adding a hidden common parent of X1 and X5 destroys that separation. In R, exactly one of 80 observed comparisons changed. RFCI made the same 88 calls in both graphs and reported a bidirected X1–X5 in both. FCI asked the distinguishing question and removed the edge only in the first graph. An RFCI adjacency alone therefore does not establish the absence of an observed separator.
 
@@ -4679,7 +4681,7 @@ Each row counts the 722 graphs once. We have assigned no probabilities to them. 
 
 Suppose we know X2 precedes X4. This excludes X4 as an ancestor of X2. There are 196 compatible graphs left. X2 and X5 are separated given X4. A head at X4 on the X4–X5 edge would make X4 a collider on that two-edge path. Conditioning on X4 would open it. Therefore X4 must be an ancestor of X5. The same reasoning applies to X7 and X8. Theorem [`originalTime`](CausalEconometricsLean/PAGTime.lean) proves this implication for the generating DAG. Theorem `restrictedIff` characterizes the graphs retained by a list of temporal restrictions.
 
-Suppose instead we know only that X7 precedes X8. We rule out the 190 graphs with X8 upstream of X7. This leaves 190 graphs with X7 upstream and 342 with a bidirected edge. Temporal priority alone does not establish a causal path. The [proposed addition](output/chapter22-orientation.patch) gives both examples for the R chapter.
+Suppose instead we know only that X7 precedes X8. We rule out the 190 graphs with X8 upstream of X7. This leaves 190 graphs with X7 upstream and 342 with a bidirected edge. Temporal priority alone does not establish a causal path. The [addition](output/chapter22-orientation.patch) gives both examples for the R chapter.
 
 ### Which effects can the observed graph identify?
 
@@ -4739,7 +4741,7 @@ To see why the bootstrap works here, fix the study and pick each row independent
 After scaling, the limiting experiment has 501 independent standard normals. R interpolates between ranks 13 and 14 at the lower end and 487 and 488 at the upper end, counting from one. The reflected study error has a uniform rank among the 501 values. Taking the outer pair of ranks covers it with probability $475/501$. The inner pair gives $473/501$. [point500](oracle-clt/ProfileInference/FiveHundred.lean) proves the bounds and expresses the interpolated limit as one minus twice the lower miss probability. The decimal value comes from quadrature.
 
 
-[R replay and quadrature](report/chapter23-percentiles.Rmd) and [proposed manuscript clarification](output/chapter23-percentiles.patch). The manuscript is unchanged.
+[R replay and quadrature](report/chapter23-percentiles.Rmd) and [manuscript clarification](output/chapter23-percentiles.patch).
 
 ### What changes when both regressions are refitted?
 

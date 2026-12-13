@@ -12,36 +12,119 @@
  $$E(y_1 \mid \mathbf{z}, y_2, \alpha_i) = \exp\bigl(\mathbf{z}_1\boldsymbol{\delta}_1 + \alpha_1 y_2 + \alpha_i + \log h(\rho_1)\bigr)$$ {#eq-poisson-iv-9}
 
 -This is a standard Poisson regression with an **offset**.
-+We fit a Poisson regression with an offset. The mean restriction alone permits overdispersion. To identify $\rho_1$, no two candidate offset vectors can differ by a linear combination of the regressors and fixed effects. For example, if the probit index is constant within each treatment arm, an intercept and the treatment indicator absorb any change in the offset.
++We fit a Poisson regression with an offset. The mean restriction alone permits overdispersion. For global identification of $\rho_1$, no two candidate offset vectors can differ by a linear combination of the regressors and fixed effects. For example, if the probit index is constant within each treatment arm, an intercept and the treatment indicator absorb any change in the offset.
 
-@@ -304,3 +304,3 @@
+@@ -236,9 +236,16 @@
+ At $\rho_1 = 0$ it is zero, its first derivative is $\lambda(\eta)$, and its second derivative is $1 + \lambda'(\eta + \rho_1)$. For an untreated observation the same steps give the first derivative $-\phi(\eta)/(1 - \Phi(\eta))$. So to first order
+-$$\log h(y_2, \mathbf{z}\boldsymbol{\pi}_2, \rho_1) \approx \rho_1 \hat{r}_2,$$ {#eq-poisson-iv-11}
+-
+-where $\hat{r}_2$ is the **generalized residual** [@gourieroux-monfort-renault-trognon-1987]:
+-$$\hat{r}_2 = y_2 \frac{\phi(\mathbf{z}\hat{\boldsymbol{\pi}}_2)}{\Phi(\mathbf{z}\hat{\boldsymbol{\pi}}_2)} - (1 - y_2)\frac{\phi(\mathbf{z}\hat{\boldsymbol{\pi}}_2)}{1 - \Phi(\mathbf{z}\hat{\boldsymbol{\pi}}_2)}$$
+-
+-and the conditional mean becomes
+-$$E(y_1 \mid \mathbf{z}, y_2) \approx \exp(\mathbf{z}_1\boldsymbol{\delta}_1 + \alpha_1 y_2 + \rho_1 \hat{r}_2).$$
++$$\log h(y_2,\eta,\rho_1) \approx \rho_1 r_2,$$ {#eq-poisson-iv-11}
++
++where the generalized residual [@gourieroux-monfort-renault-trognon-1987] is
++$$
++r_2=y_2\frac{\phi(\eta)}{\Phi(\eta)}-(1-y_2)\frac{\phi(\eta)}{1-\Phi(\eta)}.
++$$
++
++This gives the population approximation
++$$
++E(y_1\mid\mathbf z,y_2)\approx
++\exp(\mathbf z_1\boldsymbol\delta_1+\alpha_1 y_2+\rho_1 r_2).
++$$
++
++In the regression we use $\hat r_2$, evaluated at the fitted index $\hat\eta=\mathbf z\hat{\boldsymbol\pi}_2$.
+
+@@ -247,3 +254,3 @@
+
+-for every index $\eta$ and every nonzero $\rho_1$. At $\rho_1=0$, the remainder is exactly zero. On the scale of the mean, the generalized-residual CF misses Terza's correction by a factor between $1$ and $\exp(\rho_1^2/2)$, uniformly over the support of the index. It is a first-order approximation whose error depends on $|\rho_1|$ and not on how far the index reaches into a tail.
++for every index $\eta$ and every nonzero $\rho_1$. At zero the remainder vanishes. Holding the index and loading fixed, the ratio of the exact correction to the approximate one lies between $1$ and $\exp(\rho_1^2/2)$.
+
+@@ -251,3 +258,3 @@
+ For a **logit** first stage ($\Lambda(\eta) = \frac{1}{1 + e^{-\eta}}$), the generalized residual collapses algebraically:
+-$$\hat{r}_2 = y_2 \frac{\Lambda'(\eta)}{\Lambda(\eta)} - (1 - y_2)\frac{\Lambda'(\eta)}{1 - \Lambda(\eta)} = y_2 (1 - \hat{p}_2) - (1 - y_2)\hat{p}_2 = y_2 - \hat{p}_2$$ {#eq-poisson-iv-12}
++$$\hat r_2=y_2[1-\Lambda(\hat\eta)]-(1-y_2)\Lambda(\hat\eta)=y_2-\hat p_2.$$ {#eq-poisson-iv-12}
+
+@@ -263,3 +270,3 @@
+ 2. Estimate a pooled probit or logit model on $\mathbf{w}_{it}$ and compute the generalized residuals $\hat{r}_{2,it}$.
+-3. Include $\hat{r}_{2,it}$ in a fixed-effects Poisson second stage. The unit dummies are absorbed there, and FE Poisson is consistent with $T$ fixed, so the incidental parameters problem does not reappear.
++3. Include $\hat{r}_{2,it}$ in a fixed-effects Poisson second stage. We can absorb the unit effects with fixed $T$. Consistency for the treatment slope still requires the appropriate conditional mean and identification.
+
+@@ -286,3 +293,3 @@
+
+-Given that Terza's correction [@terza-1998] is theoretically exact under bivariate normality, why do applied econometricians and textbooks [@wooldridge-2010-crosssection; @wooldridge-2014-qmle; @lin-wooldridge-2019] frequently recommend the **Generalized-Residual Control Function**?
++Why use the generalized residual [@wooldridge-2010-crosssection; @wooldridge-2014-qmle; @lin-wooldridge-2019] when we can fit Terza's correction [@terza-1998]?
+
+@@ -304,3 +311,3 @@
  ### Distributional flexibility beyond the probit link
 -- **Terza’s $h(\cdot)$ is strictly probit-specific:** The formula in @eq-poisson-iv-8 is derived exclusively from truncated moments of a bivariate normal distribution, and no closed-form analogue for logit appears in @terza-1998, @wooldridge-2010-crosssection or @imbens-wooldridge-2007-cf.
 +- @eq-poisson-iv-8 integrates $\exp(\rho_1 v_2)$ over the two regions of a standard normal first-stage error. A different first-stage law changes that integral.
  - **Generalized residuals apply to any GLM link:** For logit, the generalized residual collapses to the simple **raw response residual** $\hat{r}_2 = y_2 - \hat{p}_2$, requiring zero Mills-ratio machinery.
-@@ -308,8 +308,8 @@
+@@ -308,8 +315,8 @@
  ### Robustness to non-normality
 -- Terza’s correction is **exact only under strict joint bivariate normality**.
 -- If the true unobservables $(c_1, v_2)$ are non-normal (e.g. skewed or heavy-tailed), $h(\cdot)$ has the wrong functional form. The profile then picks the $\rho_1$ that best fits a curve the data do not follow, and that misspecification passes straight into $\hat{\alpha}_1$. This is misspecification bias, not overfitting — there is only one extra parameter, so there is nothing to overfit with.
 -- The generalized residual commits to less. It controls for $E[v_2 \mid y_2, \mathbf{z}]$ and stops at first order, so a wrong $h$ cannot drag it. Whether this actually wins under non-normality is an open question; @lin-wooldridge-2019 leave "investigations into the quality of CF approximations in discrete cases to future research."
+-
+-### The approximation error shrinks with the endogeneity
+-The error is at most $\rho_1^2/2$ on the log scale (@eq-poisson-iv-12b), so it vanishes quadratically as $\rho_1 \to 0$, and the second stage reports a coefficient on $\hat{r}_2$ that estimates $\rho_1$ to that same first order. The bound does not depend on where the probit index sits. Terza's factor $h$ itself is asymmetric and treatment-state specific: for a treated observation it scales the mean by $\exp(\rho_1^2/2)\,\Phi(\eta + \rho_1)/\Phi(\eta)$, which grows without bound in the lower tail of the index when $\rho_1 > 0$, and the untreated factor grows in the upper tail when $\rho_1 < 0$. But the control function grows with it. In the lower tail $\hat{r}_2 = \lambda(\eta) \approx -\eta$ for a treated unit, so $\exp(\rho_1 \hat{r}_2)$ rises at the same exponential rate as $h$, and their ratio stays between $1$ and $\exp(\rho_1^2/2)$. Within that band the error does vary with the index, from near zero in the lower tail to near $\rho_1^2/2$ in the upper tail for treated units, so it is not absorbed entirely by the intercept. What governs it is $|\rho_1|$.
 +Joint normality is sufficient under the stated independence assumptions. We only need the latent conditional mean above @eq-poisson-iv-7 and the normal first-stage law for this calculation.
 +
 +For example, take $c_1=\rho_1 v_2+e_1$, with $\exp(e_1)$ independent of $(\mathbf z,v_2)$ and equally likely to be $1/2$ or $3/2$. This multiplier has mean one, so averaging over it leaves the correction unchanged. The pair $(c_1,v_2)$ cannot be jointly normal because $c_1-\rho_1v_2$ takes two distinct values. If the conditional exponential moment changes with the index, either specification can fail.
-
- ### The approximation error shrinks with the endogeneity
--The error is at most $\rho_1^2/2$ on the log scale (@eq-poisson-iv-12b), so it vanishes quadratically as $\rho_1 \to 0$, and the second stage reports a coefficient on $\hat{r}_2$ that estimates $\rho_1$ to that same first order. The bound does not depend on where the probit index sits. Terza's factor $h$ itself is asymmetric and treatment-state specific: for a treated observation it scales the mean by $\exp(\rho_1^2/2)\,\Phi(\eta + \rho_1)/\Phi(\eta)$, which grows without bound in the lower tail of the index when $\rho_1 > 0$, and the untreated factor grows in the upper tail when $\rho_1 < 0$. But the control function grows with it. In the lower tail $\hat{r}_2 = \lambda(\eta) \approx -\eta$ for a treated unit, so $\exp(\rho_1 \hat{r}_2)$ rises at the same exponential rate as $h$, and their ratio stays between $1$ and $\exp(\rho_1^2/2)$. Within that band the error does vary with the index, from near zero in the lower tail to near $\rho_1^2/2$ in the upper tail for treated units, so it is not absorbed entirely by the intercept. What governs it is $|\rho_1|$.
++
++### What the approximation bound tells us
 +At a common probit index and loading, the log correction differs from its linear approximation by at most $\rho_1^2/2$ (@eq-poisson-iv-12b). This bound is uniform in the index. When we compare the exact correction at $\eta$ with the linear approximation at $\hat\eta$, we can add $|\rho_1|\,|\hat\eta-\eta|$ to the bound because the generalized residual has derivative between $-1$ and $0$. The bound concerns the log correction. To draw conclusions about fitted coefficients we also need information about the design.
 
-@@ -338,3 +338,3 @@
+@@ -317,9 +324,3 @@
+
+-| Situation | Recommended Estimator | Rationale |
+-|:---|:---|:---|
+-| **Routine empirical analysis & testing** | **Generalized-Residual CF** | Fast, standard 1-line command, built-in $t$-test for $\rho_1 = 0$, works with Logit ($y_2 - \hat{p}_2$), handles panel FE via Mundlak. |
+-| **$|\hat{\rho}_1|$ small** | **Generalized-Residual CF alone** | The $O(\rho_1^2)$ error is smallest exactly here. |
+-| **$|\hat{\rho}_1|$ large, either sign** | **Add the Terza Exact Profiled 2-Step** | At a given probit index, the bound on the log-mean remainder is $\rho_1^2/2$. Fit the profiled correction alongside the approximation when that bound is large. Interpreting the profiled fit as exact also requires the assumed conditional exponential moment for the outcome disturbance. |
+-
+----
++We use the residual test to check the conditional mean. A small fitted coefficient can reflect imprecision. When the approximation matters, we fit both specifications using the same probit first stage and compare the estimated treatment slopes and their uncertainty.
+
+@@ -331,3 +332,3 @@
+ | **Generalized CF** | Probit / Logit (with Mundlak) | Add $\hat{r}_2$ inside $\exp(\cdot)$ | Approx. ($O(\rho_1^2)$ error) | Yes (Mundlak in 1st stage) | Cluster Bootstrap |
+-| **Terza Exact 2-Step** | Probit | Profile $\rho_1$ with offset $\log h(\rho_1)$ | **Yes** (under normality) | Yes (Poisson with offset) | Cluster Bootstrap |
++| **Terza Exact 2-Step** | Probit | Profile $\rho_1$ with offset $\log h(\rho_1)$ | Requires the probit law, correct latent conditional mean and identification | Yes (Poisson with offset) | Cluster bootstrap |
+ | **Multiplicative GMM** | Any ($\hat{p}_2$) | Instrument $y_2$ in moments | **Yes** (moment-based; needs valid multiplicative moments) | Needs quasi-differencing | Sandwich vcov |
+@@ -338,3 +339,3 @@
 
 -In empirical practice, we do not need to guess the confounding parameter $\rho_1$—**the second-stage Poisson table reports a coefficient on the generalized residual $\hat{r}_2$ that estimates it.** Read that number as the control-function coefficient. It is a first-order variable-addition coefficient, and it coincides with the $\rho_1$ inside Terza's exact correction only to that order and only with a probit first stage. With a logit first stage the residual is on a different scale, so the two are not directly comparable without an explicit mapping.
 +We can read the coefficient on the generalized residual from the second-stage table. With a probit first stage, the residual is the derivative of $\log h$ at zero. Its fitted coefficient can differ from the estimate of $\rho_1$ in the exact model. A logit residual uses a different scale.
 
-@@ -351,5 +351,5 @@
- 3. **Read the magnitude of $\hat{\rho}_1$ (Approximation Diagnostic):** judge magnitude from the coefficient and its confidence interval, not from the $t$-statistic.
+@@ -350,5 +351,3 @@
+
+-3. **Read the magnitude of $\hat{\rho}_1$ (Approximation Diagnostic):** judge magnitude from the coefficient and its confidence interval, not from the $t$-statistic.
 -   - **If $|\hat{\rho}_1|$ is small:** the $O(\rho_1^2)$ error is at its smallest and the Generalized-Residual CF stands on its own.
 -   - **If $|\hat{\rho}_1|$ is large, whatever its sign:** fit Terza's exact 2-step alongside it and report both. The gap between the two log means is at most $\hat\rho_1^2/2$, about $0.125$ at $|\hat\rho_1| = 0.5$, a 13% scale difference, which is a guide to when the comparison matters. Do not read a threshold off $\hat{\rho}_1$ alone — the comparison of the two fits is the diagnostic, not a rule of thumb.
-+   - A small coefficient suggests checking how close the two corrections are near zero. Weak identification can make the coefficient imprecise.
-+   - Fit both models when the size of the approximation matters. At a common index and $|\rho_1|=0.5$, the bound on the log correction is $0.125$. Refitting changes the other coefficients too. Compare the fitted treatment slopes directly.
++3. Compare the treatment slopes from the two probit-based fits. At a common index and $|\rho_1|=0.5$, the log correction differs by at most 0.125. Refitting also changes the other coefficients, so this number cannot bound the difference between the fitted slopes.
 
- 4. **Inference:** the second-stage standard errors ignore first-stage estimation error, so they need a correction whenever $\rho_1 \neq 0$. In a panel, resampling whole units is the natural implementation, provided there are enough units for the bootstrap to behave; with few clusters it needs a small-cluster correction of its own. In a cross-section, resample observations or use an analytic two-step correction. Under $H_0: \rho_1 = 0$ the uncorrected $t$-statistic on $\hat{r}_2$ is already valid, which is why the exogeneity test in step 2 needs no bootstrap.
+@@ -437,3 +436,3 @@
+             coef(m_cf)["y2"], se(m_cf)["y2"], sd(boot[, "y2"])))
+-cat(sprintf("               rho1   = %.4f (naive SE %.4f, bootstrap SE %.4f)\n",
++cat(sprintf("        residual coef = %.4f (naive SE %.4f, bootstrap SE %.4f)\n",
+             coef(m_cf)["r2"], se(m_cf)["r2"], sd(boot[, "r2"])))
+@@ -441,3 +440,5 @@
+
+-The naive FE Poisson coefficient is 1.035 against the true 0.8. The control-function fit gives 0.705 (cluster-bootstrap SE 0.055) and a residual coefficient of 0.250 (0.039), against a true 0.2. At $\rho_1=0.2$ the bound on the log-mean approximation error is 0.02. It does not directly bound the error in the fitted treatment coefficient. The bootstrap standard errors are 5% and 15% larger than the IID second-stage standard errors. Resampling whole units and refitting the first stage both enter that comparison.
++The naive FE Poisson coefficient is 1.035 against the true 0.8. The generalized-residual fit gives 0.705 (cluster-bootstrap SE 0.055). Its residual coefficient is 0.250 (SE 0.039). The generator uses a latent loading of 0.2, giving a bound of 0.02 on the log correction at a common index. [Profiling the exact correction](lean/CausalEconometrics.html#when-is-the-terza-correction-exact) with the same fitted probit index gives a treatment slope of 0.689. The two treatment slopes differ by 0.016. Both fall below 0.8 in this draw.
++
++The bootstrap standard errors of the generalized-residual fit are 5% and 15% larger than the IID second-stage standard errors. Resampling whole units and refitting the first stage both enter that comparison.
+
+@@ -488,3 +489,3 @@
+     return scalar alpha1 = _b[y2]
+-    return scalar rho1   = _b[r2_b]
++    return scalar gamma  = _b[r2_b]
+
+@@ -493,3 +494,3 @@
+
+-bootstrap r(alpha1) r(rho1), reps(500) cluster(id) idcluster(new_id): boot_poisson_cf
++bootstrap r(alpha1) r(gamma), reps(500) cluster(id) idcluster(new_id): boot_poisson_cf
+ ```

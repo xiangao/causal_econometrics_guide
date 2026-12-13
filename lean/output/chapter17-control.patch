@@ -3,7 +3,7 @@
 @@ -97,3 +97,3 @@
 
 -By the **Frisch–Waugh–Lovell (FWL) theorem**, OLS estimation of this augmented regression produces an estimate $\hat{\alpha}_1$ that is **numerically identical to 2SLS**. No additional distributional assumptions are required beyond the standard orthogonality condition $E(\mathbf{z}'\varepsilon_1) = \mathbf{0}$.
-+By the Frisch–Waugh–Lovell theorem the treatment coefficient is numerically identical to 2SLS whenever the fitted treatment varies after removing the included controls. The equality is algebraic. A causal interpretation also requires valid instruments.
++By the Frisch–Waugh–Lovell theorem the treatment coefficient is numerically identical to 2SLS when we use the same observations, controls and weights throughout and the fitted treatment varies after removing the included controls. The equality is algebraic. A causal interpretation also requires valid instruments.
 
 @@ -103,3 +103,3 @@
 
@@ -20,16 +20,19 @@
 -This condition restricts the **conditional moment-generating function** of $e_1$ at a single point. Every moment of $e_1$ enters it, so it is far stronger than the zero-covariance condition that suffices in the linear model. It is not, however, an independence condition. Independence of $e_1$ from $(\mathbf{z}, v_2)$, together with $v_2 \perp \mathbf{z}$, is a **sufficient** assumption that delivers it, and it is the assumption we maintain below because it is simple to state and is what the standard derivation uses. Any weaker restriction that holds $E[\exp(e_1) \mid \mathbf{z}, y_2, v_2]$ constant would serve equally well.
 +This condition fixes the conditional exponential moment at one point. Even a zero conditional mean of $e_1$ does not suffice. For example, a symmetric error can have a spread that depends on the instrument. Independence of $e_1$ from $(\mathbf{z},v_2)$ suffices if $y_2$ is a function of these variables and the exponential moment exists. We can also absorb a multiplier that varies only by unit into a free unit intercept.
 
-@@ -118,6 +118,6 @@
+@@ -118,7 +118,7 @@
  |:---|:---|:---|
 -| **Second stage** | $y_1 = \mathbf{z}_1\boldsymbol{\delta}_1 + \alpha_1 y_2 + \rho_1 \hat{v}_2$ | $y_1 \sim \text{Poisson}(\exp(\mathbf{z}_1\boldsymbol{\delta}_1 + \alpha_1 y_2 + \rho_1 \hat{v}_2))$ |
-+| **Second stage** | Linear mean with $y_2$ and $\hat v_2$ | Exponential mean with $y_2$ and $\hat v_2$ |
- | **CF vs. 2SLS/GMM** | **Identical** (by FWL theorem) | **Different** (FWL does not hold) |
+-| **CF vs. 2SLS/GMM** | **Identical** (by FWL theorem) | **Different** (FWL does not hold) |
 -| **Required assumption** | Uncorrelatedness: $E(\mathbf{z}'\varepsilon_1) = \mathbf{0}$ | Constant conditional exponential moment; **sufficient:** $v_2 \perp \mathbf{z}$ and $e_1 \perp (\mathbf{z}, v_2)$ |
 -| **Second-stage standard errors** | Valid under $H_0: \rho_1 = 0$ | **Invalid** (must bootstrap generated regressor) |
+-| **Endogeneity test** | $t$-statistic on $\hat{v}_2 = 0$ (DWH test) | $t$-statistic on $\hat{v}_2 = 0$ (Variable addition test) |
++| **Second stage** | Linear mean with $y_2$ and $\hat v_2$ | Exponential mean with $y_2$ and $\hat v_2$ |
++| **CF vs. 2SLS/GMM** | **Identical** (by FWL theorem) | No general equivalence |
 +| **Required assumption** | Instrument orthogonality and rank | Structural mean exclusion, constant conditional exponential moment and rank |
 +| **Second-stage standard errors** | Use a variance estimator appropriate to the sampling design | Account for first-stage estimation when it affects the score to first order |
- | **Endogeneity test** | $t$-statistic on $\hat{v}_2 = 0$ (DWH test) | $t$-statistic on $\hat{v}_2 = 0$ (Variable addition test) |
++| **Variable-addition test** | Test the coefficient on $\hat v_2$ under the linear IV assumptions | Test the added residual under the conditional-mean null below |
+
 @@ -133,3 +133,3 @@
 
 -with $v_2 \perp \mathbf{z}$ and $e_1 \perp (\mathbf{z}, v_2)$. These are two separate restrictions and it is worth keeping them apart. Joint normality of $(c_1, v_2)$ delivers the second: $e_1$ is the projection residual, and for jointly normal variables uncorrelated implies independent. It says nothing about the first. $v_2 \perp \mathbf{z}$ is a restriction on the reduced form — the conditional distribution of $v_2$ must not vary with $\mathbf{z}$ — and a linear equation with a homoskedastic normal additive error satisfies it. Both hold here; neither is implied by the other. The structural conditional mean becomes:
@@ -69,20 +72,63 @@
 @@ -181,3 +181,3 @@
  #### What survives: the exogeneity test
 -The linear-residual construction remains **fully valid as a Hausman-type exogeneity test** [@wooldridge-2010-crosssection, p. 744]. Under the null hypothesis of exogeneity ($H_0: \rho_1 = 0$), $c_1$ does not enter the model, so none of the joint independence assumptions are needed. A standard $t$-test on $\hat{v}_2 = 0$ in the Poisson second stage provides an asymptotically valid test for endogeneity.
-+We can still use the linear residual in a variable-addition test [@wooldridge-2010-crosssection, p. 744]. Under the null, assume the mean given $(\mathbf{z},y_2)$ is correctly specified without the residual. Then the population score for any fixed integrable residual direction is zero when its product with the outcome is integrable. A zero projection coefficient $\rho_1$ alone does not imply this mean restriction. Inference also needs identifying variation, regular estimation and a variance estimator suited to the sampling design.
++We can still use the linear residual in a variable-addition test [@wooldridge-2010-crosssection, p. 744]. Under the null, assume the mean given $(\mathbf{z},y_2)$ is correctly specified without the residual. Then the population score for any fixed integrable direction $r(\mathbf z,y_2)$ is zero when its product with the outcome is integrable. A zero projection coefficient $\rho_1$ alone does not imply this mean restriction. Inference also needs identifying variation, regular estimation and a variance estimator suited to the sampling design.
 
-@@ -294,5 +294,5 @@
+@@ -290,10 +290,12 @@
 
+-### A built-in Hausman exogeneity test in one step
+-In the generalized residual model:
+-$$\log E(y_1 \mid \mathbf{z}, y_2) = \mathbf{z}_1\boldsymbol{\delta}_1 + \alpha_1 y_2 + \rho_1 \hat{r}_2$$
+-
 -The coefficient on $\hat{r}_2$ estimates $\rho_1$, and its $t$-statistic is a **direct, asymptotically valid variable-addition test for exogeneity** ($H_0: \rho_1 = 0$). 
-+Under the correctly specified conditional-mean null, the population coefficient on an identified added residual is zero. Away from the null, the generalized-residual regression uses the linear approximation in @eq-poisson-iv-11. Its fitted residual coefficient need not equal the structural dependence parameter.
-
+-
 -- Under $H_0$, none of the joint normality or reduced-form assumptions are required [@wooldridge-2010-crosssection, p. 744].
-+- Under the null, the zero population score does not require joint normality. To use a $t$-test we also need a regular first stage, enough variation in the added regressor and a valid variance estimate [@wooldridge-2010-crosssection, p. 744].
- - Terza's exact method does not yield a simple linear $t$-statistic directly beside $\hat{\alpha}_1$.
-@@ -329,4 +329,4 @@
+-- Terza's exact method does not yield a simple linear $t$-statistic directly beside $\hat{\alpha}_1$.
++### What does the residual test?
++
++We add the fitted residual to the working log mean,
++$$
++\mathbf z_1\boldsymbol\delta_1+\alpha_1 y_2+\gamma \hat r_2.
++$$
++
++Under the conditional-mean null above, the population coefficient $\gamma$ on an identified residual is zero. We can test that implication without joint normality [@wooldridge-2010-crosssection, p. 744]. The test requires a regular first stage, enough variation in the residual and a variance estimate appropriate to the sampling design. Departures from the null in other directions can go undetected.
++
++Away from the null, the probit residual gives the linear approximation in @eq-poisson-iv-11. Its coefficient $\gamma$ can differ from the structural loading $\rho_1$.
+
+@@ -329,4 +331,4 @@
  |:---|:---:|:---:|:---:|:---:|:---:|
 -| **Linear CF** | Linear OLS | Add $\hat{v}_2$ inside $\exp(\cdot)$ | Inconsistent | Yes (Poisson with FE) | Cluster Bootstrap |
 -| **Generalized CF** | Probit / Logit (with Mundlak) | Add $\hat{r}_2$ inside $\exp(\cdot)$ | Approx. ($O(\rho_1^2)$ error) | Yes (Mundlak in 1st stage) | Cluster Bootstrap |
 +| **Linear CF** | Linear OLS | Add $\hat{v}_2$ inside $\exp(\cdot)$ | Generally unjustified without additional mean restrictions | Yes (Poisson with FE) | Cluster bootstrap |
 +| **Generalized CF** | Probit / Logit (with Mundlak) | Add $\hat{r}_2$ inside $\exp(\cdot)$ | Local approximation for probit. The bound in @eq-poisson-iv-12b concerns the log mean. | Yes (Mundlak in 1st stage) | Cluster bootstrap |
  | **Terza Exact 2-Step** | Probit | Profile $\rho_1$ with offset $\log h(\rho_1)$ | **Yes** (under normality) | Yes (Poisson with offset) | Cluster Bootstrap |
+@@ -347,4 +349,3 @@
+
+-2. **Check the $t$-statistic on the residual (Exogeneity Test):**  
+-   The $t$-statistic on $\hat{r}_2$ (testing $\hat{\rho}_1 = 0$) is an asymptotically valid Hausman-type exogeneity test. Read it as a description of how much endogeneity the data can detect. Do not read it as a licence to drop the residual — see the pretest warning below.
++2. Test whether the added residual helps predict the conditional mean under the conditions above. Report the coefficient and its uncertainty. Keep the specification fixed across test outcomes.
+
+@@ -354,3 +355,3 @@
+
+-4. **Inference:** the second-stage standard errors ignore first-stage estimation error, so they need a correction whenever $\rho_1 \neq 0$. In a panel, resampling whole units is the natural implementation, provided there are enough units for the bootstrap to behave; with few clusters it needs a small-cluster correction of its own. In a cross-section, resample observations or use an analytic two-step correction. Under $H_0: \rho_1 = 0$ the uncorrected $t$-statistic on $\hat{r}_2$ is already valid, which is why the exogeneity test in step 2 needs no bootstrap.
++4. Account for first-stage estimation when it affects the score to first order. Under the correctly specified conditional-mean null, changing the residual direction leaves its population score at zero. Even then, the variance estimate must account for the sampling design. With many independent panel units we can resample whole units and refit both stages. With independent observations we can resample rows or use an analytic two-step variance estimate.
+
+@@ -364,3 +365,3 @@
+
+-The practical rule is to **report the naive FE Poisson and the control-function FE Poisson side by side** and let the reader see both. The $t$-statistic on $\hat{r}_2$ still belongs in the table as a test of $\rho_1 = 0$. For the magnitude that step 3 needs, read $\hat{\rho}_1$ itself and its confidence interval. A $t$-statistic combines the coefficient with its precision and measures neither on its own. What it must not do is silently delete one of the two columns.
++We report the naive FE Poisson and control-function estimates side by side. We include the residual test as a check on the conditional mean and retain both columns regardless of its outcome.
+
+@@ -420,6 +421,5 @@
+
+-# 5. Cluster bootstrap over units: r2 is a generated regressor, so the
+-#    second-stage standard errors above are not valid when rho1 != 0.
+-#    Resampled units are copied whole, so their unit means do not change;
+-#    each copy gets its own id so that it has its own fixed effect.
++# 5. Cluster bootstrap over units. Refit the first stage in each draw.
++# Each copy of a sampled unit keeps its time averages and gets a new id.
++
+ boot_one <- function(b) {
+@@ -500,2 +500,2 @@
+
+-For a continuous endogenous regressor, the OLS residual is the control function. For a binary one, Terza's correction is exact under joint normality. The generalized residual is its first-order approximation, and for a logit first stage it is just the response residual. In short panels the Mundlak device handles the first stage. Multiplicative-moment GMM is an alternative that needs no first-stage model. Standard errors need a cluster bootstrap. We report the naive and the control-function estimates side by side, because choosing between them by an exogeneity pretest distorts inference.
++For a continuous regressor, the OLS residual can serve as the control under the additive first-stage and conditional-mean assumptions. For a binary regressor, Terza's correction uses a normal first-stage error and the stated latent conditional mean. Estimation also requires identification. The probit generalized residual gives a first-order approximation. The logit residual is the response residual. In short panels we can model the first stage using unit means. Multiplicative GMM uses no first-stage model. We match inference to the sampling design and report both fits to avoid choosing a model by pretest.

@@ -292,7 +292,19 @@ wm[, cohort_sa := fifelse(cohort == 0, 10000L, as.integer(cohort))]
 es <- feols(log_retail_emp ~ sunab(cohort_sa, year) | fips + year, wm, cluster = ~fips)
 et   <- as.integer(sub("year::", "", names(coef(es))))
 keep <- c(which(et >= -6 & et <= -2), which(et >= 0 & et <= 5))
-bh <- coef(es)[keep]; sg <- vcov(es)[keep, keep]
+bh <- coef(es)[keep]
+# The covariance is indexed by cohort and year. Apply the event-time weights
+# to both dimensions, in the same order as the selected estimates.
+cell_b <- coef(es, agg = FALSE)
+cell_t <- as.integer(sub(":cohort::.*", "", sub("^year::", "", names(cell_b))))
+cell_n <- colSums(model.matrix(es)[, names(cell_b), drop = FALSE])
+A <- sweep(outer(et[keep], cell_t, "=="), 2, cell_n, "*")
+A <- A / rowSums(A)
+dimnames(A) <- list(names(bh), names(cell_b))
+cell_V <- vcov(es)[names(cell_b), names(cell_b)]
+sg <- A %*% cell_V %*% t(A)
+stopifnot(max(abs(drop(A %*% cell_b) - bh)) < 1e-9,
+          max(abs(sqrt(diag(sg)) - se(es)[names(bh)])) < 1e-9)
 round(bh, 4)
 
 # Confidence sets for the entry-year effect under DeltaSD(M)
@@ -304,7 +316,7 @@ sens <- createSensitivityResults(betahat = bh, sigma = sg,
 rbind(orig[, c("lb", "ub")], sens[, c("lb", "ub")])
 ```
 
-The first-entry event study gives an entry-year estimate of 0.025 log points and a conventional 95% interval of $[-0.024,0.074]$. Under a linear differential trend ($M=0$), the sensitivity interval is approximately $[-0.12,0.17]$. Allowing the annual differential trend to change by up to 0.01 log points each year widens it further. These intervals describe first entry. The separate cohort-trend regression gives a per-store slope of 0.0049 (SE 0.0033) in the entry year.
+The estimated effect of first entry is 0.0248 log points. The conventional 95% interval is $[0.0196,0.0300]$. Under a linear differential trend ($M=0$), the sensitivity interval is approximately $[0.0154,0.0279]$. Allowing the differential trend to change by up to 0.01 log points per year gives $[0.0064,0.0369]$. Both sensitivity intervals exclude zero. The bounds depend on the trend restriction. These estimates describe first entry. The separate cohort-trend regression gives a per-store slope of 0.0049 (SE 0.0033) in the entry year.
 
 ## Summary
 

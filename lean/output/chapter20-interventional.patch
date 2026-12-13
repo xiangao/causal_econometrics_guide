@@ -1,9 +1,26 @@
 --- a/mediation.qmd
 +++ b/mediation.qmd
-@@ -408,4 +408,13 @@
- the *overall interventional effect*. For a binary mediator, the gap between the $ATE$ and this effect has an exact interpretation. Within each baseline stratum, take the covariance of $M(a)$ with the individual outcome change $Y(a,1)-Y(a,0)$. Average over baseline strata and subtract the control-arm covariance from the treated-arm covariance. The result is the gap. A treatment-induced confounder $Z$ can generate these covariances. If the two arm averages agree, the interventional effects still sum to the $ATE$. The payoff is identification without the cross-world assumption, even in the presence of such a $Z$. These interventional effects are the estimands the `medoutcon` package implements.
+@@ -409,2 +409,29 @@
 
-+For the discrete mediator in this example, let $G_{ac}=E[Y(a,M_c^*)]$. We assume consistency and positive probabilities for the treatment and mediator values we use. Given $X$, treatment is exchangeable for the potential outcomes and potential mediators. Within arm $a$, the mediator is exchangeable for $Y(a,m)$ given $X,Z$. We draw $M_c^*$ independently of the potential outcomes given $X$. Then
++For the discrete mediator in this example, let $G_{ac}=E[Y(a,M_c^*)]$.
++We assume consistency. Given $X$, treatment is exchangeable for the
++potential outcomes and potential mediators. Within arm $a$, the mediator
++is exchangeable for $Y(a,m)$ given $X,Z$. We draw $M_c^*$ independently
++of the potential outcomes given $X$.
++
++For almost every baseline profile $x$, both treatment arms must be
++possible. Whenever $P(M=m\mid A=c,X=x)>0$ and $P(Z=z\mid A=a,X=x)>0$,
++we require
++$$
++P(M=m\mid A=a,X=x,Z=z)>0.
++$$
++
++We need to observe each mediator value drawn from arm $c$ within each
++relevant stratum of $Z$ in arm $a$. For example, if $M=Z$ in arm $a$,
++we might observe both mediator values but never observe $M=1$ at $Z=0$.
++An independent draw could require that missing combination.
++
++Under these assumptions,
 +
 +$$
 +G_{ac}=E_X\!\left[\sum_m P(M=m\mid A=c,X)
@@ -13,13 +30,16 @@
 +We average over $Z$ in the outcome arm. We draw the mediator from its marginal distribution in the source arm, without conditioning the draw on the person's $Z$. The direct effect is $G_{10}-G_{00}$ and the indirect effect is $G_{11}-G_{10}$.
 +
  ### Example
+@@ -511,3 +538,3 @@
 
-@@ -515,5 +524,7 @@
- sample cannot resolve it.
+-TMLE gives $-0.068$ with a 95% interval of $[-0.169, 0.033]$, essentially the
++The package reports a TMLE estimate of $-0.068$ with a 95% interval of $[-0.169, 0.033]$, essentially the
+ same answer as the one-step estimator. Both are indistinguishable from zero at
+@@ -516,4 +543,6 @@
 
 -The one-step fit reports a mean influence value near zero because this implementation explicitly centers its estimated contributions. The TMLE fit reports 0.021. We can assess that residual against the targeting tolerance, the variability of the influence values and the fitting diagnostics. The two point estimates differ by only 0.003 in this sample.
-+The one-step fit subtracts its own average from the estimated contributions. Its mean influence value is therefore zero up to rounding. In `medoutcon` 0.2.4 the TMLE fit subtracts the targeted estimate from the *initial* contributions. On its own folds their average is $-0.04698$, giving $-0.04698-(-0.06795)=0.02097$. To check targeting we need the updated fits. Recomputing the three score terms at those fits gives a residual of $0.00102$ for the contrast. Both arms meet their respective tolerances.
++The one-step fit subtracts its own average from the estimated contributions. Its mean influence value is therefore zero up to rounding. In `medoutcon` 0.2.4 the TMLE fit subtracts the targeted estimate from the *initial* contributions. On its own folds their average is $-0.04698$, giving $-0.04698-(-0.06795)=0.02097$. To check targeting we need the updated fits. Recomputing the three score terms at those fits gives a residual of $0.00102$ for the contrast. Both arms meet their respective tolerances. The reported interval uses a standard error of 0.05161 from the initial contributions. The updated contributions give 0.06017. Both intervals include zero.
 +
-+One detail matters for replication. In version 0.2.4 the targeting code treats the first value of $Z$ encountered in each training sample as zero. That is correct in all 20 fits here. Moving observations 10 and 11 to the front makes one appear first in every fit. With that ordering, the package gives $-0.110$. Assigning the two predictions by the value of $Z$ gives $-0.069$ on the same folds. Check these labels when using this version.
++One detail matters for replication. In version 0.2.4 the targeting code treats the first value of $Z$ encountered in each training sample as zero. That is correct in all 20 fits here. Moving observations 10 and 11 to the front makes $Z=1$ appear first in every fit. With that ordering, the package gives $-0.110$. Assigning the two predictions by the value of $Z$ gives $-0.069$ on the same reordered folds. Comparing these last two estimates isolates the labeling error. Comparing the original and reordered runs also changes fold membership. Check these labels when using this version.
 
  ## Summary

@@ -1,0 +1,97 @@
+---
+title: "Numerical accuracy of the Chapter 5 refits"
+output: md_document
+---
+
+We check the score and dual inequalities across the chapter’s sensitivity grid with the default fits. At sensitivity 1.5 we also compare two logistic stopping rules. We use the original NHEFS sample and replay the chapter’s 1,000 resamples with the same six random streams. Each logistic fit supplies four quantile regressions per level, one per arm and outcome sign. All averages use the full sample size.
+
+```{r}
+d <- causaldata::nhefs_complete
+X <- model.matrix(~ sex + age + race + education + smokeintensity +
+                    smokeyrs + exercise + active + wt71, data=d)
+n <- nrow(X)
+z <- d$qsmk
+levels <- seq(1,2,.1)
+check_arm <- function(G, y, e, count, L) {
+  tau <- L/(1+L)
+  odds <- (1-e)/e
+  w <- count*odds
+  b <- suppressWarnings(quantreg::rq.wfit(G, y, tau=tau, weights=w,
+                                          method="br"))$coefficients
+  q <- drop(G %*% b)
+  r <- y-q
+  value <- sum(count*(r*(1+L^sign(r)*odds) + q/e))/sum(count/e)
+  w <- w/n
+  active <- abs(r) < 1e-8
+  stopifnot(sum(active) == ncol(G), qr(G[active,])$rank == ncol(G))
+  dual <- w*((r < 0)-tau)
+  dual[active] <- solve(t(G[active,]), -crossprod(G[!active,],dual[!active]))
+  dual <- pmin((1-tau)*w, pmax(-tau*w,dual))
+  stopifnot(all(dual >= -tau*w), all(dual <= (1-tau)*w))
+  col_error <- max(abs(crossprod(G,dual)))
+  gap <- sum(w*(pmax(0,-r) + tau*r)) + sum(dual*y)
+  c(value=value, columns=col_error, gap=abs(gap), norm=1+sum(abs(b)))
+}
+check_sample <- function(rows, control, grid) {
+  count <- tabulate(rows,nbins=n)
+  model <- glm.fit(X[rows,], z[rows], family=binomial(), control=control)
+  stopifnot(model$converged)
+  p <- plogis(drop(X %*% model$coefficients))
+  score <- max(abs(crossprod(X,count*(p-z))))/n
+  sapply(grid, function(L) {
+    arms <- lapply(0:1, function(a) {
+      ix <- which(z == a & count > 0)
+      e <- if (a == 1) p[ix] else 1-p[ix]
+      sapply(c(-1,1),function(sign)
+        check_arm(X[ix,], sign*d$wt82_71[ix], e, count[ix], L))
+    })
+    endpoints <- (arms[[2]][1,] + arms[[1]][1,2:1])*c(-1,1)
+    err <- apply(do.call(cbind,arms)[-1,],1,max)
+    c(lower=endpoints[1],upper=endpoints[2],score=score,err,
+      scaled=sqrt(n)*max(score,err["columns"],err["gap"]))
+  })
+}
+both <- function(rows) {
+  cbind(check_sample(rows,glm.control(),levels),
+        check_sample(rows,glm.control(epsilon=1e-13,maxit=80),1.5))
+}
+point <- both(seq_len(n))
+original <- point[,c(6,12)]
+colnames(original) <- c("default","tight")
+RNGkind("L'Ecuyer-CMRG")
+set.seed(2026)
+runs <- parallel::mclapply(seq_len(1000), function(i) {
+  rows <- sample.int(n,replace=TRUE)
+  both(rows)
+},mc.cores=6,mc.set.seed=TRUE)
+all_runs <- simplify2array(runs)
+stopifnot(identical(dim(all_runs), c(7L,12L,1000L)),all(is.finite(all_runs)))
+boot <- all_runs[,c(6,12),]
+dimnames(boot)[[2]] <- colnames(original)
+stopifnot(identical(dim(boot), c(7L,2L,1000L)),all(is.finite(boot)))
+print(original)
+print(apply(boot[-(1:2),,],1:2,max))
+```
+
+The dual variable has the sign of the derivative with respect to the fitted quantile. We solve for the values at the tied rows and project onto their permitted intervals before checking column balance. We record the absolute gap, which also bounds the one-sided gap. The reported norm uses the fitted coefficients. The proof uses a fixed population minimizer.
+
+```{r}
+e <- new.env()
+cache <- Sys.glob(file.path("~/projects/books/causal_econometrics_guide",
+                            "sensitivity-analysis_cache/html","msm-nhefs*.rdx"))
+stopifnot(length(cache)==1)
+invisible(lazyLoad(sub("[.]rdx$", "", cache), envir=e))
+stopifnot(identical(e$lambdas,levels),identical(dim(e$boot),c(2L,11L,1000L)))
+replay <- max(abs(all_runs[1:2,1:11,]-e$boot))
+errors <- c("score","columns","gap")
+maximum <- pmax(apply(point[errors,1:11],1,max),
+                apply(all_runs[errors,1:11,],1,max))
+stopifnot(all(maximum <= 1/n))
+print(c(n=n,tolerance=1/n,maximum))
+stopifnot(replay < 1e-8)
+print(c(replay=replay,largest_change=max(abs(boot[1:2,1,]-boot[1:2,2,]))))
+print(rbind(lower=apply(boot[1,,],1,quantile,.025,names=FALSE),
+            upper=apply(boot[2,,],1,quantile,.975,names=FALSE)),digits=12)
+```
+
+At each level we compare the score, column and absolute gap errors with the tolerance 1/n. We check the quantile regressions even at sensitivity one, where the proof omits that check. The replay statistic uses all eleven levels. The endpoint change and percentile comparison use sensitivity 1.5. We compare the numerical fits at one sample size. The comparison cannot establish the rate of decay of the errors or verify the population assumptions.

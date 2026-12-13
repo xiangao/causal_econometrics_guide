@@ -1,0 +1,108 @@
+---
+title: "Chapter 17. When is the Terza correction exact?"
+output:
+  md_document:
+    variant: markdown+tex_math_dollars
+---
+
+We check Equations 6–12b of `poisson-iv.qmd` at R book commit `9068c14`. We ask how much the generalized residual changes the fitted treatment coefficient. We first hold the panel design fixed and replace counts by conditional means. We then restore the observed counts. Both comparisons use the true and fitted probit indices.
+
+```{r setup, include=FALSE}
+source("../code/terza_profile.R")
+e <- terza_data()
+d <- e$df
+eta <- terza_index(d)
+s <- 2*d$y2-1
+m <- exp(.5+.8*d$y2+.4*d$x+d$alpha+terza_offset(s*d$latent,s,.2))
+panels <- list(terza_design(d,d$latent,m),terza_design(d,eta,m),
+               terza_design(d,d$latent),terza_design(d,eta))
+names(panels) <- c("Mean, true","Mean, fitted","Count, true","Count, fitted")
+fits <- lapply(panels,function(o) rbind(Exact=terza_root(o),Linear=terza_root(o,TRUE)))
+stopifnot(max(abs(fits[[1]][1,1:3]-c(.8,.2,.4)))<1e-8)
+o <- panels[[4]]
+z <- fits[[4]][1,]
+g <- fits[[4]][2,]
+stopifnot(sum(o$keep)==2435,length(o$total)==487)
+checks <- terza_crosscheck(e,eta,o,z,g)
+cover <- terza_cover(o,z)
+boot <- terza_boot(e)
+knitr::opts_chunk$set(echo=FALSE)
+```
+
+### The mean given treatment
+
+The book draws 500 independent units and observes each for five periods. We run the original `demo-r` code through both regressions with seed 123. Independent standard normals $Z,X,V$ vary by unit and date. The unit term is $C_i=0.6(\bar Z_i+\bar X_i)$ and $A_i=C_i+U_i$ with a fresh standard normal $U_i$. We observe $D=1\{\eta+V\ge 0\}$ with $\eta=0.8Z+0.5X+C_i$. The count is Poisson given the latent variables with log intensity $a+0.2V$, where $a=0.5+0.8D+0.4X+A_i$.
+
+Given the covariates, unit effect and treatment history, each $V$ has its own truncated standard normal law. Write $s=2D-1$ and $r$ for the loading on $V$. Completing the square gives
+
+$$
+k(D,\eta,r)=\log h=\frac{r^2}{2}+\log\Phi(s(\eta+r))-\log\Phi(s\eta).
+$$
+
+The mean is $\exp(a+k)$. We check the formula by integrating $\exp(rv)\phi(v)$ over each treatment region for every pair of $\eta$ in $\{-4,-1,0,1,4\}$ and $r$ in $\{-2,-0.2,0,0.2,2\}$. The largest absolute log discrepancy across 50 integrals was `r format(terza_integral(),digits=3)`.
+
+Joint normality is sufficient under the chapter’s independence and mean assumptions. To see why it is unnecessary, independently multiply each intensity by either $1/2$ or $3/2$ with equal probability. The mean multiplier is one and its second moment is $5/4$. The added log error has two distinct atoms, which rules out joint normality of the new outcome error and $V$. At $r=0$ the mixed count has mean $\exp(a)$ and variance $\exp(a)+\exp(2a)/4$. We can use the mean for Poisson pseudo-maximum likelihood without assuming the observed count has a Poisson distribution.
+
+### How much does the approximation change the fit?
+
+We estimate a probit with $Z,X$, their unit means and time effects on all 2,500 rows. We absorb unit and time effects in the outcome fit. All units contribute when we use conditional means. With observed counts, 13 units have zero totals and leave the slope objective unchanged. The exact fit uses $k$. The linear fit uses $r s\phi(s\eta)/\Phi(s\eta)$ with a freely estimated $r$. We label the two coefficients on $D$ by their adjustment.
+
+```{r table}
+tab <- t(vapply(fits,function(f) c(f[1,1],f[2,1],f[1,2],f[2,2]),numeric(4)))
+colnames(tab) <- c("Exact D","Linear D","Exact r","Linear r")
+knitr::kable(tab,digits=6)
+```
+
+At the true index the approximation increases the treatment slope by `r sprintf("%.5f",tab[1,2]-tab[1,1])` on conditional means. With realized counts and a fitted index the increase is `r sprintf("%.5f",g[1]-z[1])`. Even with the correct index and exact offset the coefficient on the realized panel is `r sprintf("%.5f",tab[3,1])`. The difference from 0.8 in this draw cannot be attributed entirely to the approximation.
+
+At $r=0.2$ the log remainder at a common index is bounded by 0.02. Changing the index can add up to $0.2|\hat\eta-\eta|$ observation by observation. We report the largest absolute errors over all rows. The second entry changes only the index. The third uses the fitted index and the linear approximation together. The fourth is the largest combined upper bound.
+
+```{r errors}
+print(terza_error(d,eta),digits=6)
+```
+
+### Does the design identify the loading?
+
+Let $U$ span unit indicators, time indicators, treatment and $X$. We project the generalized residual off $U$ and normalize the remainder $w$ to have $\sum_j |w_j|=1$. We check that $w$ annihilates each column. We evaluate $w^\top k'(r)$ on 401 equally spaced points from $-2$ to $2$. Each derivative is 1-Lipschitz, so we subtract the covering radius 0.005 from the smallest value. A positive margin separates distinct loadings after adjustment for $U$. This concerns the conditional means at the specified index. It does not imply a unique sample optimum.
+
+```{r rank}
+print(t(vapply(panels,terza_rank,numeric(3))),digits=7)
+```
+
+### Searching the full interval
+
+At fixed $r$ we fit six common slopes by Newton iteration. Within each unit let $p_j$ be the normalized exponential of the common index plus the offset. The loss is $-\sum_j y_j\log p_j$. Profiling out the unit intercepts removes the constant $\sum_i T_i(1-\log T_i)$ from the original count loss, where $T_i$ is the unit count total. We find a candidate by solving the outer score equation.
+
+For the observed counts and estimated index we also bound every cell in $[-2,2]$. At each center $c$ we adjust the fitted means by a weighted linear projection. Write $m$ for the positive adjusted vector and $u=m-y$. The target condition is $u\perp U$. For a cell of radius $b$ the lower bound, with the same constant removed, is
+
+$$
+-\sum_j m_j\log(m_j/T_{i(j)})+u^\top k(c)
+-b|u^\top k'(c)|-\frac{b^2}{2}\sum_j (y_j-m_j)_+ .
+$$
+
+We bisect cells whose bound is within $10^{-8}$ of the candidate loss or lower. After 22 levels we check that the final partition covers the interval without gaps. The retained endpoints enclose the competitive cells. The gap is candidate loss minus the smallest lower bound. We also report the largest absolute score imbalance and center loss discrepancy on the final partition.
+
+```{r bounds}
+print(cover,digits=10)
+```
+
+Lean proves the bound for exact balance and real arithmetic. These calculations use floating point. The endpoints are numerical evidence. We independently optimize the `fixest::fepois` profile and compare the loading. At the same loading we compare the common slopes and fitted counts, then remove the common $r^2/2$ term. We check the naive and linear slopes against the book fits and the loss difference against the log likelihood difference. The entries are absolute discrepancies.
+
+```{r checks}
+print(checks,digits=4)
+```
+
+### Sampling variation
+
+We repeat the book’s 499 unit draws with seeds 1001 through 1499. Each copied unit gets a new identifier. We refit the probit, solve the exact profile score and refit the book’s generalized residual regression. We report standard deviations across the paired draws. The last column uses the difference within each draw.
+
+```{r paired}
+exact <- boot[,1:2]
+linear <- boot[,3:4]
+spread <- cbind(Exact=apply(exact,2,sd),Linear=apply(linear,2,sd),
+                Difference=apply(exact-linear,2,sd))
+stopifnot(max(abs(spread[,2]-c(.05529,.03897)))<1e-5)
+knitr::kable(spread,digits=6)
+```
+
+We checked the full interval only for the original count fit at the estimated index. The other exact fits use score roots. These comparisons describe one simulated panel and its resamples. They establish neither sampling coverage nor a general ranking of the two estimators.

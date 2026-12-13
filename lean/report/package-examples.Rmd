@@ -1,0 +1,51 @@
+---
+title: "Appendix. Checking the R package examples"
+output:
+  md_document:
+    variant: markdown+tex_math_dollars
+---
+
+We replay the seven R examples in `package-ecosystem.qmd` at R book commit `9068c14`. We use the installed packages and skip installation commands. The [replay code](../code/package_examples.R) reads the original blocks.
+
+```{r}
+source("../code/package_examples.R")
+z <- suppressPackageStartupMessages(package_examples())
+```
+
+## Graph inputs
+
+For the observed common-cause graph, `dagitty` returned the single adjustment set containing X. The `ggdag` plot built with `r z$layers` layers.
+
+The front-door example has two directed edges, $A\to M$ and $M\to Y$, and two reciprocal rows for $A\leftrightarrow Y$. We hold the vertices fixed and change only the order of the edge table. We check that igraph retained that order, that the code tagged both confounding rows, and that `causal.effect` produced the expected formula.
+
+```{r}
+c(endpoint_rule = z$edges, positions_2_and_4 = z$fixed)
+```
+
+Matching the endpoints gave the same expression in all 24 orders. The two confounding rows occupied positions 2 and 4 in only four orders. The output is
+
+$$
+\sum_m P(m\mid a)\sum_{a'}P(y\mid a',m)P(a').
+$$
+
+Theorem `appendixExpression` in [PackageExample.lean](../CausalEconometricsLean/PackageExample.lean) verifies the result in the Lean identification algorithm. The two directed edges and the confounding pair have distinct endpoints in this graph. In a bow graph the direct and confounding copies of $A\to Y$ have identical endpoints. They require separate labels.
+
+## Regression and discovery templates
+
+For `fixest` we generate a balanced panel of 100 units and six periods. Independent standard normals give the regressor and instrument. The endogenous regressor adds independent standard normal noise to the instrument. Conditional on the regressors, the outcome is Poisson with mean $\mathrm{pop}\exp(0.3x + 0.2x_{\mathrm{endo}})$, where the exposure is uniform on integers 50 through 100. All `r z$regressions` regression examples returned finite estimates. The `etwfe` example on `did::mpdta` returned `r z$events` event times.
+
+For discovery we draw 2,000 independent copies of $Y=X+Z+E$ with three independent standard normal inputs. These calls check that the templates accept the supplied data.
+
+```{r}
+z$algorithms
+```
+
+## Mediation
+
+We use Chapter 20's seed and 10,000 observations. The treatment and both noise terms are independent standard normals. The mediator is $0.5X+E_M$ and the outcome is $0.7M+0.3X+E_Y$. The appendix uses $c$ for the direct path. We checked that the estimated total equals the regression slope of outcome on treatment to within $10^{-7}$.
+
+```{r}
+z$paths
+pkgs <- c("dagitty","ggdag","igraph","causaleffect","fixest","etwfe","did","pcalg","lavaan")
+print(vapply(pkgs, function(x) as.character(packageVersion(x)), character(1)))
+```

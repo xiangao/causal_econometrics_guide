@@ -1,0 +1,67 @@
+--- a/g-methods.qmd
++++ b/g-methods.qmd
+@@ -155,9 +155,12 @@
+
+-The estimator is Robins's [-@robins-1986-gformula]. It identifies the mean outcome
+-under a fixed regime $\bar a$ under three assumptions. Consistency: a unit that
+-follows $\bar a$ has outcome $Y(\bar a)$. Sequential exchangeability: at each time
+-$t$, $Y(\bar a) \perp A_t \mid \bar A_{t-1} = \bar a_{t-1}, \bar L_t$. Positivity: every
+-history that occurs under the regime has a positive probability of receiving the
+-next treatment the regime assigns. In the simulation the first two hold by
+-construction, since $L_0$ and $L_1$ are the only causes of treatment.
++Robins's g-formula [-@robins-1986-gformula] identifies the mean outcome
++under a fixed regime $\bar a$ under three assumptions. Consistency means
++that a unit following $\bar a$ has outcome $Y(\bar a)$. Sequential
++exchangeability requires $Y(\bar a) \perp A_t \mid \bar A_{t-1} = \bar a_{t-1}, \bar L_t$
++at each decision. Positivity requires a positive probability of the
++prescribed action at histories reached under the regime, almost surely.
++In the simulation the treatment draws use independent random numbers
++given the covariates, and both logistic probabilities lie strictly
++between zero and one. We also need adequate models for the conditional
++means or distributions used in estimation.
+
+@@ -170,6 +173,9 @@
+
+-where $\bar a=(a_0,a_1,\ldots,a_K)$ is a treatment regime and $\bar l$ is
+-the covariate history. In practice, we fit models for the time-varying
+-covariates and the outcome, then simulate the data under the treatment
+-regime.
++Here $\bar a=(a_0,a_1,\ldots,a_K)$ is a treatment regime and $\bar l$ is
++the covariate history. For continuous covariates we integrate. In our
++example we first estimate the outcome mean given both treatments and
++both covariates. We average that mean over the distribution of $L_1$
++given $L_0$ and $A_0=a_0$, then average over the original distribution
++of $L_0$. The first average uses everyone who took the prescribed first
++action, including people who took a different second action.
+
+@@ -189,11 +195,9 @@
+
+-# Because both mod_L1 and mod_Y are linear, E[Y | do(A0=a0,A1=a1)] could be
+-# obtained by a deterministic plug-in instead: substitute the conditional
+-# mean E[L1|L0,A0=a0] directly into mod_Y, without ever drawing rnorm(). We
+-# simulate a full stochastic draw of L1 here instead, because that approach
+-# generalizes directly to non-linear systems (e.g. a binary L1 fit with
+-# logistic regression, or an interaction between L1 and A1 in mod_Y) where
+-# E[Y | do(...)] is NOT just mod_Y evaluated at the plugged-in conditional
+-# mean of L1 -- you genuinely need to integrate Y's model over the
+-# distribution of L1, which Monte Carlo simulation does automatically.
++# With the treatments and baseline fixed, the fitted outcome mean is
++# affine in L1. Substituting the fitted conditional mean of L1 is exact.
++# This remains true with an L1:A1 interaction or a binary L1.
++# Curvature in L1 changes the calculation. For example, a term c*L1^2
++# adds c times the conditional variance to the mean-substitution result.
++# We simulate here to illustrate integration. With binary L1 we can
++# instead average the two outcome predictions using their probabilities.
+ g_compute <- function(a0, a1) {
+@@ -219,6 +223,8 @@
+
+-The important step is simulating $L_1$ under the counterfactual treatment.
+-We do not condition on the observed $L_1$, because observed $L_1$ is partly
+-a consequence of observed treatment.
++We average over $L_1$ under each intervention. With the linear models
++above, substituting the fitted conditional mean of $L_1$ gives 1.549
++without simulation. The difference from 1.548 reflects Monte Carlo
++variation. Holding each unit's observed $L_1$ fixed would remove the
++path from $A_0$ through $L_1$.
+
+ ### What if we wanted the effect of treating only at t=0?

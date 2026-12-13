@@ -1,0 +1,122 @@
+---
+title: "Chapter 13. Confidence sets for first entry"
+output:
+  md_document:
+    variant: markdown+tex_math_dollars
+---
+
+The chapter estimates the change in log retail employment at the first Walmart opening. We check the covariance used for the event-time estimates, reproduce the published sensitivity calculation and invert the same test after matching the covariance to the estimand. We use the R manuscript at `9068c14` and its `dc-wm-honest` chunk. The [proposed correction](chapter13-honest.patch) is separate from the book checkout.
+
+```{r setup, include=FALSE}
+library(data.table)
+library(fixest)
+library(HonestDiD)
+setDTthreads(1)
+setFixest_nthreads(1)
+source("../code/dose_leads.R")
+source("../code/dose_honest.R")
+book <- path.expand("~/projects/books/causal_econometrics_guide")
+f <- entry_fit(book)
+a <- event_covariance(f)
+V <- list(Chapter = f$V, Aligned = a$sigma)
+rows <- lapply(V, entry_rows)
+tab <- parallel::mclapply(1:6, function(i) {
+  k <- (i-1L) %/% 3L + 1L
+  entry_grid(f$b, V[[k]], rows[[k]], ((i-1L) %% 3L) * .005)
+}, mc.cores = 6L)
+stopifnot(all(vapply(tab, is.data.frame, TRUE)))
+tab <- do.call(rbind, tab)
+tab$Input <- rep(names(V), each = 3L)
+stopifnot(all(tab$checked == 1000L),
+          max(abs(as.matrix(f$sensitivity[,1:2]) -
+                  as.matrix(tab[1:3,c("lower","upper")]))) < 1e-10)
+fmt <- function(l,u) sprintf("[%.5f, %.5f]", l, u)
+```
+
+## Which rows enter the covariance?
+
+The fitted model includes county and year effects. The 395 never-treated counties supply the comparison. The reference year is the year before first entry. The model reports 35 event-time estimates but returns a $308\times308$ covariance matrix for the underlying cohort and date coefficients. The chapter takes the positions of the 11 selected estimates in the first vector and uses them in the second matrix.
+
+```{r indexing, echo=FALSE}
+stopifnot(length(coef(f$es)) == 35L, identical(dim(vcov(f$es)), c(308L,308L)))
+knitr::kable(data.frame(Event = f$times, Estimate = as.numeric(f$b),
+    Row = rownames(f$V), Chapter = sqrt(diag(f$V)), Aligned = sqrt(diag(a$sigma))),
+    col.names = c("Event time", "Estimate", "Chapter covariance row", "SE used", "Aligned SE"),
+    digits = c(0,5,0,5,5), row.names = FALSE)
+```
+
+For entry the chapter selects the 1993 cohort sixteen years before adoption. We keep the same estimated effects and aggregate the cohort covariance on both indices. For weights $A_{eg}$ proportional to cohort size among cohorts observed at exposure $e$, the coefficient vector is $A\hat b$ and its covariance is $A V A^\top$. Here the columns of $A$ index cohort-period cells. Each row is zero outside the selected exposure.
+
+We independently construct each coefficient from changes relative to the reference year. We center county changes separately within each cohort and the never-treated counties. We multiply by the signed group weights and sum the outer products by county, using the same finite-sample correction. We also check `fixest`'s displayed standard errors and the internal `sunab_beta_vcv` helper in this version of `HonestDiD`.
+
+```{r verification, echo=FALSE}
+knitr::kable(data.frame(Check = c("Weighted effects", "Direct changes",
+  "Displayed standard errors", "Helper coefficients", "Helper covariance",
+  "Covariance from county contributions"), Error = sprintf("%.2e", a$error)),
+  row.names = FALSE)
+```
+
+## How do the intervals change?
+
+The conventional interval uses the entry estimate alone. The sensitivity analysis bounds absolute second differences of the differential untreated trend by $M$. The table reports the smallest and largest accepted grid points. The first column reproduces the source chunk. The second uses the same data, weights and settings with the aligned covariance.
+
+```{r intervals, echo=FALSE}
+aligned <- constructOriginalCS(f$b, a$sigma, 5, 6)
+intervals <- data.frame(
+  Method = c("Conventional", "M = 0", "M = 0.005", "M = 0.010"),
+  Chapter = c(fmt(f$original$lb, f$original$ub), fmt(tab$lower[1:3],tab$upper[1:3])),
+  Aligned = c(fmt(aligned$lb,aligned$ub),fmt(tab$lower[4:6],tab$upper[4:6])))
+knitr::kable(intervals)
+```
+
+The three aligned sensitivity intervals exclude zero. This finding depends on the smoothness restriction and concerns first entry. It does not identify the effect of one additional store at every dose.
+
+## Checking the optimization
+
+We reconstruct the second-difference matrix from an identity matrix. We remove the normalized date and retain the six rows involving a post-entry date and their negatives. This is the default for multiple post-entry dates in `computeConditionalCS_DeltaSD`. Four rows involving only pre-entry dates drop out. The calculation uses five leads, but among the lead estimates only year $-2$ enters these retained moments.
+
+Let $x=\hat\beta_{-2}+\hat\beta_0$, $s$ be the standard error of this sum, and $S$ the largest standard error among the six second differences. The five later treatment effects are free. Continuing the violation linearly after entry makes the last five differences zero. For a proposed entry effect $\theta$ the minimum slack is
+
+$$
+\eta(\theta)=\max\left\{\frac{|x-\theta|-M}{s},-\frac{M}{S}\right\}.
+$$
+
+At zero curvature the simulated least-favorable statistic for centered, paired Gaussian noise reduces to the absolute standardized first row. We compare its empirical quantile to that computed by the package's linear programs using the same 1,000 draws and seed zero.
+
+```{r calibration, echo=FALSE}
+knitr::kable(data.frame(Input = names(V), s = tab$s[c(1,4)], S = tab$max_s[c(1,4)],
+  LP = vapply(rows, function(x) x$lf, 0.0),
+  Direct = vapply(rows, function(x) x$direct, 0.0), Exact = qnorm(.9975)),
+  digits = 7, row.names = FALSE)
+```
+
+The first-stage probability is $\kappa=0.005$ and the total size is $\alpha=0.05$. For first-stage cutoff $L$, the conditional critical value $c$ satisfies
+
+$$
+\Phi(c)=\Phi(L)-\frac{\alpha-\kappa}{1-\kappa}
+\{\Phi(L)-\Phi(-M/S)\}.
+$$
+
+Inverting the continuous test gives $x\pm(M+sc)$. We check all 1,000 decisions for each of three values of $M$ and two covariance inputs. The first interval uses the simulated cutoff and the second uses the exact Gaussian cutoff. Neither interval is rounded to grid points.
+
+```{r continuous, echo=FALSE}
+knitr::kable(data.frame(Input = tab$Input, M = tab$M,
+  Simulated = fmt(tab$sim_low, tab$sim_high),
+  Exact = fmt(tab$ideal_low, tab$ideal_high), Matched = tab$checked))
+```
+
+## How much can grid rounding cost?
+
+We use a Gaussian reference experiment with a true entry effect of zero, mean violation $+M$ and the indicated covariance held fixed. We calculate probabilities analytically. This exercise treats each covariance as if it were the population input. The chapter matrix does not estimate the covariance of the selected event-time estimates.
+
+Let $r=M+sc$. If the nearest grid points on either side of zero are $l$ and $u$, the reported interval covers zero exactly when $u-r\le x\le l+r$. We integrate this event under $x\sim N(M,s^2)$. The simulated columns hold the seed-zero first-stage cutoff fixed.
+
+```{r grid, echo=FALSE}
+knitr::kable(tab[, c("Input","M","ideal_cov","grid_ideal","sim_cov","grid_sim")],
+  col.names = c("Input","M","Exact","Exact grid","Simulated","Simulated grid"),
+  digits = c(0,3,6,6,6,6))
+```
+
+For the aligned inputs at $M=0$ the continuous exact rule has coverage 0.95. Rounding inward reduces it to about 0.9480. The seed-zero grid gives about 0.9488. These are reference probabilities. They do not measure repeated-sample coverage for the county panel.
+
+We used `fixest` `r as.character(packageVersion("fixest"))` and `HonestDiD` `r as.character(packageVersion("HonestDiD"))`. See the [calculations](../code/dose_honest.R) and [direct comparisons](../code/dose_leads.R).

@@ -1,0 +1,52 @@
+---
+title: "Chapter 14. Control functions and the endogeneity test"
+output:
+  md_document:
+    variant: markdown+tex_math_dollars
+---
+
+We rerun chunks `iv1`, `iv2` and `iv_cf` of `iv-rdd.qmd`. The book draws 10,000 observations on jointly normal, standardized $W,M,Z$ with correlations $0.36$ for $(W,M)$, $0.64$ for $(W,Z)$ and zero for $(M,Z)$. It sets $Y=W+M+U$ with an independent standard normal $U$. The omitted variable is $M$.
+
+```{r setup, include=FALSE}
+source("../code/iv_control.R")
+example <- iv_book()
+comparison <- iv_compare(example)
+check <- with(example$data, iv_fit(z, w, y))
+```
+
+### Which residual determines each standard error?
+
+```{r fits, echo=FALSE}
+knitr::kable(comparison, digits = 8)
+```
+
+The first five rows give treatment slopes, with fitted treatment in the manual regression. The last gives the coefficient on the first-stage residual. The test statistic is `r round(example$rho_summary[3],4)`. We checked the two coefficient formulas, all four standard errors in the last four rows against `lm` and `sem` version `r as.character(packageVersion("sem"))`.
+
+Write centered treatment as $W=H+\hat V$. Let $e$ denote the augmented residual. The structural residual is $e+\hat\rho\hat V$. The manual second-stage residual is $e+(\hat\beta+\hat\rho)\hat V$. Orthogonality implies that adding $c\hat V$ to $e$ increases the residual sum of squares by $c^2\|\hat V\|^2$. The structural increase here is `r round(check["sse_gap"],3)`. All three variance estimates divide the residual mean square by $\|H\|^2$. The two fits with a single slope use $n-2$ degrees of freedom. The augmented regression uses $n-3$.
+
+### How often do the intervals cover and the tests reject?
+
+We check the nominal 95% treatment intervals under endogeneity and the nominal 5% residual tests under exogeneity. For each sample we draw independent standard normals $Z,V,U$ and put $W=0.64Z+\sqrt{0.5904}V$. Here $V$ is the standardized first-stage shock. We use the same draws for three outcomes $Y=W+\varepsilon$.
+
+In the endogenous design we set $\varepsilon=(25/41)\sqrt{0.5904}V+\sqrt{73/41}U$. This reproduces the joint Gaussian law of $(Z,W,\varepsilon)$ in the book. We compare the 2SLS interval with the ordinary augmented interval. For the two null designs we use $\varepsilon=U$ and $\varepsilon=ZVU$. Both errors have zero conditional mean given $(W,Z)$. The second has conditional variance $Z^2 V^2$.
+
+We compare the ordinary residual test with HC0 using the same Student critical value. For the weights $d=\hat V/\|\hat V\|^2-H/\|H\|^2$, the HC0 variance is $\sum_i d_i^2e_i^2$. This is a check under the null. We use 4,000 paired samples of 10,000 observations with five workers and a separate seed for each block of 100 samples.
+
+```{r draws, include=FALSE}
+x <- iv_runs()
+rates <- t(x[c("cover_iv","cover_cf","null","null_hc","het","het_hc"), ])
+tab <- cbind(Estimate = colMeans(rates), MCSE = apply(rates, 2, sd)/sqrt(nrow(rates)))
+rownames(tab) <- c("Coverage, 2SLS", "Coverage, augmented", "Rejection, constant variance",
+                   "Rejection, constant variance HC0", "Rejection, varying variance",
+                   "Rejection, varying variance HC0")
+```
+
+```{r rates, echo=FALSE}
+knitr::kable(tab, digits = 4)
+```
+
+The empirical standard deviation of the common treatment estimate was `r round(sd(x["beta",]),5)`. The mean 2SLS and augmented standard errors were `r round(mean(x["iv",]),5)` and `r round(mean(x["cf",]),5)`. The difference in coverage was `r round(100*mean(x["cover_iv",]-x["cover_cf",]),2)` percentage points.
+
+For the second null, a useful diagnostic comes from replacing the regression moments in $nd_i$ by their population values. This gives $D=V/\sqrt{0.5904}-Z/0.64$. Independence, symmetry and the normal fourth moment give $E[D^2 Z^2 V^2]=3E[D^2]$. The usual variance calculation uses $E[D^2]E[\varepsilon^2]=E[D^2]$. A normal approximation with variance three gives a two-sided rejection probability of `r round(2*pnorm(-qnorm(0.975)/sqrt(3)),4)`. The simulation checks this approximation. The Lean Student law assumes conditionally spherical Gaussian errors.
+
+[Reproduction code](../code/iv_control.R) · [Lean test](../oracle-clt/ProfileInference/ControlIVTest.lean)

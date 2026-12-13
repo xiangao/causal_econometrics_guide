@@ -1,0 +1,97 @@
+---
+title: "Chapter 13. When do the two pretrend regressions agree?"
+output:
+  md_document:
+    variant: markdown+tex_math_dollars
+---
+
+We compare the two regressions described after Equation 13 in `did-continuous.qmd` at R book commit `9068c14`. The outcome is log retail employment. We ask whether using post-entry county-years changes coefficients on dates before entry.
+
+## Panel and regressions
+
+We run the chapter's untreated regression and aggregation code up to the plotting call. The balanced panel contains 1,288 counties from 1977 to 1999. The 395 never-treated counties have zero stores throughout. Every adopting county has a positive store count from entry onward. Thus dropping positive counts keeps the same pre-entry dates for all members of each cohort. This equivalence would need checking again if stores could close.
+
+We use county and year effects throughout. A lead is a cohort-year indicator for a date at least two years before entry. Each cohort's last pre-entry year is the reference. The untreated-only regression has 203 leads. The full regressions keep those columns and add post-entry interactions in 105 cells. We fit a binary indicator, the store count, or both. In the last fit we retain the indicator and omit the redundant count in each of three cells with only one count. We run the three full regressions on separate workers.
+
+```{r fit, include=FALSE}
+library(data.table)
+library(fixest)
+setDTthreads(1)
+setFixest_nthreads(1)
+source("../code/dose_staggered.R")
+source("../code/dose_leads.R")
+book <- path.expand("~/projects/books/causal_econometrics_guide")
+ref <- lead_reference(book)
+study <- lead_design(ref)
+fits <- lead_fits(ref, study)
+d <- study$d
+L <- study$L
+direct <- direct_leads(d, L, d$log_retail_emp)
+gap <- direct_leads(d, L, fits$dose$residual)
+stopifnot(max(abs(fits$untreated$estimate - ref$pre$estimate)) < 1e-12,
+          max(abs(fits$untreated$se - ref$pre$se)) < 1e-12,
+          identical(as.numeric(rownames(study$A)), as.numeric(ref$pre$time)))
+```
+
+## Direct comparisons and clustered covariance
+
+For county $i$ we subtract the reference outcome from the outcome at the lead date to obtain $\Delta_i$. We compute the difference between the mean change in cohort $g$ and in the never-treated group. For each lead the contribution of a member of cohort $g$ is $(\Delta_i-\bar\Delta_g)/N_g$. The contribution of a never-treated county is $-(\Delta_i-\bar\Delta_0)/N_0$. Other counties contribute zero. The cross product of this county-by-lead matrix gives the uncorrected clustered covariance, denoted CR0.
+
+We compare each regression to those direct calculations, over all 203 coefficients and all entries of the covariance matrix. We repeat the untreated-only fit with a tighter fixed-effect tolerance to distinguish numerical error from the degrees-of-freedom correction.
+
+```{r covariance, echo=FALSE}
+stats <- t(vapply(fits, function(f) {
+  stopifnot(qr(f$V)$rank == nrow(L))
+  c(n = f$n, K = f$K, factor = f$factor, lead = max(abs(f$b - direct$b)),
+    CR0 = max(abs(f$raw - direct$raw)), Wald = drop(crossprod(f$b, solve(f$V, f$b))))
+}, numeric(6)))
+stopifnot(max(stats[c("untreated","tight","binary","augmented"), "lead"]) < 1e-9,
+          max(stats[c("tight","binary","augmented"), "CR0"]) < 1e-9,
+          stats["untreated","CR0"] < 1e-8)
+labels <- c("Untreated", "Untreated, tight", "Binary", "Dose", "Indicator and dose")
+knitr::kable(data.frame(Fit = labels, n = stats[,1], K = stats[,2],
+  Multiplier = sprintf("%.6f", stats[,3]), Lead = sprintf("%.2e", stats[,4]),
+  CR0 = sprintf("%.2e", stats[,5]), Wald = sprintf("%.1f", stats[,6])),
+  row.names = FALSE, align = "lrrrrrr")
+```
+
+The lead and CR0 columns give maximum absolute discrepancies from the direct comparison. The multiplier is $G(n-1)/[(G-1)(n-K)]$, where $G$ is the number of counties and $K$ is the parameter count used by `fixest`. We verify this relation for every covariance entry in each fit. The last column gives the joint statistic $\hat\ell^\top V^{-1}\hat\ell$ for all 203 leads, using the corrected covariance. Equality of the coefficients and CR0 still permits different corrected standard errors and test statistics. We make no claim about the finite-sample null distribution of this statistic.
+
+## What changes when we use counts?
+
+The [residual identity](../oracle-clt/ProfileInference/StaggeredLeadWeight.lean) expresses each full estimate as the untreated-only comparison minus the same comparison applied to the full fit's residuals. We check every cell. For the event-time averages we weight the available cohorts by their numbers of counties.
+
+```{r comparison, echo=FALSE}
+error <- max(abs(fits$dose$b - direct$b + gap$b))
+stopifnot(error < 1e-10, max(abs(fits$dose$b - direct$b)) > 0.07)
+largest <- which.max(abs(fits$dose$b - direct$b))
+fmt <- function(f) sprintf("%.5f (%.5f)", f$estimate, f$se)
+knitr::kable(data.frame(Year = ref$pre$time,
+  Untreated = fmt(fits$untreated), Binary = fmt(fits$binary),
+  Dose = fmt(fits$dose), Gap = sprintf("%.5f", fits$dose$estimate - fits$untreated$estimate)),
+  row.names = FALSE, align = "rrrrr")
+```
+
+The largest absolute difference between individual coefficients is `r sprintf("%.5f", abs(fits$dose$b[largest] - direct$b[largest]))` log points for the `r L$g[largest]` cohort in `r L$s[largest]`. The residual identity holds within `r sprintf("%.2e", error)` across all cells. The largest absolute difference between event-time averages is `r sprintf("%.5f", max(abs(fits$dose$estimate - fits$untreated$estimate)))` log points.
+
+## Can effects after entry produce a lead?
+
+We keep the county design and replace employment with a constructed outcome. For the 1990 cohort we compare 1988 with 1989. Write $w_{gt}$ for the weights on individual observations in that comparison. They are $1/N_{1990}$ in the target cohort and $-1/N_0$ among never-treated counties in 1988. They have opposite signs in 1989 and are zero elsewhere.
+
+Every untreated outcome is zero. For cohort $h$ with reference date $b_h$, the post-entry outcome is
+
+$$
+z_{ht}=\frac{w_{h,b_h}-w_{0,b_h}+w_{0,t}}{1/N_{1990}+1/N_0}.
+$$
+
+This gives $-1$ in all post-entry years of the target cohort. Other cohorts use their own reference dates. The normalization fixes the scale. We use the store counts as regressors and fit the same full model.
+
+```{r constructed, echo=FALSE}
+example <- post_only(study)
+stopifnot(example[1] == 0, example[2] > 0)
+knitr::kable(data.frame(Fit = c("Untreated", "Full dose"), Lead = unname(example)), digits = 6)
+```
+
+The full regression attributes some of the omitted post-entry level shifts to a lead. The [proof](../oracle-clt/ProfileInference/StaggeredLeadLeakage.lean) guarantees a positive coefficient whenever the target cohort has a post cell whose dose columns cannot fit a constant. The magnitude here comes from the Walmart design and our normalization. It is not an employment estimate.
+
+We used R `r as.character(getRversion())`, `data.table` `r as.character(packageVersion("data.table"))` and `fixest` `r as.character(packageVersion("fixest"))`. See the [R code](../code/dose_leads.R) and [chapter chunk loader](../code/dose_staggered.R).

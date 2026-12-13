@@ -1,0 +1,117 @@
+---
+title: "Chapter 12. What identifies the direct effect at a given exposure?"
+output:
+  md_document:
+    variant: markdown+tex_math_dollars
+---
+
+We check Equation 12 in `did.qmd` at book commit `9068c14` against [Xu (2026), pp. 60–62](https://doi.org/10.1257/pandp.20261108), the local R vignette and the additive Julia port. We use the [original replication inputs](https://zenodo.org/records/7093061) for municipality outcomes and borders. The chapter's two-period example contains an unspecified panel and is marked `eval = FALSE`. We run that estimator on each actual two-period comparison in the vignette.
+
+The direct effect compares adoption with no adoption at a common exposure. Exposure is high when at least two bordering municipalities are on the list. The conditional effect for a given covariate profile uses the treated cohort at that exposure. Equation 12 averages the profile effects over the whole risk set. This distinction matters whenever effects vary across profiles.
+
+## Reproducing the panel
+
+We install the checked-out R package in a temporary library. We run the vignette's panel construction and pass the same binary floating-point values to Julia using 17 significant digits. The [R calculations](../code/did_spatial.R) and [Julia comparison](../code/did_spatial.jl) leave both package checkouts unchanged.
+
+```{r prepare,message=FALSE}
+library(haven)
+library(readxl)
+library(dplyr)
+root <- file.path(path.expand("~"),"projects")
+rroot <- file.path(root,"software","didint")
+jroot <- file.path(root,"software","DidInterference.jl")
+version <- function(path) {
+  stopifnot(length(system2("git",c("-C",path,"status","--porcelain"),stdout=TRUE))==0)
+  system2("git",c("-C",path,"rev-parse","HEAD"),stdout=TRUE)
+}
+stopifnot(version(rroot)=="7c411f4b21a24cc7b920708eb1b0a958c78a68b5",
+          version(jroot)=="f35933067d6254f59931f7d91fc963b2eb4794b0")
+work <- tempfile("didint")
+dir.create(work)
+logfile <- file.path(work,"install.log")
+status <- system2(file.path(R.home("bin"),"R"),c("CMD","INSTALL",
+    paste0("--library=",work),rroot),stdout=logfile,stderr=logfile)
+if (status) stop(paste(readLines(logfile),collapse="\n"))
+library(didint,lib.loc=work)
+source("../code/did_spatial.R")
+basedir <- file.path(root,"data/brazil_priority_list",
+                 "ReplicationPackage_OptimalTargetAmazonRainforest_final/Code_Data")
+inputs <- file.path(basedir,"Build/Input",c("basicdata.dta","MunNeighbors_AML.xlsx"))
+print(setNames(unname(tools::md5sum(inputs)),basename(inputs)))
+v <- vignettePanel(rroot,basedir)
+panel <- v$panel
+covs <- v$covs
+print(c(R=R.version.string,didint=as.character(packageVersion("didint")),
+        gmp=as.character(packageVersion("gmp")),
+        Julia=system2("julia","--version",stdout=TRUE)))
+print(with(panel,table(year,cohort)))
+print(with(subset(panel,year==2008),table(cohort,stable=muni_ID %in% v$stable)))
+stopifnot(length(v$stable)==34,sum(panel$cohort==2008 & panel$year==2008)==36)
+```
+
+The paper focuses on 34 municipalities listed continuously from 2008 to 2011. The vignette computes the same 34 IDs. Its cohort construction retains all 36 municipalities first listed in 2008, including two later removed. Its outcome uses 2007 forest area as the denominator in every year. The paper describes forest area at the beginning of each year. We preserve the vignette choices to check its implementation. The two designs need not yield the same target.
+
+```{r ports}
+datafile <- file.path(work,"input.tsv")
+out <- file.path(work,"results.tsv")
+writePanel(panel,datafile)
+run <- function(i) {
+  if (i<2) return(replay(panel,covs,i))
+  system2("julia",c("--startup-file=no",paste0("--project=",jroot),
+           "../code/did_spatial.jl",datafile,out),
+          env=c("JULIA_NUM_THREADS=1","JULIA_NUM_PRECOMPILE_TASKS=1",
+                "OPENBLAS_NUM_THREADS=1"))
+}
+jobs <- parallel::mclapply(0:2,run,mc.cores=3,mc.set.seed=FALSE)
+stopifnot(identical(jobs[[3]],0L),all(vapply(jobs[1:2],is.list,logical(1))))
+julia <- read.delim(out)
+rows <- read.delim(paste0(out,".rows"))
+coefJulia <- read.delim(paste0(out,".coef"))
+print(table(unlist(lapply(jobs[1:2],function(x) x$notes))))
+```
+
+## Which observations determine the estimates?
+
+Each year we keep municipalities first listed in 2008 and those first listed after that year, including never-listed municipalities. The baseline is 2007 throughout. Three logit fits give the propensity of being in the treated cohort and the two probabilities of the requested exposure conditional on cohort status. The package requires each fitted probability to lie strictly between 0.01 and 0.99. The column `p_only` counts those left by applying just the paper's lower threshold to the package's fitted treatment propensity. This is a comparison of rules at fixed predictions.
+
+After trimming we fit separate outcome-change regressions among treated and control units at the requested exposure. Each has eight covariates and an intercept. We evaluate both regressions on every retained row. The columns `nt` and `nc` count the training observations. The rank refers to the treated regression. We check the retained IDs against Julia and the centered scores against the staggered R fit.
+
+```{r cells}
+check <- function(i) {
+  t <- 2008+i%%4
+  g <- i%/%4
+  auditCell(riskSet(panel,t),covs,t,g,rows,coefJulia)
+}
+cells <- parallel::mclapply(0:7,check,mc.cores=4,mc.set.seed=FALSE)
+for (x in cells) if (inherits(x,"try-error")) stop(x)
+tab <- do.call(rbind,lapply(cells,function(x) x$stat))
+print(tab[c("g","t","risk","p_only","n","nt","nc","rank","free")],row.names=FALSE)
+print(tab[c("g","t","R","Julia","R_swapped","reverse","train_gap")],
+      row.names=FALSE,digits=8)
+print(subset(tab,free==1,select=c(t,R_zero,Julia_zero)),row.names=FALSE)
+stopifnot(sum(tab$free)==3,all(tab$t[tab$free==1]==2009:2011),
+          max(tab$train_gap)<1e-9,
+          max(abs(tab$Julia-tab$R_swapped))<6e-6,
+          max(abs(tab$R_swapped-tab$R-tab$outside_gap)[tab$free==1])<1e-8)
+```
+
+We verified rank using exact rational arithmetic on the stored doubles. In every full-rank regression we inverted a square nine-row submatrix. For each deficient regression we inverted a square submatrix with one row per training observation. We then constructed a coefficient vector $v$ satisfying $X_Tv=0$ and $\sum_i X_i v=n$, where $T$ denotes the treated training rows and $n$ counts all retained rows. The column `free` records whether this construction succeeded. All eight control regressions have full rank.
+
+Adding $s v$ to the treated regression coefficients leaves every training residual and inverse-weight correction unchanged. It raises the regression average by exactly $s$. Thus the three affected cell estimates and their positively weighted aggregate can each take any real value across least-squares solutions. This is a finite-sample property of the chosen regressions. It does not prove that the underlying causal parameter is unidentified.
+
+In 2009 the seven low-exposure treated training rows span seven dimensions. R sets the coefficients on neighbor forest and neighbor baseline share to zero. Julia sets the coefficients on own and neighbor baseline share to zero. Their predictions agree on the training rows to within $3\times10^{-12}$. The column `R_swapped` keeps the R control regression and all R propensity fits but substitutes the treated predictions from Julia. The column `reverse` changes only the order of the covariates passed to R.
+
+## Aggregation and uncertainty
+
+The packages weight each year by its retained sample size. The same municipality can enter several years. We reconstruct the standard errors by matching its ID, summing its contributions and then squaring. The `diagonal` calculation omits all cross-year products. The `moving` calculation also allows the aggregation weights to change as each municipality is reweighted. We verify both derivatives by central differences. We hold the nuisance fits and trimming decisions fixed.
+
+```{r stack}
+stack <- do.call(rbind,lapply(0:1,function(g)
+  stackAudit(cells[4*g+1:4],jobs[[g+1]],julia,rows,g)))
+print(stack,digits=8,row.names=FALSE)
+print(round(tab$n[1:4]/sum(tab$n[1:4]),6))
+```
+
+The low-exposure average is −1.2460 percentage points in R and −2.7048 in Julia. Reversing the R covariate order gives −1.4644. The high-exposure averages agree to four decimals at 0.0083. The paper reports −1.11 and −0.83. These are distinct analyses. We have reproduced the vignette calculations and localized the numerical disagreement between implementations. We have not reproduced the published estimates.
+
+The reported standard errors condition on the chosen coefficient solutions. Their arithmetic cannot resolve the ambiguity in predictions. Neither run requests a spatial covariance adjustment. These checks do not establish confidence interval coverage.

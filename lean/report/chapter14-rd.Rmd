@@ -1,0 +1,74 @@
+---
+title: "Chapter 14. What changes after bias correction?"
+output:
+  md_document:
+    variant: markdown+tex_math_dollars
+---
+
+We check the local fits for Equations 9–11 in `iv-rdd.qmd`. We rerun chunks `rdd1` through `rdd7` and compare all four estimates, bandwidth pairs, counts and confidence intervals with the chapter cache. We then reconstruct the estimates and standard errors from the data at those bandwidths. We take the selection rule as given.
+
+```{r setup, include=FALSE}
+source("../code/rd_local.R")
+e <- suppressWarnings(suppressPackageStartupMessages(rd_book()))
+r <- rd_all(e)
+f <- r$Mortgages
+st <- r$Stage
+options(width=94)
+```
+
+### Which observations enter the interval?
+
+We center the score at its cutoff and use triangular weights. No retained score equals the cutoff. Write $a$ for the right minus left intercept weights. On each side we subtract the weighted second moment of the score under the local linear intercept weights times the quadratic coefficient weights from the pilot fit. The signed difference gives $r$. The column `outside` counts observations outside the local linear bandwidth with nonzero corrected weight. The last column sums the absolute corrected weights.
+
+```{r sample, echo=FALSE}
+print(packageVersion("rdrobust"))
+fits <- list(GPA=e$rdd_gpa,Senate=e$rdd_house,Mortgages=e$m,Stage=e$fs)
+print(t(sapply(fits,function(u) c(h=u$bws[1,1],b=u$bws[2,1]))))
+print(t(sapply(r,function(u) u$info)))
+```
+
+We residualize the controls and responses on each local line. We fit common control coefficients by weighted least squares on these residuals. We apply both sets of weights to the adjusted outcomes. For the variance we use the three nearest neighbors on the same side, including all ties. This uses the joint residuals for the mortgage outcome and treatment. We check the estimates, standard errors and robust limits against `rdrobust` to absolute tolerance $10^{-6}$.
+
+```{r estimates, echo=FALSE}
+tab <- t(sapply(r,function(u) c(u$est,u$ci)))
+colnames(tab) <- c("raw","corrected","SE_raw","SE_robust","lower","upper")
+print(round(tab,6))
+```
+
+### What does the fuzzy correction estimate?
+
+Let $y,w$ denote the conventional jumps. Write $d_y,d_w$ for their changes under correction. The software reports $y/w+(d_y-(y/w)d_w)/w$. The separate first stage in the chapter fixes $h$ and defaults to $b=h$. This changes the pilot. We use the joint fit for both jumps below.
+
+```{r fuzzy, echo=FALSE}
+stopifnot(abs(f$raw[2]-st$raw)<1e-8,abs(f$V[2,2]-st$V)<1e-8)
+print(rbind(conventional=f$raw,joint_correction=f$bc,
+            separate_stage=c(NA,st$bc)),digits=7)
+print(c(linearized=f$est[2],ratio_after_correction=f$bc[1]/f$bc[2]))
+print(f$V)
+print(f$B)
+```
+
+For a proposed effect $t$, we compare $(y-tw)^2$ with $z^2(V_{yy}-2tV_{yw}+t^2V_{ww})$, where $z$ is the standard normal 97.5th percentile. We subtract the right side to get $At^2-2Bt+C$. If $A<0$ and $AC-B^2\ge 0$, every real value passes. The second row uses the two corrected jumps and their joint covariance. These are diagnostics. We have no exact Gaussian law for the fitted binary contrasts.
+
+```{r inversion, echo=FALSE}
+sets <- rbind(conventional=rd_invert(f$raw,f$V),corrected=rd_invert(f$bc,f$B))
+stopifnot(all(sets[,"all_real"]==1))
+print(sets)
+```
+
+We check the rank of a separate line on each side with common calendar-quarter indicators. We use one row per supported score. The jump is estimable when removing its column reduces rank. Extra repetitions of the same scores cannot remove a linear dependence.
+
+```{r rank, echo=FALSE}
+print(rd_rank(e$vet))
+```
+
+### How much does the standard error matter?
+
+We hold the 1,000 realized GPA scores $X$ fixed. We generate fresh outcomes $Y=10+1.5X+2\,1\{X>3\}+\varepsilon$ with independent standard normal errors. We ask how often a nominal 95% interval covers 2. We compare the known standard deviation, the uncorrected standard error and the corrected standard error at the same corrected center. We use the chapter's two bandwidths as fixed constants for these new draws. In the last row we reselect both bandwidths and refit the entire procedure on each draw. All four rows use the same 2,000 draws. The final column gives the Monte Carlo standard error of coverage.
+
+```{r coverage, echo=FALSE}
+sim <- rd_sim(e,r$GPA)
+print(sim,digits=6)
+```
+
+The expected nearest-neighbor variance includes the squared differences in means within the neighbor sets. We compare it to the mean of the squared corrected standard errors. The known-scale row has exact 95% coverage in repeated samples under this design. The other rows are numerical checks.

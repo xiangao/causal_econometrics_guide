@@ -1,0 +1,89 @@
+---
+title: "Chapter 16. What does each eligibility instrument measure?"
+output:
+  md_document:
+    variant: markdown+tex_math_dollars
+---
+
+We compare two instruments for the effect of eligibility. We also ask why adjusting for expected eligibility changes the estimate within a draw. We rerun `ri-mc` in `recentered-instruments.qmd` at R book commit `9068c14`. We check its inputs and results against the HTML cache, then recover the coefficients, clustered standard errors and first stages from sums.
+
+### What varies across draws?
+
+We hold the 10,000 people, their states, incomes and errors fixed. In Equation 6, each of 50 states draws a threshold independently and uniformly from $0.5,1,1.38,2$. We use the 1,000 stored assignments. For income $v_i$ and state $s(i)$,
+
+$$
+x_i(t)=1[v_i<t],\quad X_i=x_i(T_{s(i)}),\quad Y_i=0.3X_i+u_i.
+$$
+
+The fixed errors contain $-0.5\log v_i$, a state effect and individual noise. Write $\mu_i$ for the mean of $x_i(t)$ over thresholds and $f(t)$ for its mean over people. The first is expected eligibility at a given income. The second is national eligibility at a given threshold.
+
+```{r setup, include=FALSE}
+source("../code/formula_eligibility.R")
+e <- eligibility_book()
+r <- eligibility_replay(e)
+d <- eligibility_design(e,r)
+err <- apply(abs(r$mc-e$mc),1,max,na.rm=TRUE)
+stopifnot(identical(is.na(unname(r$mc)),is.na(unname(e$mc))),max(err)<1e-10)
+```
+
+### Which people identify the effect?
+
+For a formula $z_i(t)$ let $w_i$ be its covariance with $x_i(t)$ over the four thresholds. With fixed individual slopes the ratio of the expected moments weights slopes in proportion to $w_i$. We group the normalized weights by expected eligibility. The last two columns each sum to one.
+
+```{r weights, echo=FALSE}
+knitr::kable(data.frame(mu=rownames(d$weights),round(d$weights,6)),row.names=FALSE,digits=5)
+```
+
+The 3,174 people whose status never changes contribute zero weight. With recentered eligibility, $w_i=\mu_i(1-\mu_i)$. With national generosity, the average weight equals the variance of $f(t)$. The two averages differ by the mean square of $x_i(t)-\mu_i-f(t)+\bar f$ over people and thresholds. This measures the within-state variation that a common instrument misses.
+
+### Do the regressions agree with the moments?
+
+We demean $X$, $f(T)$ and $X-\mu$ for the first three columns of the instrument matrix. For the fourth, we remove the intercept and $\mu$ from $X$. For each column $z$ the slope is $z'Y/(z'X)$. We remove the same controls from $Y-\hat bX$ to get $r$. With $S=50$, $n=10000$ and $k$ fitted coefficients, the squared standard error is
+
+$$
+\frac{S}{S-1}\frac{n-1}{n-k}
+\frac{\sum_s(\sum_{i\in s}z_i r_i)^2}{(z'X)^2}.
+$$
+
+We use $k=3$ with the extra control and $k=2$ otherwise. We use the book's multiplier 1.96. The first-stage column reports the mean squared sample correlation for each excluded instrument.
+
+```{r estimates, echo=FALSE}
+b <- r$mc["est",,]
+se <- r$mc["se",,]
+knitr::kable(cbind(mean=rowMeans(b),sd=apply(b,1,sd),
+  coverage=rowMeans(abs(b-e$beta_true)<=1.96*se),R2=rowMeans(r$mc["r2",,])),digits=5)
+cat("Maximum absolute differences from fixest",as.character(packageVersion("fixest")),"\n")
+print(err,digits=4)
+```
+
+Let $m$ denote centered $\mu$ and $a=m'X/(m'm)$. Write $d$ for centered $X-\mu$ and $h$ for $X$ residualized on the intercept and $\mu$. Since $d=h+(a-1)m$, the recentered IV slope and controlled OLS slope obey
+
+$$
+\hat b_R-\hat b_C=(a-1)\frac{m'(Y-\hat b_C X)}{d'X}.
+$$
+
+We check the equality in every draw. The second factor uses the residual before removing the fitted control.
+
+```{r gap, echo=FALSE}
+print(rbind(a=summary(r$a),absolute_gap=summary(abs(r$gap))),digits=5)
+cat("Maximum absolute discrepancy",max(abs(r$gap-(b[3,]-b[4,]))),"\n")
+```
+
+### How much uncertainty comes from the state draws?
+
+Use design-centered $z_i(t)$, either $f(t)-\bar f$ or $x_i(t)-\mu_i$. Let $u_i^*$ be the residual from projecting the fixed error on the intercept and any included control. The null score is the sum of $H_s(T_s)=\sum_{i\in s}z_i(T_s)u_i^*$. These state terms have mean zero and are independent. Thus the score variance is $\sum_s E[H_s^2]$.
+
+Write $Z_s(t)$ and $X_s(t)$ for the state totals of $z_i(t)$ and $x_i(t)$. Demeaning within a draw gives the expected first-stage cross product
+
+$$
+E[D]=\sum_i E[z_i X_i]-\frac1n\sum_s E[Z_s X_s].
+$$
+
+For controlled OLS, subtract $\sum_s E[(\sum_{i\in s}m_i z_i)^2]/(m'm)$ as well. Each expectation uses four values. We check the state sums against the individual regressions for all draws. We report the expected denominator and exact null score standard deviation beside their Monte Carlo counterparts.
+
+```{r moments, echo=FALSE}
+knitr::kable(d$theory[,c("signal","stage","draw_stage","score_sd","draw_score_sd")],digits=5)
+knitr::kable(d$theory[,c("linear_sd","draw_sd")],digits=5)
+```
+
+Here signal is the average $w_i$ before sample adjustment. The linear approximation divides the score standard deviation by $E[D]$. The measured slope spread uses a different denominator in every draw. The national instrument has the smaller score standard deviation and less than half the expected first-stage cross product of recentered eligibility. Its slope varies almost twice as much. These results describe this population and policy design. The clustered interval coverages are simulation frequencies.

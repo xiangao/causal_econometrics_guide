@@ -1,0 +1,94 @@
+---
+title: "Chapter 15. What changes when we redraw the shocks?"
+output:
+  md_document:
+    variant: markdown+tex_math_dollars
+---
+
+We check the identification arguments and the inference section of `shift-share-iv.qmd` at book commit `9068c14`. We rerun `sim-data`, `naive-ols`, `rotemberg` and `bad-shares`. We compare the saved inputs, the fitted coefficients and standard errors, the weights and the reduced-form contributions with the chapter cache. We use `fixest` for the two regressions. We leave the two unevaluated China shock sketches outside this exercise.
+
+### What is held fixed?
+
+We ask how often the intervals cover $\beta=0.5$ when we redraw the twenty industry shocks. With the 500 fixed regional rows and an intercept, let $S$ be the matrix of shares and $F$ its column-centered version. We use the centered model
+
+$$
+X=Fg+a,\qquad Y=0.5X+u,\qquad g\sim N(0,I_{20}).
+$$
+
+The vector $a$ contains the regional confounder multiplied by 0.3 and treatment noise. The vector $u$ contains the confounder and outcome noise. In the modified design it also includes $0.6v$. We recover these fixed regional terms from the stored data. For the matched comparison we hold the modified regional terms fixed and restore the original shares. Only the last two designs isolate the change in shares. We use the same shock vectors for all three.
+
+```{r setup, include=FALSE}
+source("../code/bartik_iv.R")
+e <- suppressPackageStartupMessages(bartik_book())
+D <- bartik_models(e)
+bartik_check(D,e)
+ols <- t(sapply(D,bartik_ols))
+stopifnot(abs(ols[1,"ols"]-coef(e$ols)[2])<1e-10)
+sets <- t(sapply(D,bartik_set))
+sim <- bartik_sim(D)
+options(width=92,digits=7)
+```
+
+### Which slope solves the expected moment?
+
+The first two columns give the sample variance of treatment and its covariance with the full structural disturbance. The design columns average these moments over the shocks, conditional on $S,a,u$. The OLS root is the true slope plus the ratio of the two expected cross products. We do not average fitted slopes.
+
+```{r slopes, echo=FALSE}
+print(ols)
+```
+
+With $P=F'F$, $r=F'u$ and $h=F'a$, the IV numerator at the truth is $g'r$ and the denominator is $g'Pg+g'h$. Its expectation is $\operatorname{tr}(P)$. The numerator has expectation zero even when $S$ and $u$ are related. Below we compare expected and simulated denominators, score means and score standard deviations.
+
+```{r strength, echo=FALSE}
+print(cbind(target_stage=sets[,"stage"],sim[,c("stage","mean_score")],
+            target_sd=sets[,"sd"],sim_sd=sim[,"sd"]))
+```
+
+### Which shock regression reproduces the regional fit?
+
+We residualize treatment and outcome on the regional controls, then compute each industry's mean using its shares as weights. We use the sum of those shares as the industry's regression weight. The weighted column omits a shock intercept. The next two columns add an intercept with and without weights. The last column gives HC0 for the weighted fit with an intercept.
+
+In rows three and four we rebuild the instrument using only the first ten industries and keep the original $X,Y$. Row four adds the included share total to the regional controls. In row three the intercept at shock level changes the moment because the total varies across regions.
+
+```{r collapse, echo=FALSE}
+print(bartik_collapse(e))
+```
+
+### Which effects pass the shock tests?
+
+For a proposed effect $t$ we regress $g$ on an intercept and $w(t)=F'(Y-tX)$. Under the null $w(t)=r$ is fixed. With spherical Gaussian shocks and a common mean, the slope statistic has the Student law with 18 degrees of freedom. We invert the test and check the statistic at both endpoints. All three sets are bounded here. The reported statistics and probabilities test 0.5.
+
+```{r sets, echo=FALSE}
+stopifnot(all(sets[,"bounded"]==1))
+print(sets[,c("iv","lo","hi","abs_t","p")])
+```
+
+Separately, with independent fair signs conditional on shock magnitudes, we count all $2^{20}$ sign patterns. We compare absolute scores, including both ties. Reversing every sign gives the second tie. We check that widening the numerical tolerance a hundredfold still includes only two ties.
+
+```{r signs, echo=FALSE}
+print(t(sapply(D,function(d) c(zero=bartik_sign(d,0),half=bartik_sign(d,.5)))),digits=8)
+```
+
+### How concentrated is the score variance?
+
+With unit shock variances industry $k$ contributes $r_k^2/\sum_j r_j^2$ of the score variance. The effective count is the inverse sum of squared contributions. It concerns residual loadings and can differ substantially from the number of industries, even with a strong regional first stage.
+
+```{r exposure, echo=FALSE}
+print(sets[,c("industry1","largest","effective")])
+print(sim[,c("true_var","mean_null_var","median","error_over_quarter")])
+```
+
+We compare the true score variance with the average of $\sum_k g_k^2r_k^2$ evaluated at the true effect. The last two columns give the median IV estimate and the fraction more than 0.25 from the truth.
+
+### How often do the intervals cover 0.5?
+
+We use 50,000 paired draws across four workers. Before simulating, we compare the compressed calculations with direct regional and weighted shock-level IV fits and an independent regression of shocks on the null loading. We check both standard errors and the Student statistic on the observed and five fresh draws for each design.
+
+The first column uses the book's default regional IID standard error. The second uses the shock-level HC0 standard error with an exposure-weighted intercept. The third compares the null score with a normal critical value using the square root of $\sum_k g_k^2r_k^2$. The fourth uses the known score standard deviation $\|r\|$. The fifth uses the Student test. The last two columns give the fraction of bounded Student sets and the largest Monte Carlo standard error among the coverage and boundedness estimates.
+
+```{r simulation, echo=FALSE}
+print(sim[,c("iid","shock_hc0","null_normal","known","student","bounded","max_mcse")])
+print(vapply(c("fixest","readr"),function(p) as.character(packageVersion(p)),""))
+```
+
+Only the last two coverage columns use exact Gaussian reference laws in this design. The null variance calculation uses the known zero shock mean. We did not run the `ShiftShareSE` package. The results condition on these particular regional arrays and the specified shock law.

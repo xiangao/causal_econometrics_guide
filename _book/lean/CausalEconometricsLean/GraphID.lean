@@ -1279,7 +1279,7 @@ theorem searchedAncestorMarginal {K U : Type*} [Fintype K] [Fintype U]
     outside (ancestorSearchComplete g vs targets (fun _ h => inside h) ht
       (path.head ⟨jvs, ivs, edge⟩))) a x
 
-private theorem ancestorOrder (g : ADMG) (vs y : List Nat) (inside : y ⊆ vs) :
+theorem ancestorOrder (g : ADMG) (vs y : List Nat) (inside : y ⊆ vs) :
     vs.filter (fun i => decide (i ∈ ancestors g vs y)) = ancestors g vs y := by
   cases vs with
   | nil =>
@@ -3035,6 +3035,14 @@ def graphBinaryDistrict (g : ADMG) (vs : List Nat) (single : districts g vs = [v
         · exact ⟨⟨(vertex j,vertex i),by simpa [label i h.1,label j h.2.1] using edge⟩,Or.inr ⟨rfl,rfl⟩⟩) path
     simpa only [vertex,dif_pos u.property,dif_pos base.property] using typed
 
+/-- The typed forest uses the given endpoints of each hidden edge and
+only directed edges present in the input graph. -/
+structure DistrictOnGraph {g : ADMG} {vs : List Nat}
+    (m : GraphIdentification.BinaryDistrict (DistrictVertex vs) (DistrictEdge g vs)) : Prop where
+  left : ∀ e, m.left e = e.val.1
+  right : ∀ e, m.right e = e.val.2
+  follows : ∀ u v, m.next u = some v → (u.val,v.val) ∈ g.directed
+
 /-- Instantiate both forest models on the vertex labels of an actual ID
 failure. The very same nonempty root list determines both observed supports. -/
 theorem reportedBinaryRootModels (g : ADMG) (fuel : Nat) (vs y x : List Nat) (p : Expr)
@@ -3045,6 +3053,7 @@ theorem reportedBinaryRootModels (g : ADMG) (fuel : Nat) (vs y x : List Nat) (p 
     ∃ roots : List Nat, roots ≠ [] ∧ roots ⊆ small ∧ PathsToOriginal g (minus vs x) y roots ∧
       ∃ (outer : GraphIdentification.BinaryDistrict (DistrictVertex big) (DistrictEdge g big))
         (inner : GraphIdentification.BinaryDistrict (DistrictVertex small) (DistrictEdge g small)),
+        DistrictOnGraph outer ∧ DistrictOnGraph inner ∧
         (∀ v, outer.next v = none ↔ v.val ∈ roots) ∧
         (∀ v, inner.next v = none ↔ v.val ∈ roots) ∧
         Set.range outer.observe = {z | (∑ v, if v.val ∈ roots then z v else 0) = 0} ∧
@@ -3065,6 +3074,7 @@ theorem reportedBinaryRootModels (g : ADMG) (fuel : Nat) (vs y x : List Nat) (p 
       (contained : domain ⊆ big)
       (closed : ∀ u ∈ domain, ∀ v, next u = some v → v ∈ domain ∧ (u,v) ∈ g.directed) :
       ∃ model : GraphIdentification.BinaryDistrict (DistrictVertex domain) (DistrictEdge g domain),
+        DistrictOnGraph model ∧
         (∀ v, model.next v = none ↔ v.val ∈ roots) ∧
         Set.range model.observe = {z | (∑ v, if v.val ∈ roots then z v else 0) = 0} := by
     let model := graphBinaryDistrict g domain single ⟨r,List.mem_toFinset.mpr base⟩ next rank ordered closed
@@ -3077,16 +3087,24 @@ theorem reportedBinaryRootModels (g : ADMG) (fuel : Nat) (vs y x : List Nat) (p 
           simp [eq] at contra
         · exact sinks _
       simpa [model,graphBinaryDistrict] using h
-    refine ⟨model,sink,?_⟩
+    have compatible : DistrictOnGraph model := by
+      refine ⟨fun _ => rfl, fun _ => rfl, ?_⟩
+      intro u v edge
+      obtain ⟨j,hj,hv⟩ := Option.map_eq_some_iff.mp edge
+      obtain ⟨member,parent⟩ := closed u (List.mem_toFinset.mp u.property) j hj
+      have label := congrArg Subtype.val hv
+      simp [member] at label
+      simpa [← label] using parent
+    refine ⟨model,compatible,sink,?_⟩
     unfold GraphIdentification.BinaryDistrict.observe
     rw [GraphIdentification.forestObservationRange _ _ _ _ _ _ model.connected]
     simp only [sink]
-  obtain ⟨outer,so,ho⟩ := support big stage.connected (stage.nested (sub hr)) (fun _ h => h)
+  obtain ⟨outer,co,so,ho⟩ := support big stage.connected (stage.nested (sub hr)) (fun _ h => h)
     (fun u hu v eq => ⟨(both u hu v eq).1,(both u hu v eq).2.1⟩)
   have nonempty : small ≠ [] := fun nil => by simpa [nil] using sub hr
-  obtain ⟨inner,si,hi⟩ := support small (stage.innerDistrict nonempty) (sub hr) stage.nested
+  obtain ⟨inner,ci,si,hi⟩ := support small (stage.innerDistrict nonempty) (sub hr) stage.nested
     (fun u hu v eq => ⟨(both u (stage.nested hu) v eq).2.2 hu,(both u (stage.nested hu) v eq).2.1⟩)
-  exact ⟨roots,hn,sub,paths,outer,inner,so,si,ho,hi⟩
+  exact ⟨roots,hn,sub,paths,outer,inner,co,ci,so,si,ho,hi⟩
 
 theorem reportedBinarySupports (g : ADMG) (fuel : Nat) (vs y x : List Nat) (p : Expr)
     (inside : x ⊆ vs) (enough : recursionRank vs x < fuel)
@@ -3098,7 +3116,7 @@ theorem reportedBinarySupports (g : ADMG) (fuel : Nat) (vs y x : List Nat) (p : 
         (inner : GraphIdentification.BinaryDistrict (DistrictVertex small) (DistrictEdge g small)),
         Set.range outer.observe = {z | (∑ v, if v.val ∈ roots then z v else 0) = 0} ∧
         Set.range inner.observe = {z | (∑ v, if v.val ∈ roots then z v else 0) = 0} := by
-  obtain ⟨roots,hn,sub,paths,outer,inner,_,_,ho,hi⟩ :=
+  obtain ⟨roots,hn,sub,paths,outer,inner,_,_,_,_,ho,hi⟩ :=
     reportedBinaryRootModels g fuel vs y x p inside enough outcome untreated big small reported rank ordered
   exact ⟨roots,hn,sub,paths,outer,inner,ho,hi⟩
 
@@ -3238,6 +3256,7 @@ theorem reportedRootInterventionWithSinks (g : ADMG) (fuel : Nat) (vs y x : List
     ∃ roots : List Nat, roots ≠ [] ∧ roots ⊆ small ∧ PathsToOriginal g (minus vs x) y roots ∧
       ∃ (outer : GraphIdentification.BinaryDistrict (DistrictVertex big) (DistrictEdge g big))
         (inner : GraphIdentification.BinaryDistrict (DistrictVertex small) (DistrictEdge g small)),
+        DistrictOnGraph outer ∧ DistrictOnGraph inner ∧
         (∀ v, outer.next v = none ↔ v.val ∈ roots) ∧
         (∀ v, inner.next v = none ↔ v.val ∈ roots) ∧
         Set.range outer.observe = {z | (∑ v, if v.val ∈ roots then z v else 0) = 0} ∧
@@ -3248,7 +3267,7 @@ theorem reportedRootInterventionWithSinks (g : ADMG) (fuel : Nat) (vs y x : List
           (∀ val, DistrictInterventionFits inner x assigned val →
             (∑ v, if v.val ∈ roots then val v else 0) = 0) := by
   classical
-  obtain ⟨roots,hn,sub,paths,outer,inner,so,si,ho,hi⟩ :=
+  obtain ⟨roots,hn,sub,paths,outer,inner,co,ci,so,si,ho,hi⟩ :=
     reportedBinaryRootModels g fuel vs y x p inside enough outcome untreated big small reported rank ordered
   obtain ⟨_,a,ha,hx⟩ := reportedOuterTreated g fuel vs y x p big small inside enough outcome untreated reported
   have free := reportedInnerUntreated g fuel vs y x p inside enough outcome untreated big small reported
@@ -3257,7 +3276,7 @@ theorem reportedRootInterventionWithSinks (g : ADMG) (fuel : Nat) (vs y x : List
   let root : DistrictVertex big := ⟨r,List.mem_toFinset.mpr (nested (sub hr))⟩
   let fixed : Set (DistrictVertex big) := {v | v.val ∈ x}
   have hit : fixed.Nonempty := ⟨⟨a,List.mem_toFinset.mpr ha⟩,hx⟩
-  refine ⟨roots,hn,sub,paths,outer,inner,so,si,ho,hi,fun assigned => ?_⟩
+  refine ⟨roots,hn,sub,paths,outer,inner,co,ci,so,si,ho,hi,fun assigned => ?_⟩
   constructor
   · let val := fun v : DistrictVertex big => if v.val ∈ x then assigned v.val else
         if v = root then (1 : ZMod 2) else 0
@@ -3293,7 +3312,7 @@ theorem reportedRootIntervention (g : ADMG) (fuel : Nat) (vs y x : List Nat) (p 
             (∑ v, if v.val ∈ roots then val v else 0) = 1) ∧
           (∀ val, DistrictInterventionFits inner x assigned val →
             (∑ v, if v.val ∈ roots then val v else 0) = 0) := by
-  obtain ⟨roots,hn,sub,paths,outer,inner,_,_,ho,hi,contrast⟩ :=
+  obtain ⟨roots,hn,sub,paths,outer,inner,_,_,_,_,ho,hi,contrast⟩ :=
     reportedRootInterventionWithSinks g fuel vs y x p inside enough outcome untreated big small reported rank ordered
   exact ⟨roots,hn,sub,paths,outer,inner,ho,hi,contrast⟩
 
@@ -3984,6 +4003,7 @@ theorem reportedPositiveRootContrast (g : ADMG) (fuel : Nat) (vs y x : List Nat)
     ∃ (roots : List Nat) (r : DistrictVertex vs)
       (outer : GraphIdentification.BinaryDistrict (DistrictVertex big) (DistrictEdge g big))
       (inner : GraphIdentification.BinaryDistrict (DistrictVertex small) (DistrictEdge g small)),
+      DistrictOnGraph outer ∧ DistrictOnGraph inner ∧ roots ⊆ small ∧
       r.val ∉ x ∧ (∃ v, v.val = r.val ∧ outer.next v = none) ∧
       (∃ v, v.val = r.val ∧ inner.next v = none) ∧
       r.val ∈ roots ∧
@@ -4006,13 +4026,13 @@ theorem reportedPositiveRootContrast (g : ADMG) (fuel : Nat) (vs y x : List Nat)
       table (districtCellMass outer) = table (districtCellMass inner) ∧
         ∀ w, 0 < table (districtCellMass outer) w := by
   classical
-  obtain ⟨roots,hn,sub,paths,outer,inner,so,si,ho,hi,contrast⟩ :=
+  obtain ⟨roots,hn,sub,paths,outer,inner,co,ci,so,si,ho,hi,contrast⟩ :=
     reportedRootInterventionWithSinks g fuel vs y x p inside enough outcome untreated big small reported rank ordered
   obtain ⟨a,ha⟩ := List.exists_mem_of_ne_nil roots hn
   have nested := (reportedHedgeStage g fuel vs y x p inside enough big small reported).nested
   have whole := (reportedOuterTreated g fuel vs y x p big small inside enough outcome untreated reported).1
   let r : DistrictVertex vs := ⟨a,List.mem_toFinset.mpr (whole (nested (sub ha)))⟩
-  refine ⟨roots,r,outer,inner,(reportedInnerUntreated g fuel vs y x p inside enough outcome untreated big small reported _ (sub ha)).2,
+  refine ⟨roots,r,outer,inner,co,ci,sub,(reportedInnerUntreated g fuel vs y x p inside enough outcome untreated big small reported _ (sub ha)).2,
     ⟨⟨a,List.mem_toFinset.mpr (nested (sub ha))⟩,rfl,(so _).mpr ha⟩,
     ⟨⟨a,List.mem_toFinset.mpr (sub ha)⟩,rfl,(si _).mpr ha⟩,ha,?_,?_,?_⟩
   · intro D
@@ -4082,7 +4102,7 @@ theorem reportedPositiveRootTable (g : ADMG) (fuel : Nat) (vs y x : List Nat) (p
         ∑ b, flip b * mass (fun i => w i - if i = r then b else 0)
       table (districtCellMass outer) = table (districtCellMass inner) ∧
         ∀ w, 0 < table (districtCellMass outer) w := by
-  obtain ⟨_,r,outer,inner,free,so,si,_,_,_,tables⟩ :=
+  obtain ⟨_,r,outer,inner,_,_,_,free,so,si,_,_,_,tables⟩ :=
     reportedPositiveRootContrast g fuel vs y x p inside enough outcome untreated big small reported rank ordered
   exact ⟨r,outer,inner,free,so,si,tables⟩
 
@@ -4126,6 +4146,7 @@ theorem reportedPositiveJointTable (g : ADMG) (fuel : Nat) (vs y x : List Nat) (
       (outer : GraphIdentification.BinaryDistrict (DistrictVertex big) (DistrictEdge g big))
       (inner : GraphIdentification.BinaryDistrict (DistrictVertex small) (DistrictEdge g small))
       (next : D → Option D) (order : ∀ u v, next u = some v → rank u.val < rank v.val),
+      DistrictOnGraph outer ∧ DistrictOnGraph inner ∧ roots ⊆ small ∧
       r.val ∈ roots ∧ r.val ∉ x ∧
       (∃ v, v.val = r.val ∧ outer.next v = none) ∧ (∃ v, v.val = r.val ∧ inner.next v = none) ∧
       (∀ u v, next u = some v → (u.val,v.val) ∈ g.directed ∧ u.val ∉ x ∧ v.val ∉ x) ∧
@@ -4176,10 +4197,10 @@ theorem reportedPositiveJointTable (g : ADMG) (fuel : Nat) (vs y x : List Nat) (
           ((∑ b, flip b = 1) → ∑ w, ∑ t, joint (districtCellMass outer) w t = 1) := by
   classical
   intro D W
-  obtain ⟨roots,r,outer,inner,free,so,si,member,routing,risk,tables⟩ :=
+  obtain ⟨roots,r,outer,inner,co,ci,sub,free,so,si,member,routing,risk,tables⟩ :=
     reportedPositiveRootContrast g fuel vs y x p inside enough outcome untreated big small reported rank ordered
   obtain ⟨next,order,edges,parity⟩ := routing
-  refine ⟨roots,r,outer,inner,next,order,member,free,so,si,edges,parity,?_,?_,risk,?_⟩
+  refine ⟨roots,r,outer,inner,next,order,co,ci,sub,member,free,so,si,edges,parity,?_,?_,risk,?_⟩
   · intro domain Z _ _ bits mass total
     apply GraphIdentification.routedOutcomeRisk _ _ _ _ mass total
     exact fun z n => parity domain (bits z) n
@@ -4244,6 +4265,7 @@ theorem reportedPositiveNonrecovery (g : ADMG) (fuel : Nat) (vs y x : List Nat) 
       let joint := fun (P : W → ℚ) (w : W) t =>
         (∑ j : ZMod 2, (if j = 0 then (3/4 : ℚ) else 1/4) *
           P (fun i => w i - if i = r then j else 0)) * K w t
+      DistrictOnGraph outer ∧ DistrictOnGraph inner ∧ roots ⊆ small ∧
       a.val = r.val ∧ b.val = r.val ∧ r.val ∈ roots ∧ r.val ∉ x ∧
       outer.next a = none ∧ inner.next b = none ∧
       (∀ u v, next u = some v → (u.val,v.val) ∈ g.directed ∧ u.val ∉ x ∧ v.val ∉ x) ∧
@@ -4258,7 +4280,7 @@ theorem reportedPositiveNonrecovery (g : ADMG) (fuel : Nat) (vs y x : List Nat) 
         F (joint (districtCellMass inner)) = noisyQueryRisk roots y x inner b next _ order assigned := by
   classical
   intro D W
-  obtain ⟨roots,r,outer,inner,next,order,member,free,⟨a,ha,sa⟩,⟨b,hb,sb⟩,edges,_,_,calcRisk,risks,tables⟩ :=
+  obtain ⟨roots,r,outer,inner,next,order,co,ci,sub,member,free,⟨a,ha,sa⟩,⟨b,hb,sb⟩,edges,_,_,calcRisk,risks,tables⟩ :=
     reportedPositiveJointTable g fuel vs y x p inside enough outcome untreated big small reported rank ordered
   let mass := fun (n : D → ZMod 2) => ∏ v, if n v = 0 then (1-1/4 : ℚ) else 1/4
   obtain ⟨mp,mt,bias⟩ := GraphIdentification.independentNoiseParity (fun _ : D => (1/4 : ℚ)) (by intro; norm_num)
@@ -4266,7 +4288,7 @@ theorem reportedPositiveNonrecovery (g : ADMG) (fuel : Nat) (vs y x : List Nat) 
   have fp (j) : 0 < flip j := by dsimp [flip]; split <;> norm_num
   have ft : ∑ j, flip j = 1 := by change ∑ j : Fin 2, flip j = 1; rw [Fin.sum_univ_two]; norm_num [flip]
   obtain ⟨K,_,channel,eq,pos,total⟩ := tables flip fp mass mp mt
-  refine ⟨roots,r,a,b,outer,inner,next,order,K,ha,hb,member,free,sa,sb,edges,channel,eq,pos,total ft,?_⟩
+  refine ⟨roots,r,a,b,outer,inner,next,order,K,co,ci,sub,ha,hb,member,free,sa,sb,edges,channel,eq,pos,total ft,?_⟩
   intro assigned
   rintro ⟨F,h₀,h₁⟩
   have h := (h₀.symm.trans (congrArg F eq)).trans h₁

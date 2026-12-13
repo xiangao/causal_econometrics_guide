@@ -1,0 +1,131 @@
+---
+title: "Chapter 12. What does an event-study coefficient recover?"
+output:
+  md_document:
+    variant: markdown+tex_math_dollars
+---
+
+We check Equations 13–15 of `did.qmd` at book commit `9068c14`. The book's `tvhte_demo` chunk uses an unspecified panel and has `eval = FALSE`. We supply simulated data. We use [Botosaru and Liu (2025)](https://arxiv.org/pdf/2509.13698) for the model and [Botosaru and Liu (2026), pp. 71–73](https://doi.org/10.1257/pandp.20261110) for homogeneous feedback. The local [R calculations](../code/did_dynamic.R) and [Julia comparison](../code/did_dynamic.jl) use the checked-out packages without changing them.
+
+```{r setup}
+source("../code/did_dynamic.R")
+root <- path.expand("~/projects/software")
+rp <- file.path(root, "tvhte")
+jp <- file.path(root, "TVHTE.jl")
+revision <- function(path) {
+  stopifnot(length(system2("git",c("-C",path,"status","--porcelain"),stdout=TRUE)) == 0)
+  system2("git", c("-C", path, "rev-parse", "HEAD"), stdout = TRUE)
+}
+stopifnot(revision(rp) == "49320b7b931156441a90bdad9d501e80e6408d4a",
+          revision(jp) == "165d01a42f1a889c33654fdd488a2416d93a1ccc")
+lib <- tempfile()
+dir.create(lib)
+status <- system2(file.path(R.home("bin"), "R"),
+                  c("CMD","INSTALL",paste0("--library=",lib),rp),
+                  stdout = TRUE, stderr = TRUE)
+stopifnot(is.null(attr(status, "status")))
+library(tvhte, lib.loc = lib)
+print(c(R.version.string, system2("julia","--version",stdout=TRUE),
+        tvhte = revision(rp), TVHTE.jl = revision(jp)))
+```
+
+## A lead with no anticipation
+
+We observe three equally sized groups at dates 1, 2 and 3. They adopt at 2, at 3 or never. Every untreated outcome is zero. The two adoption effects are $A$ and $B$. The early cohort's next total is $L$. We fit group and date indicators and event times $-2,0,1$, omitting $-1$. We compare every fitted coefficient and all nine lead weights with [the exact solution](../oracle-clt/ProfileInference/EventExample.lean).
+
+```{r leads}
+print(rbind(lead_example(1,1,1.1),lead_example(1,2,1.1),
+            lead_example(1,2,10),lead_example(2,1,1.1)))
+```
+
+The fitted lead is $2(A-B)/5$. Changing $L$ leaves it unchanged. No comparison of untreated trends could explain this lead. Repeating all nine cells equally often multiplies the objective by a positive constant and leaves the minimizers unchanged.
+
+## Persistence and selection
+
+The chapter's three increments are given. For the second calculation, the initial increment is one and subsequent innovations are zero. We exchange outcome and increment persistence. We also check the repeated-root formula, including a zero root.
+
+```{r persistence}
+x <- matrix(c(1,.6,.2),1)
+print(propagate(.5,x))
+e <- matrix(c(1,rep(0,12)),1)
+for (r in c(-.5,0,.5,.6,1)) for (d in c(-.5,0,.5,.6,1)) {
+  total <- propagate(r, propagate(d,e))
+  closed <- if (r == d) (1:13)*r^(0:12) else (r^(1:13)-d^(1:13))/(r-d)
+  stopifnot(max(abs(total - propagate(d, propagate(r,e)))) < 1e-12,
+            max(abs(total - closed)) < 1e-12)
+}
+paths <- rbind(propagate(.6,e),propagate(.5,e),propagate(.5,propagate(.6,e)))
+rownames(paths) <- c("first","second","common_total")
+print(paths[,1:4])
+paths[1:2,4:13] <- 0
+tails <- rbind(propagate(.5,paths[1,,drop=FALSE]),propagate(.6,paths[2,,drop=FALSE]))
+stopifnot(max(abs(tails[,1:3] - rep(paths[3,1:3], each=2))) < 1e-12)
+colnames(tails) <- paste0("k",0:12)
+print(cbind(tails[,1:4],ratio=tails[,4]/tails[,3]))
+```
+
+The two structural paths differ. The totals coincide as long as we keep applying both recursions. A known outcome lag or observations beyond a known cutoff on increments can distinguish the two roots.
+
+When selection treats the unit with baseline $1$ and leaves the unit with baseline $-1$ untreated, let the untreated follow-up be $r$ times baseline. For an adoption effect of one, the difference in changes is $1+2(r-1)$. Separately, with no selection and two independent units with unit-variance shocks, let $c$ be the serial correlation. We evaluate the variance of the two-period contrast directly.
+
+```{r variance}
+print(t(vapply(c(-.5,0,.5,1), function(corr) {
+  w <- c(-1,1,1,-1)
+  V <- kronecker(diag(2),matrix(c(1,corr,corr,1),2))
+  v <- drop(crossprod(w,V %*% w))
+  stopifnot(v == 4*(1-corr))
+  c(correlation=corr, variance=v, diagonal_only=sum(w^2*diag(V)))
+}, numeric(3))))
+```
+
+## Paired feedback paths
+
+We check how the simulators propagate effects when the covariate responds to past outcomes. We use 600 units over eight dates, with 200 units in each of three cohorts adopting at 3, at 5 or never. Baseline outcomes and covariates are independent standard normals. The intercept and initial increment are jointly normal with means zero and one, standard deviations 0.5 and correlation 0.4. The increment follows an AR(1) with coefficient 0.7 through horizon two. Later increments are zero. The simulator draws independent Gaussian innovations for the outcome, covariate and increment with standard deviations 1, 0.4 and 0.3. The remaining equations are
+
+$$
+X_t=0.2+0.3Y_{t-1}+0.5X_{t-1}+\eta_t,\qquad
+Y_t=0.5Y_{t-1}+\alpha+D_t+0.4X_t+U_t.
+$$
+
+Here $D_t$ is the active increment. We fit both models in R. The joint simulator uses a single Gaussian distribution for the intercept and initial increment across all cohorts. The fitted feedback rule has no separate treatment regressor.
+
+```{r fit}
+s <- simulate_tvhte(N=600, T=8, t0=rep(c(3,5,Inf),200), J=2,
+  rho_Y=.5, rho_delta=.7, sigma_U=1, sigma_eps=.3, mu_alpha=0, mu_delta0=1,
+  sigma_alpha=.5, sigma_delta0=.5, cor_alpha_delta=.4, beta=.4,
+  feedback_gamma=c(.2,.3,.5,.4), seed=123)
+fit <- tvhte(s$Y,s$Y0,t0=s$t0,J=s$J,X=s$X,compute_se=FALSE)
+fb <- fit_feedback(s$Y,s$Y0,s$X,s$X0)
+stopifnot(fit$convergence == 0)
+print(round(c(unlist(fit$theta),beta=unname(fit$beta),fb$coef),5))
+```
+
+We draw 1,000 new units in four batches. Each unit starts with zero outcome and covariate. We pair adoption at 3 with never adopting, holding the random draws fixed. We repeat after removing the outcome lag from the covariate rule. Both arms now share the same covariate path. By additivity any such common path gives the same direct difference. We check this by removing both lag coefficients as in `vignettes/illustrative.Rmd`. The covariate still varies with the innovation.
+
+For every unit we reconstruct the increments from the random draws. We compare the direct difference with the filtered increments and the remaining difference with the filtered covariate change times the outcome slope. We also check the second-order recursion in [EventFeedback.lean](../oracle-clt/ProfileInference/EventFeedback.lean).
+
+```{r paths}
+runs <- parallel::mclapply(904:907, function(seed) paired(fit,fb,seed),
+                           mc.cores=4, mc.set.seed=FALSE)
+stopifnot(all(vapply(runs,is.list,logical(1))))
+print(signif(apply(do.call(rbind,lapply(runs, "[[", "error")),2,max),3))
+means <- Reduce("+",lapply(runs,"[[","means"))/length(runs)
+print(round(cbind(date=1:8,means),5))
+j <- 3 + fit$J
+ratios <- c(direct=means[j+1,"direct"]/means[j,"direct"],
+  raw=means[j+1,"total"]/means[j,"total"],
+  adjusted=(means[j+1,"total"]-fit$beta[1]*means[j+1,"dx"])/means[j,"total"])
+names(ratios) <- c("direct","raw","adjusted")
+stopifnot(max(abs(ratios[c(1,3)] - fit$theta$rho_Y)) < 1e-12)
+print(round(ratios,5))
+```
+
+At the first date outside the window, the direct ratio recovers the fitted outcome lag. The raw total ratio also includes the contemporaneous covariate response. We subtract the slope times the mean change in the covariate from the numerator to recover the same lag. This identity needs a nonzero denominator and a known cutoff.
+
+Finally we pass the R sample and fitted structural parameters to Julia. We compare the feedback regression and its residual standard deviation using the same data. Julia draws its own 250 paired paths. We check each recursion against its own innovations. We do not compare random numbers across languages or refit the structural model in Julia.
+
+```{r port}
+port_check(s,fit,fb,jp)
+```
+
+These checks concern the estimator calls, path arithmetic and window convention. They do not establish structural identification, consistency of the Gaussian working likelihood or optimality of empirical Bayes prediction.

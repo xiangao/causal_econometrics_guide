@@ -1,0 +1,285 @@
+---
+title: "Chapter 9. Independent evaluation of policy trees and learned rankings"
+output:
+  md_document:
+    variant: markdown+tex_math_dollars
+---
+
+We check the intervals for two trained policy trees and for groups defined by a trained ranking. We keep the rules, cutoffs and nuisance fits fixed when we draw evaluation subjects. The targets refer to those particular fits. Comparing learning procedures across training samples would require a different experiment.
+
+The chapter draws 5,000 independent subjects. Five independent uniform covariates lie in $[0,1]$. Given the covariates, treatment is Bernoulli with probability $p=\operatorname{logit}^{-1}(-0.3+1.5X_2)$. The outcome is $0.5X_2 + D(1+2X_1)+\varepsilon$ with independent standard normal noise. Treatment costs two outcome units.
+
+## The original split
+
+We verify the cached data, reproduce the split and check the action scores. The forest used all 5,000 rows. Subtracting the two gains keeps the covariance on each subject.
+
+```{r cached, message=FALSE}
+library(policytree)
+library(grf)
+book <- path.expand("~/projects/books/causal_econometrics_guide")
+cached <- function(label) {
+  file <- Sys.glob(file.path(book,"heterogeneous-effects_cache/html",paste0(label,"_*.rdx")))
+  stopifnot(length(file)==1L)
+  env <- new.env()
+  invisible(lazyLoad(sub("[.]rdx$","",file),env))
+  env
+}
+sample9 <- cached("dgp")
+cf <- cached("causal-forest")$cf
+old <- cached("policy-tree")
+X <- sample9$X
+n <- nrow(X)
+D <- sample9$D
+Y <- sample9$Y
+src <- readLines(file.path(book,"heterogeneous-effects.qmd"))
+start <- which(src=="#| label: dgp")
+stopifnot(length(start)==1)
+end <- min(which(seq_along(src)>start & src=="```"))
+replay <- new.env()
+invisible(capture.output(eval(parse(text=src[(start+1):(end-1)]),replay)))
+stopifnot(n==5000,ncol(X)==5,identical(X,replay$X),identical(D,replay$D),
+          identical(Y,replay$Y),all(cf$X.orig==X),all(cf$Y.orig==Y),
+          all(cf$W.orig==D),length(cf$clusters)==0,
+          all(grf:::observation_weights(cf)==1/n))
+a <- predict(cf,num.threads=4)$predictions
+q <- as.vector(cf$W.hat)
+m <- as.vector(cf$Y.hat)
+s <- a + (D-q)/(q*(1-q))*(Y-m-a*(D-q))
+f <- m-q*a
+g <- m+(1-q)*a
+dr <- g-f+D*(Y-g)/q-(1-D)*(Y-f)/(1-q)
+stopifnot(all(q>0 & q<1),max(abs(s-dr))<1e-12,
+          max(abs(s-get_scores(cf,num.threads=5)))<1e-12)
+print(vapply(c("grf","policytree"),function(k) as.character(packageVersion(k)),
+             character(1)))
+set.seed(99)
+learn <- sample(n,n %/% 2)
+hold <- setdiff(seq_len(n),learn)
+N <- length(hold)
+cost <- 2
+stopifnot(identical(learn,old$learn),identical(hold,old$hold),
+          length(intersect(learn,hold))==0,N==2500,
+          max(abs(old$Gamma[,2]-old$Gamma[,1]+cost-s))<1e-12)
+gains <- function(first,second,score) {
+  a <- (first==1)*(cost-score)
+  b <- (second==1)*(cost-score)
+  stopifnot(max(abs(a-b-((first==2)-(second==2))*(score-cost)))<1e-12)
+  cbind(shallow=a,deep=b,difference=a-b)
+}
+stats <- function(rows) {
+  est <- colMeans(rows)
+  se <- apply(rows,2,sd)/sqrt(nrow(rows))
+  cbind(est,se,lo=est-1.96*se,hi=est+1.96*se)
+}
+old_rows <- gains(predict(old$tree1,X[hold,]),predict(old$tree,X[hold,]),s[hold])
+stopifnot(max(abs(old_rows[,1]-old$g1))<1e-12,
+          max(abs(old_rows[,2]-old$gain))<1e-12)
+print(round(stats(old_rows)[,1:2],6))
+```
+
+## Learn on 2,500 rows
+
+We retain the chapter's split and refit its 2,000-tree causal forest on the learning rows. We train the policy trees on the forest's out-of-bag action scores. We also freeze the four internal quintile cutoffs of its out-of-bag effect predictions. We extend the outer bins to infinity so every new subject receives a group.
+
+```{r learn, message=FALSE}
+set.seed(16)
+train <- causal_forest(X[learn,],Y[learn],D[learn],num.trees=2000,num.threads=5)
+stopifnot(all(train$X.orig==X[learn,]),all(train$Y.orig==Y[learn]),
+          all(train$W.orig==D[learn]))
+gamma <- double_robust_scores(train,num.threads=5)
+stopifnot(max(abs(gamma[,2]-gamma[,1]-get_scores(train,num.threads=5)))<1e-12)
+gamma[,2] <- gamma[,2]-cost
+tree1 <- policy_tree(X[learn,],gamma,depth=1)
+tree2 <- policy_tree(X[learn,],gamma,depth=2)
+pred <- function(x) predict(train,x,num.threads=5)$predictions
+bounds <- c(-Inf,quantile(predict(train,num.threads=5)$predictions,
+                           (1:4)/5,names=FALSE),Inf)
+classify <- function(x) cut(pred(x),bounds,labels=FALSE)
+print(tree1)
+print(tree2)
+print(round(bounds,6))
+```
+
+## Evaluate with known propensities
+
+We use the generating propensity on the evaluation rows. We fit a separate linear regression in each arm on the training rows, deliberately omitting $X_1$ to test robustness to a misspecified treated mean. This choice affects the variance. We keep both regressions fixed in the coverage experiment.
+
+For $j=0,1$ let $f_j$ be the fitted regression, $q_j$ the working probability and $p_j$ the true probability of arm $j$. The conditional mean of $f_j+1\{D=j\}(Y-f_j)/q_j$ differs from the true mean $m_j$ by $(1-p_j/q_j)(f_j-m_j)$. We check this identity at the profile level, including a deliberately incorrect working propensity of one half.
+
+```{r score}
+arm_fit <- function(a) {
+  idx <- learn[D[learn]==a]
+  lm.fit(cbind(1,X[idx,2]),Y[idx])$coefficients
+}
+b0 <- arm_fit(0)
+b1 <- arm_fit(1)
+prob <- function(x) plogis(-.3+1.5*x[,2])
+truth <- function(x) 1+2*x[,1]
+control <- function(x) .5*x[,2]
+fit0 <- function(x) b0[1]+b0[2]*x[,2]
+fit1 <- function(x) b1[1]+b1[2]*x[,2]
+score <- function(x,d,y,q=prob(x)) {
+  f <- fit0(x)
+  g <- fit1(x)
+  g-f+d*(y-g)/q-(1-d)*(y-f)/(1-q)
+}
+x <- X[hold,]
+p <- prob(x)
+for (q in list(p,rep(.5,N))) {
+  true0 <- control(x)
+  true1 <- true0+truth(x)
+  average <- p*score(x,1,true1,q)+(1-p)*score(x,0,true0,q)
+  drift <- (1-p/q)*(fit1(x)-true1)-(1-(1-p)/(1-q))*(fit0(x)-true0)
+  stopifnot(max(abs(average-truth(x)-drift))<1e-12)
+  print(c(mean_drift=mean(drift),rms_drift=sqrt(mean(drift^2))))
+}
+S <- score(x,D[hold],Y[hold])
+a1 <- predict(tree1,x)
+a2 <- predict(tree2,x)
+rows <- gains(a1,a2,S)
+stopifnot(all(rows[a1==a2,3]==0),
+          abs(var(rows[,3])-var(rows[,1])-var(rows[,2])+2*cov(rows[,1],rows[,2]))<1e-12)
+print(c(disagreements=sum(a1!=a2),paired=sd(rows[,3])/sqrt(N),
+        ignoring_pairing=sqrt((var(rows[,1])+var(rows[,2]))/N)))
+```
+
+## Policy targets and estimates
+
+We evaluate each rule exactly by integrating $1-2X_1$ over its control leaves. We use the recursion from the book and check the original trees before applying it to the new ones.
+
+```{r policy}
+start <- which(src=="\x60\x60\x60{r exact-policy-values}")
+end <- which(startsWith(src,"exact_gain <-"))
+stopifnot(length(start)==1,length(end)==1,end>start)
+population_gain <- local({
+  p <- ncol(X)
+  eval(parse(text=src[(start+1):(end-1)]))
+  population_gain
+})
+original <- c(population_gain(old$tree1),population_gain(old$tree))
+stopifnot(all(round(original,5)==c(.24979,.23519)))
+v <- c(population_gain(tree1),population_gain(tree2))
+target <- c(v,v[1]-v[2])
+stopifnot(all(v<=.25),target[3]!=0)
+print(round(cbind(target,stats(rows)),6))
+```
+
+## Frozen ranking
+
+Let $B_i$ indicate membership in one of the five bins. We divide by the observed count in that bin. Its estimated influence row is $B_i(S_i-\hat\theta)/\bar B$. For two disjoint bins the cross product is zero for every subject. The single Bessel correction uses the full evaluation size $N$.
+
+We estimate each population bin mean under the frozen forest with 100,000 additional profiles, using the true conditional effects. We report the Monte Carlo uncertainty in that benchmark separately. The cutoffs come from the training sample, so the population shares need not be one fifth.
+
+```{r ranking}
+group_stats <- function(group,y) {
+  n <- length(y)
+  I <- outer(group,1:5,"==")*1
+  count <- colSums(I)
+  stopifnot(all(count>1),sum(count)==n)
+  est <- colSums(I*y)/count
+  row <- sweep(I,2,count/n,"/")*outer(y,est,"-")
+  stopifnot(max(abs(colMeans(row)))<1e-12,
+            max(abs(crossprod(row)[upper.tri(diag(5))]))<1e-12)
+  se <- apply(cbind(row,row[,5]-row[,1]),2,sd)/sqrt(n)
+  stopifnot(abs(se[6]^2-se[1]^2-se[5]^2)<1e-12)
+  check <- vapply(split(y,group),function(v) sd(v)/sqrt(length(v)),numeric(1))
+  stopifnot(max(abs(se[1:5]-check*sqrt(n*(count-1)/((n-1)*count))))<1e-12)
+  list(n=count,est=c(est,est[5]-est[1]),se=se)
+}
+observed <- group_stats(classify(x),S)
+set.seed(20261212)
+profiles <- function(n) matrix(runif(5*n),n,5,dimnames=list(NULL,colnames(X)))
+fresh <- profiles(100000)
+blocks <- split(seq_len(nrow(fresh)), (seq_len(nrow(fresh))-1)%/%2500)
+fresh_groups <- unlist(lapply(blocks,function(i) classify(fresh[i,])),use.names=FALSE)
+benchmark <- group_stats(fresh_groups,truth(fresh))
+print(round(data.frame(row.names=c(paste0("B",1:5),"B5-B1"),
+             n=c(observed$n,NA),est=observed$est,se=observed$se,
+             share=c(benchmark$n/nrow(fresh),NA),
+             benchmark=benchmark$est,MCSE=benchmark$se),6))
+```
+
+## A persistent bias after splitting
+
+We repeat evaluation with a constant working propensity of one half. With this choice the conditional score bias reduces to $(1-2p)(f_1+f_0-m_1-m_0)$. The control leaves of both fitted trees depend only on $X_1$ and $X_5$. We integrate out $X_2$ numerically, then use the exact control probabilities and gains to integrate over the other covariates.
+
+For a tree that withholds treatment with probability $h$ and gains $v$ over treating everyone, the integral of $2X_1$ on the control region is $h-v$. The policy gain has the opposite sign from the treatment score on this region. We check the resulting bias against an independent calculation using the 100,000 fresh profiles.
+
+```{r biased}
+control_mass <- function(tree) {
+  visit <- function(index,lower,upper) {
+    node <- tree$nodes[[index]]
+    if(node$is_leaf) return((node$action==1)*prod(upper-lower))
+    j <- node$split_variable
+    stopifnot(j %in% c(1,5))
+    left <- upper
+    right <- lower
+    left[j] <- right[j] <- node$split_value
+    visit(node$left_child,lower,left)+visit(node$right_child,right,upper)
+  }
+  visit(1,rep(0,5),rep(1,5))
+}
+h <- c(control_mass(tree1),control_mass(tree2))
+u <- function(x2) 1-2*plogis(-.3+1.5*x2)
+i0 <- integrate(u,0,1,rel.tol=1e-12)$value
+i1 <- integrate(function(x2) x2*u(x2),0,1,rel.tol=1e-12)$value
+b <- b0+b1
+bias <- -i0*((b[1]-1)*h-(h-v))-i1*(b[2]-1)*h
+bias <- c(bias,bias[1]-bias[2])
+shift <- (1-2*prob(fresh))*(fit1(fresh)+fit0(fresh)-fresh[,2]-truth(fresh))
+change <- gains(predict(tree1,fresh),predict(tree2,fresh),shift+cost)
+stopifnot(all(abs(colMeans(change)-bias)<5*stats(change)[,2]))
+print(round(cbind(target,bias,shifted=target+bias,MC_bias=colMeans(change)),6))
+```
+
+## Conditional coverage
+
+We keep the two policies and both arm regressions fixed. We draw 5,000 new evaluation samples of 2,500 independent subjects from the chapter law. We use the generating propensity and the constant working propensity on the same observations. We compare each 95% interval with the exact population gain. We also check what happens if we ignore pairing when comparing policies.
+
+```{r coverage}
+one <- function() {
+  x <- profiles(N)
+  d <- rbinom(N,1,prob(x))
+  y <- control(x)+d*truth(x)+rnorm(N)
+  a1 <- predict(tree1,x)
+  a2 <- predict(tree2,x)
+  check <- function(S) {
+    st <- stats(gains(a1,a2,S))
+    cbind(error=st[,1]-target,se=st[,2])
+  }
+  rbind(check(score(x,d,y)),check(score(x,d,y,.5)))
+}
+runs <- parallel::mclapply(1:5,function(i) {
+  set.seed(20261212+i)
+  replicate(1000,one())
+},mc.cores=5,mc.set.seed=FALSE)
+stopifnot(all(vapply(runs,function(a) identical(dim(a),c(6L,2L,1000L)),logical(1))))
+all_runs <- array(unlist(runs),c(6,2,5000))
+a <- all_runs[1:3,,]
+err <- a[,1,]
+se <- a[,2,]
+rates <- rowMeans(abs(err)<=1.96*se)
+unpaired <- sqrt(se[1,]^2+se[2,]^2)
+print(round(data.frame(row.names=colnames(rows),bias=rowMeans(err),
+            sd=apply(err,1,sd),mean_se=rowMeans(se),
+            coverage=rates,MCSE=sqrt(rates*(1-rates)/ncol(err))),6))
+print(c(mean_unpaired=mean(unpaired),coverage=mean(abs(err[3,])<=1.96*unpaired)))
+stopifnot(all(abs(rowMeans(err))<5*apply(err,1,sd)/sqrt(ncol(err))),
+          max(abs(apply(err,1,sd)/rowMeans(se)-1))<.06)
+```
+
+The paired interval covered the population difference in `r sprintf("%.2f%%",100*rates[3])` of samples. Ignoring the covariance gave `r sprintf("%.2f%%",100*mean(abs(err[3,])<=1.96*unpaired))` coverage. Treatment recommendations often coincide, and the score difference is exactly zero on those rows. These rates concern the known propensity and the two fixed policies. The original full-sample forest scores remain outside this check.
+
+With the wrong propensity, we compare coverage of the intended and shifted targets. The last column uses the fixed score mean. A nonzero integrated bias persists when we add evaluation subjects.
+
+```{r shifted}
+wrong <- all_runs[4:6,,]
+w <- 1.96*wrong[,2,]
+center <- wrong[,1,]-bias
+print(round(data.frame(row.names=colnames(rows),bias,empirical=rowMeans(wrong[,1,]),
+                 intended=rowMeans(abs(wrong[,1,])<=w),
+                 shifted=rowMeans(abs(center)<=w)),6))
+stopifnot(all(abs(rowMeans(center))<5*apply(center,1,sd)/sqrt(ncol(center))))
+```
+
+With the incorrect propensity, the two individual gains have biases near 0.06 in the same direction. Coverage of the depth-one gain fell from `r sprintf("%.2f%%",100*rates[1])` to `r sprintf("%.2f%%",100*mean(abs(wrong[1,1,])<=w[1,]))`. The biases nearly cancel when we subtract the two gains. The resulting bias of `r sprintf("%.6f",bias[3])` is small relative to the sampling variation at 2,500 subjects. Its effect on coverage grows as we increase the evaluation sample with these same fitted functions.

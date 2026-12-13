@@ -1,4 +1,5 @@
 import CausalEconometricsLean.Discovery
+import CausalEconometricsLean.MAGRoot
 
 namespace CausalEconometrics.LatentDiscovery
 
@@ -227,5 +228,19 @@ theorem cancellingHiddenCauses (β : ℝ) :
   constructor
   · ring
   · ring
+
+open Discovery.GES Projection
+
+/-- X6 has one child, X7, and no parents. Suppressing its only edge
+preserves every separation between the other variables. -/
+theorem hiddenRootSix {x y : ℕ} (nx : x ≠ 6) (ny : y ≠ 6) (S : Set ℕ) :
+    let g := fun i j => edge i j = true
+    Cut g S x y ↔ Cut (silence g 6) S x y := by
+  intro g
+  apply singleChildRoot (c := 7) _ _ nx ny
+  · intro i
+    simp [g,edge,arrows,List.contains_iff]
+  intro i h
+  simpa [g,edge,arrows,List.contains_iff] using h
 
 end CausalEconometrics.LatentDiscovery

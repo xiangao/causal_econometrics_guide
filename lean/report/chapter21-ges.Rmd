@@ -1,0 +1,37 @@
+---
+title: "Chapter 21. How many BIC decisions need to be right?"
+output:
+  md_document:
+    variant: markdown+tex_math_dollars
+---
+
+We check equation 4 and the two phases of GES in `causal-discovery.qmd` at R book commit `9068c14`. We use the chapter's seed 2025, eight variables, edge probability 0.35 and independent standard Gaussian errors. Each nonzero edge coefficient lies between 0.25 and 1. We take one sample of 2,000 rows. We also compute the population covariance directly from the generating coefficients. This separates sampling error from the effect of the BIC penalty.
+
+```{r setup,include=FALSE}
+source("../code/ges.R")
+d <- ges_inputs()
+z <- ges_queries(d)
+paths <- ges_compare(d,z)
+stopifnot(all(paths$missed==c(151,150,62,14,2,2,0)),all(paths$false==0),
+          all(paths$recovered==c(FALSE,FALSE,FALSE,TRUE,TRUE,TRUE,TRUE)))
+```
+
+## Checking every comparison
+
+For each of the 28 pairs we try all 64 subsets of the other six variables. We use `pcalg::dsep` on the generating graph to identify the nulls. We invert the covariance on the queried variables and controls to calculate the partial correlation. All 340 graphical nulls have absolute population partial correlation below $10^{-10}$. Every other comparison exceeds that tolerance. The smallest nonzero absolute value is `r sprintf("%.9f",min(abs(z$rho[!z$null])))` for X3 and X7 given X4, X6 and X8, with or without X2.
+
+For each direction we subtract the two local scores returned by `GaussL0penObsScore` in `pcalg` version `r as.character(packageVersion("pcalg"))`. Over all 3,584 directed comparisons the largest absolute difference between this change and $-[n\log(1-r^2)+\log n]/2$ was `r sprintf("%.3g",max(z$error))`.
+
+## Comparing the searches
+
+Starting at the empty graph, we enumerate representatives of each visited class by reversing covered edges. We examine all insertions that preserve acyclicity, then all deletions in the second phase. Each move takes the largest positive change. The table counts insertions and deletions along this path. For each row we also ran the classic two phases and the default search with turning in `pcalg::ges`. All three searches returned the same class on each input.
+
+```{r paths,echo=FALSE}
+knitr::kable(paths,format="pipe",row.names=FALSE,format.args=list(scientific=FALSE,big.mark=","))
+```
+
+A missed comparison rejects an addition with nonzero population partial correlation. A false addition accepts one with zero population partial correlation. Both counts cover all 1,792 comparisons. Recovery requires the same skeleton and unshielded colliders as the generating DAG.
+
+For the population rows we hold the covariance fixed and vary only the sample size used in BIC. To supply those moments to the package we stack positive and negative copies of the scaled Cholesky rows. Their mean is zero and their second moment is the generating covariance. With $m=16$ synthetic rows we set the penalty per edge to $m\log(n)/(2n)$. This multiplies every target score difference by $m/n$, preserving the ranking and sign of all moves.
+
+Even with exact moments the penalty at 2,000 leaves us outside the generating class. At 100,000 the search recovers it while still missing 14 comparisons. Solving $\log(n)/n<-\log(1-\rho_{\min}^2)$ for the weakest signal gives 19,322,435 as the first integer $n\ge 3$ with every sign correct at the population covariance. We checked both adjacent integers. This is a sufficient condition for every improving path. It gives no guarantee for a random sample of that size.

@@ -1,0 +1,133 @@
+--- a/survival-causal.qmd
++++ b/survival-causal.qmd
+@@ -72,8 +72,8 @@
+ $\text{sex} \sim \text{Bernoulli}(0.5)$. Treatment is
+ $\text{trt} \sim \text{Bernoulli}(\Lambda(-1.0 + 0.03(\text{age}-60) + 0.4\,\text{sex}))$,
+ so older people and one sex are more likely to be treated. Event times follow a
+-Weibull proportional-hazards model with shape $k = 1.4$ and scale
+-$\lambda_0 = 0.11$,
++Weibull proportional-hazards model with shape $k=1.4$ and inverse time scale
++$\lambda_0=0.11$ per year (baseline scale $1/\lambda_0$ years),
+
+ $$
+ S(t \mid X) = \exp\!\bigl(-(\lambda_0 t)^k e^{\eta}\bigr), \qquad
+@@ -108,7 +108,19 @@
+
+ ## Kaplan-Meier survival curves
+
+-The Kaplan-Meier estimator is the basic nonparametric estimate of $S(t)$:
++At each distinct event time $u$, let $r_u$ count everyone still under
++observation just before $u$ and let $d_u$ count the events there. We estimate
++
++$$
++\widehat S(t)=\prod_{u\le t}\left(1-\frac{d_u}{r_u}\right).
++$$
++
++We count tied events together. A person who withdraws at $u$ remains in
++$r_u$ and leaves before the next risk set. With weights we use sums of
++weights for both counts. In this simulation dropout is independent of the
++event time, treatment and covariates. This independence also holds within
++each arm after treatment weighting. In other settings, independence given
++covariates alone need not justify pooling the risk sets.
+
+ ```{r}
+ #| label: km
+@@ -185,18 +197,14 @@
+ # Manual RMST: integrate the KM curve up to tau.
+ # (For production use, prefer a tested implementation such as
+ #  survRM2::rmst2; the helper below is for transparency.)
+-# Read the step function directly from fit$time / fit$surv, anchor
+-# S(0) = 1 explicitly, and integrate as a left-endpoint rectangle sum
+-# over the grid (0, event times <= tau, tau). This avoids relying on
+-# how summary.survfit emits a row at time 0 and never duplicates tau in
+-# a way that drops the final [last event, tau] interval.
++# Start at one before any exits. Use the updated survival height
++# from each recorded time until the next time or the cutoff.
++# Any duplicate endpoint contributes zero width.
+ rmst_arm <- function(time, event, tau) {
+   fit  <- survfit(Surv(time, event) ~ 1)
+   keep <- fit$time <= tau
+   t_grid <- c(0, fit$time[keep], tau)
+-  # Survival height on each interval [t_j, t_{j+1}): S(0) = 1, then the
+-  # KM value just after each event; the trailing value is a placeholder
+-  # dropped by head(., -1) below.
++  # The final height is a placeholder dropped by head(., -1).
+   last_s <- if (any(keep)) fit$surv[keep][sum(keep)] else 1
+   s_grid <- c(1, fit$surv[keep], last_s)
+   sum(diff(t_grid) * head(s_grid, -1))
+@@ -210,11 +218,12 @@
+ cat(sprintf("Difference:                %.3f years\n", rmst_trt - rmst_ctrl))
+ ```
+
+-The unadjusted RMST is 4.351 years under treatment and 4.147 under control, a
+-difference of 0.203 years, against a true 0.271. The RMST difference says how
+-many survival years are gained up to the cutoff $\tau$, and this one understates
+-the gain by a quarter, because the treated are older and therefore at higher
+-baseline hazard.
++The unadjusted five-year restricted means are 4.351 years in the treated
++group and 4.147 in the control group. The difference is 0.203 years.
++Averaging over each group's own age and sex distribution in the generating
++model gives a population difference of 0.195 years. Using the same baseline
++population for both treatments gives 0.271 years. Age and sex both contribute
++to the gap. Sampling variation also affects the observed difference.
+
+ ### Adjusted RMST via IPW
+
+@@ -236,6 +245,20 @@
+
+ With capped weights the five-year restricted means are 4.397 years under treatment and 4.122 under control. The difference is 0.275 years, close to the population difference of 0.271. Using the uncapped weights gives 0.278 years. The printed weighted totals of 1,494 and 1,499 describe the pseudo-population. The actual treatment and control groups contain 461 and 1,039 people.
+
++Why can the cap change the answer? Let $p_a$ be the probability of receiving
++arm $a$ given age and sex. With a cap $c$, the fraction of the original
++population mass retained at each profile is
++
++$$
++p_a\min(1/p_a,c)=\min(1,cp_a).
++$$
++
++We normalize these fractions within each arm. In the unrounded model, the
++pooled population 99th percentile is about 4.9543. Integration gives a
++five-year gain of 0.26891 years at this cap and 0.27093 years without it.
++The cap reduces the contribution of low-risk profiles in the treated arm
++and high-risk profiles in the control arm.
++
+ ## Inverse Probability of Censoring Weighting (IPCW)
+
+ If censoring is informative, for example if sicker patients drop out earlier,
+@@ -243,13 +266,20 @@
+ inverse probability of remaining uncensored, conditional on covariates. The
+ weights belong to a target. For the risk by a horizon $\tau$, write $\tilde T_i$
+ for the observed time, $\delta_i$ for the event indicator and
+-$G(t \mid X) = P(C > t \mid X)$ for the probability of remaining uncensored. A unit
+-whose event is observed by $\tau$ gets weight $1/G(\tilde T_i \mid X_i)$; a unit
+-still under observation at $\tau$, with or without a later event, gets
+-$1/G(\tau \mid X_i)$; a unit censored before $\tau$ gets 0. This needs
+-$G(\tau \mid X) > 0$. Here follow-up ends administratively at 12 years, so
+-$G(t \mid X) = 0$ for $t \geq 12$ and only horizons below 12 are estimable. We use
+-$\tau = 5$, the horizon of the doubly-robust estimate below.
++$G(t\mid X)=P(C>t\mid X)$ for censoring survival. Include treatment in $X$
++when it predicts censoring. Assume conditional independent censoring.
++Since events win ties, an observed event by $\tau$ receives weight
++$1/G(\tilde T_i^-\mid X_i)$, where $G(t^-\mid X)=P(C\ge t\mid X)$.
++The code counts survivors with $\tilde T_i>\tau$ and gives them weight
++$1/G(\tau\mid X_i)$. It gives zero weight to people censored at or before
++$\tau$. This choice requires $G(\tau\mid X)>0$. We use $\tau=5$.
++Nobody exits at exactly five years in the CSV.
++
++At the administrative cutoff we can still identify survival. A withdrawal
++at exactly $\tau$ tells us that $T>\tau$ under our tie convention. Include
++these people with the other known survivors and weight all such survivors
++by $1/G(\tau^-\mid X)$. Here $G(12^-)=\exp(-12/40)>0$ even though $G(12)=0$.
++Beyond year 12, the data alone cannot identify survival.
+
+ ```{r}
+ #| label: ipcw
+@@ -277,7 +307,7 @@
+ event_by_tau <- df_sub$event == 1 & df_sub$time <= tau_h
+ at_risk_tau  <- df_sub$time > tau_h
+ df_sub$ipcw  <- ifelse(event_by_tau, 1 / sc_at_t,
+-                ifelse(at_risk_tau, 1 / g_tau, 0))           # 0 if censored before tau
++                ifelse(at_risk_tau, 1 / g_tau, 0))           # 0 if censored at or before tau
+ summary(df_sub$ipcw[df_sub$ipcw > 0])
+
+ # Risk by tau in each arm: IPTW (df$ipw, above) times IPCW, Hajek-normalized

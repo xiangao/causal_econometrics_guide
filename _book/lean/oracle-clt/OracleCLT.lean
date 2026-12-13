@@ -376,3 +376,186 @@ theorem doseContrastGaussian {Ω I : Type*} [MeasurableSpace Ω] [Fintype I]
   exact eq
 
 end CausalEconometrics.ContinuousTreatment
+
+namespace CausalEconometrics.Influence
+
+/-- Mean of the scores fitted on the same n observations. -/
+noncomputable def scoreMean (n : ℕ) (s : ℕ → ℝ) : ℝ :=
+  (∑ i ∈ Finset.range n, s i) / (n : ℝ)
+
+/-- Empirical centered second moment before Bessel's correction. -/
+noncomputable def scoreSpread (n : ℕ) (s : ℕ → ℝ) : ℝ :=
+  scoreMean n (fun i => s i ^ 2) - (scoreMean n s)^2
+
+noncomputable def scoreSE (n : ℕ) (s : ℕ → ℝ) : ℝ :=
+  Real.sqrt (scoreSpread n s / (1 - 1/(n : ℝ))) / Real.sqrt n
+
+private theorem scoreMeanError (n : ℕ) (f x : ℕ → ℝ) :
+    (scoreMean n f - scoreMean n x)^2 ≤ scoreMean n (fun i => (f i - x i)^2) := by
+  by_cases hn : n = 0
+  · simp [hn,scoreMean]
+  have h := Finset.expect_mul_sq_le_sq_mul_sq (Finset.range n) (fun _ => (1 : ℝ))
+    (fun i => f i - x i)
+  simp only [one_mul,one_pow,Finset.sum_sub_distrib,sub_div,Finset.expect_eq_sum_div_card,
+    Finset.card_range,Finset.sum_const,nsmul_eq_mul,mul_one,div_self (show (n : ℝ) ≠ 0 from Nat.cast_ne_zero.mpr hn)] at h
+  exact h
+
+/-- Empirical mean square closeness transfers variance consistency. The
+oracle scores are iid, but the fitted scores may share all training data. -/
+theorem scoreSpreadLimit {Ω : Type*} [MeasurableSpace Ω] (P : Measure Ω)
+    [IsProbabilityMeasure P] (X : ℕ → Ω → ℝ) (moment : MemLp (X 0) 2 P)
+    (indep : Pairwise (fun i j => IndepFun (X i) (X j) P))
+    (ident : ∀ i, IdentDistrib (X i) (X 0) P P)
+    (fit : ℕ → ℕ → Ω → ℝ) (meas : ∀ n i, AEMeasurable (fit n i) P)
+    (mse : TendstoInMeasure P (fun n ω =>
+      scoreMean n (fun i => (fit n i ω - X i ω)^2)) atTop 0) :
+    TendstoInMeasure P (fun n ω => scoreSpread n (fun i => fit n i ω))
+      atTop (fun _ => Var[X 0; P]) := by
+  let first := fun n ω => scoreMean n (fun i => X i ω)
+  let second := fun n ω => scoreMean n (fun i => X i ω ^ 2)
+  let fitted := fun n ω => scoreMean n (fun i => fit n i ω ^ 2)
+  let err := fun n ω => scoreMean n (fun i => (fit n i ω - X i ω)^2)
+  have sq : Measurable (fun x : ℝ => x ^ 2) := by fun_prop
+  have raw := strong_law_ae_real (fun i ω => X i ω ^ 2) moment.integrable_sq
+    (fun i j hij => (indep hij).comp sq sq) (fun i => (ident i).comp sq)
+  have avg := strong_law_ae_real X (moment.integrable (by norm_num)) indep ident
+  have lim := fittedScoreVarianceLimit P fitted second err (∫ ω, X 0 ω ^ 2 ∂P)
+    (fun n => by dsimp [fitted,scoreMean]; fun_prop) raw mse (fun n ω => by
+      simpa only [fitted,second,err,scoreMean,Finset.expect_eq_sum_div_card,Finset.card_range] using
+        fittedScoreMomentBound (Finset.range n) (fun i => fit n i ω) (fun i => X i ω))
+  apply (exists_seq_tendstoInMeasure_atTop_iff (fun n => by
+    dsimp [scoreSpread,scoreMean]; fun_prop)).2
+  intro ns mono
+  obtain ⟨sub,inc,ae⟩ := (lim.comp mono.tendsto_atTop).exists_seq_tendsto_ae
+  obtain ⟨sub',inc',ae'⟩ := (mse.comp (mono.tendsto_atTop.comp inc.tendsto_atTop)).exists_seq_tendsto_ae
+  refine ⟨sub ∘ sub',inc.comp inc',?_⟩
+  filter_upwards [ae,ae',avg] with ω h₂ he h₁
+  let k := ns ∘ sub ∘ sub'
+  have hk : Tendsto k atTop atTop := mono.tendsto_atTop.comp (inc.tendsto_atTop.comp inc'.tendsto_atTop)
+  change Tendsto (fun j => err (k j) ω) atTop (nhds 0) at he
+  have upper := he.sqrt
+  rw [Real.sqrt_zero] at upper
+  have diff : Tendsto (fun j => scoreMean (k j) (fun i => fit (k j) i ω) - first (k j) ω)
+      atTop (nhds 0) := by
+    apply tendsto_of_tendsto_of_tendsto_of_le_of_le (by simpa using upper.neg) upper
+    · intro j
+      exact (abs_le.mp (Real.le_sqrt_of_sq_le (by rw [sq_abs]; exact scoreMeanError _ _ _ :
+        |scoreMean (k j) (fun i => fit (k j) i ω) - first (k j) ω|^2 ≤ err (k j) ω))).1
+    · intro j
+      exact Real.le_sqrt_of_sq_le (scoreMeanError _ _ _)
+  have mean : Tendsto (fun j => scoreMean (k j) (fun i => fit (k j) i ω)) atTop
+      (nhds (∫ ω, X 0 ω ∂P)) := by
+    have base : Tendsto (fun j => first (k j) ω) atTop (nhds (∫ ω, X 0 ω ∂P)) := h₁.comp hk
+    simpa only [sub_add_cancel,zero_add] using diff.add base
+  rw [variance_eq_sub moment]
+  exact (h₂.comp inc'.tendsto_atTop).sub (mean.pow 2)
+
+/-- For n > 1 this is the usual sample standard deviation divided by
+sqrt(n). The formula remains defined at the two exceptional indices. -/
+theorem scoreSEFormula (n : ℕ) (s : ℕ → ℝ) :
+    scoreSE n s = Real.sqrt ((∑ i ∈ Finset.range n, (s i - scoreMean n s)^2) /
+      ((n : ℝ) - 1)) / Real.sqrt n := by
+  by_cases zero : n = 0
+  · simp [zero,scoreSE]
+  have hn : (n : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr zero
+  have eq : (∑ i ∈ Finset.range n, (s i - scoreMean n s)^2) =
+      (n : ℝ) * scoreSpread n s := by
+    simp only [sub_sq,Finset.sum_add_distrib,Finset.sum_sub_distrib,← Finset.sum_mul,
+      ← Finset.mul_sum,Finset.sum_const,Finset.card_range,nsmul_eq_mul,scoreSpread,scoreMean]
+    field_simp
+    ring
+  unfold scoreSE
+  rw [eq,show (1 - 1 / (n : ℝ)) = ((n : ℝ) - 1) / (n : ℝ) by field_simp,
+    div_div_eq_mul_div,mul_comm (scoreSpread n s)]
+
+/-- Joint conclusions for an interval, including the standard error
+scale and the studentized limit used to compute its coverage. -/
+def WaldLimits {Ω : Type*} [MeasurableSpace Ω] (P : Measure Ω) [IsProbabilityMeasure P]
+    (estimate se : ℕ → Ω → ℝ) (ψ σ z : ℝ) : Prop :=
+  TendstoInMeasure P (fun (n : ℕ) ω => Real.sqrt n * se n ω) atTop (fun _ => σ) ∧
+  TendstoInDistribution (fun n ω => (estimate n ω - ψ) / se n ω)
+    atTop id (fun _ => P) (gaussianReal 0 1) ∧
+  Tendsto (fun n => P {ω | ψ ∈ Set.Icc (estimate n ω - z * se n ω)
+    (estimate n ω + z * se n ω)}) atTop (nhds (gaussianReal 0 1 (Set.Icc (-z) z)))
+
+/-- The studentized interval from the fitted row scores. Both discrepancy
+conditions concern the actual evaluation rows, with no sample splitting.
+The variance limit and studentized limit are conclusions of the proof. -/
+theorem fittedRowInference {Ω : Type*} [MeasurableSpace Ω] (P : Measure Ω)
+    [IsProbabilityMeasure P] (X : ℕ → Ω → ℝ) (moment : MemLp (X 0) 2 P)
+    (indep : iIndepFun X P) (ident : ∀ i, IdentDistrib (X i) (X 0) P P)
+    (ψ z : ℝ) (hz : 0 ≤ z) (center : ∫ ω, X 0 ω ∂P = ψ)
+    (σ : NNReal) (positive : 0 < σ) (variance : Var[X 0; P] = (σ : ℝ)^2)
+    (fit : ℕ → ℕ → Ω → ℝ) (meas : ∀ n i, AEMeasurable (fit n i) P)
+    (mse : TendstoInMeasure P (fun n ω =>
+      scoreMean n (fun i => (fit n i ω - X i ω)^2)) atTop 0)
+    (meanError : TendstoInMeasure P (fun (n : ℕ) ω => Real.sqrt n *
+      scoreMean n (fun i => fit n i ω - X i ω)) atTop 0) :
+    let estimate := fun n ω => scoreMean n (fun i => fit n i ω)
+    let se := fun n ω => scoreSE n (fun i => fit n i ω)
+    WaldLimits P estimate se ψ σ z := by
+  intro estimate se
+  let v := fun n ω => scoreSpread n (fun i => fit n i ω)
+  have vm (n) : AEMeasurable (v n) P := by dsimp [v,scoreSpread,scoreMean]; fun_prop
+  have consistency := scoreSpreadLimit P X moment (fun _ _ h => indep.indepFun h) ident fit meas mse
+  rw [variance] at consistency
+  have pos : 0 < (σ : ℝ) := positive
+  have scale := fittedSampleSEScale P v σ pos.le vm consistency
+  let oracle := fun (n : ℕ) ω => (Real.sqrt n)⁻¹ * ((∑ i ∈ Finset.range n, X i ω) - n * ψ)
+  let fitted := fun (n : ℕ) ω => Real.sqrt n * (estimate n ω - ψ)
+  let inv := fun (n : ℕ) ω => (Real.sqrt n * se n ω)⁻¹
+  have normal : TendstoInDistribution oracle atTop id (fun _ => P) (gaussianReal 0 (σ^2)) := by
+    have clt := tendstoInDistribution_inv_sqrt_mul_sum_sub (X := X) HasLaw.id moment indep ident
+    rw [center,variance,Real.toNNReal_pow pos.le,Real.toNNReal_coe] at clt
+    exact clt
+  have rem : TendstoInMeasure P (fitted - oracle) atTop 0 := by
+    refine TendstoInMeasure.congr (fun n => Filter.Eventually.of_forall fun ω => ?_) (by rfl) meanError
+    by_cases hn : n = 0
+    · simp [hn,fitted,oracle]
+    have hn' : (n : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr hn
+    have hs : Real.sqrt n ≠ 0 := (Real.sqrt_pos.2 (by positivity : (0 : ℝ) < n)).ne'
+    simp only [Pi.sub_apply,fitted,oracle,estimate,scoreMean,Finset.sum_sub_distrib]
+    field_simp
+    rw [Real.sq_sqrt (Nat.cast_nonneg _)]
+    ring
+  have sm (n) : AEMeasurable (se n) P := by
+    dsimp [se,scoreSE,scoreSpread,scoreMean]; fun_prop
+  have im (n) : AEMeasurable (inv n) P := by dsimp [inv]; fun_prop
+  have reciprocal : TendstoInMeasure P inv atTop (fun _ => (σ : ℝ)⁻¹) := by
+    apply (exists_seq_tendstoInMeasure_atTop_iff (fun n => (im n).aestronglyMeasurable)).2
+    intro ns mono
+    obtain ⟨sub,inc,ae⟩ := (scale.comp mono.tendsto_atTop).exists_seq_tendsto_ae
+    refine ⟨sub,inc,?_⟩
+    filter_upwards [ae] with ω h
+    exact h.inv₀ pos.ne'
+  have h := fittedATEStudentizedLimit P oracle fitted inv σ positive normal rem reciprocal
+    (fun n => by dsimp [fitted,estimate,scoreMean]; fun_prop) im
+  have student : TendstoInDistribution (fun n ω => (estimate n ω - ψ) / se n ω)
+      atTop id (fun _ => P) (gaussianReal 0 1) := by
+    refine TendstoInDistribution.congr (fun n => Filter.Eventually.of_forall fun ω => ?_) (by rfl) h
+    by_cases hn : n = 0
+    · simp [hn,fitted,inv,se,scoreSE]
+    have hs : Real.sqrt n ≠ 0 := (Real.sqrt_pos.2 (by positivity : (0 : ℝ) < n)).ne'
+    dsimp [fitted,inv]
+    rw [← div_eq_mul_inv,mul_div_mul_left _ _ hs]
+  exact ⟨scale,student,waldCoverageConsistentScale P estimate se ψ z σ hz pos scale student⟩
+
+theorem fittedRowCoverage {Ω : Type*} [MeasurableSpace Ω] (P : Measure Ω)
+    [IsProbabilityMeasure P] (X : ℕ → Ω → ℝ) (moment : MemLp (X 0) 2 P)
+    (indep : iIndepFun X P) (ident : ∀ i, IdentDistrib (X i) (X 0) P P)
+    (ψ z : ℝ) (hz : 0 ≤ z) (center : ∫ ω, X 0 ω ∂P = ψ)
+    (σ : NNReal) (positive : 0 < σ) (variance : Var[X 0; P] = (σ : ℝ)^2)
+    (fit : ℕ → ℕ → Ω → ℝ) (meas : ∀ n i, AEMeasurable (fit n i) P)
+    (mse : TendstoInMeasure P (fun n ω =>
+      scoreMean n (fun i => (fit n i ω - X i ω)^2)) atTop 0)
+    (meanError : TendstoInMeasure P (fun (n : ℕ) ω => Real.sqrt n *
+      scoreMean n (fun i => fit n i ω - X i ω)) atTop 0) :
+    let estimate := fun n ω => scoreMean n (fun i => fit n i ω)
+    let se := fun n ω => scoreSE n (fun i => fit n i ω)
+    Tendsto (fun n => P {ω | ψ ∈ Set.Icc (estimate n ω - z * se n ω)
+      (estimate n ω + z * se n ω)}) atTop
+      (nhds (gaussianReal 0 1 (Set.Icc (-z) z))) := by
+  exact (fittedRowInference P X moment indep ident ψ z hz center σ positive variance fit meas
+    mse meanError).2.2
+
+end CausalEconometrics.Influence

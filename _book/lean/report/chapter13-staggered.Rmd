@@ -1,0 +1,100 @@
+---
+title: "Chapter 13. Which Walmart slopes can we estimate?"
+output:
+  md_document:
+    variant: markdown+tex_math_dollars
+---
+
+We check Equations 8–13 of `did-continuous.qmd` at R book commit `9068c14`. We ask whether the observed store counts identify a separate slope in every cohort and year, what changes when we allow cohort trends, and how the estimates aggregate across counties. The outcome is log retail employment. A cohort is defined by its first opening year.
+
+```{r setup, include=FALSE}
+library(data.table)
+library(fixest)
+setDTthreads(1)
+setFixest_nthreads(1)
+source("../code/dose_staggered.R")
+book <- path.expand("~/projects/books/causal_econometrics_guide")
+d <- fread(file.path(book, "data/walmart_lw.csv"))
+panel <- panel_design(d)
+ref <- book_fits(book)
+stopifnot(nrow(d) == 1288L * 23L, uniqueN(d[cohort == 0, fips]) == 395L,
+          sum(d$n_open > 0) == 7880L, identical(sort(unique(d$year)), 1977:1999))
+```
+
+## Within-cell information
+
+The balanced panel follows 1,288 counties from 1977 to 1999. We verify that no county has a store before its first opening and that all subsequent counts are positive. The 395 never-treated counties give a common comparison. Nine years precede the first cohort. Under these conditions the [rank criterion](../oracle-clt/ProfileInference/StaggeredRank.lean) applies to both specifications.
+
+In a through-origin model a single positive count identifies the slope once we have accounted for the fixed effects. With $w$ and $w^2$ we need two distinct positive counts in each cell. For counts $u,v$ the determinant is $uv(v-u)$. We check the cell counts directly and verify the predicted ranks by QR after removing the fixed effects, with and without trends.
+
+```{r ranks, echo=FALSE}
+qrank <- quadratic_check(panel)
+k <- panel$cells
+stopifnot(all(qrank == 207L), sum(k$distinct == 1L) == 3L)
+knitr::kable(k[distinct == 1L, .(Cohort = cohort, Year = year, Counties = n, Stores = lo)])
+```
+
+All other cells have at least two distinct positive counts. The quadratic design has rank 207 out of 210 under both specifications. In each of the three cells above, only the sum of the two coefficients is identified. A change from one store to two is an extrapolation even in the single-slope specification.
+
+## Independent regression and covariance calculation
+
+We execute the book's `load`, `cells`, `agg` and `trend` chunks in order. Separately we build the 105 interaction columns from the positive county-year rows and order them by calendar year. We subtract county and year means and add the overall mean. For the second fit we project the transformed outcome and interactions off the 14 transformed cohort trends. Centering calendar time at 1985 changes only the county intercepts.
+
+For the resulting design $X=QR$ and response $y$, write $W=R^{-1}Q^\top$ and $u=y-XWy$. We check that $WX=I$ and that $W$ annihilates the county and year indicators and any included cohort trends. We form the contribution $v_i=\sum_t W_{\cdot,it}u_{it}$ from all dates of county $i$. With $n$ observations and $G$ counties the covariance is
+
+$$
+V=\frac{G}{G-1}\frac{n-1}{n-K}\sum_i v_i v_i^\top .
+$$
+
+The default correction in `fixest` uses $K=128$ without trends and $K=142$ with trends. We check both values from the fitted objects. For each contrast we compute the standard error directly from the weighted contributions and check it against the quadratic form using $V$.
+
+```{r regressions, echo=FALSE}
+plain <- check_fit(panel, FALSE, ref$fit_het, ref$agg_het)
+trend <- check_fit(panel, TRUE, ref$fit_trend, ref$agg_trend)
+stopifnot(plain$K == 128L, trend$K == 142L)
+err <- cbind(plain$errors, trend$errors)
+knitr::kable(data.frame(Check = rownames(err),
+   Baseline = sprintf("%.2e", err[, 1]), Trends = sprintf("%.2e", err[, 2])),
+   caption = "Maximum absolute differences or deviations from the stated identities.")
+```
+
+The first four rows compare all slopes, every entry in their covariance matrix, all 15 averages and their standard errors with the book. The remaining rows check the variance and design identities. These checks concern this panel. The [two-county example](../oracle-clt/ProfileInference/StaggeredSaturated.lean) shows why the covariance calculation alone cannot establish interval coverage.
+
+## Effects by exposure
+
+We count county-years directly for each exposure and for the overall estimate. The weights sum to one in each row. The overall row gives equal weight to each of the 7,880 treated county-years. We compute the last column by applying the baseline regression to the cohort trends fitted in the second regression. The [projection identity](../oracle-clt/ProfileInference/StaggeredTrend.lean) predicts the difference between the first two estimates in every cell.
+
+```{r estimates, echo=FALSE}
+shift <- drop(plain$W %*% trend$extra)
+projected <- drop(panel$A %*% shift)
+gap <- max(abs(plain$b - trend$b - shift))
+stopifnot(gap < 1e-9, max(abs(plain$m - trend$m - projected)) < 1e-9)
+fmt <- function(x, s) sprintf("%.5f (%.5f)", x, s)
+knitr::kable(data.frame(Exposure = names(panel$N), Counties = unname(panel$N),
+   Baseline = fmt(plain$m, plain$se), Trends = fmt(trend$m, trend$se),
+   Projected = sprintf("%.5f", projected)),
+   col.names = c("Exposure", "County-years", "Baseline (SE)", "Trends (SE)", "Projected trend"),
+   align = "lrrrr")
+```
+
+The maximum absolute error in the decomposition across the 105 cells is `r sprintf("%.2e", gap)`. The projected trend accounts for about 0.023 log points overall. It has the opposite sign at exposure 13, which includes only the 1986 cohort. The decomposition does not tell us which counterfactual trend is correct.
+
+## One store and the observed store counts
+
+For a scalar dose, limited selection implies that the mean gain at the observed counts in a cohort-year is the cohort slope times the mean count. We compare the slope for one store with that fitted mean gain for the 118 counties in the 1990 cohort. Both use the same log scale.
+
+```{r path, echo=FALSE}
+ii <- which(k$cohort == 1990)
+stopifnot(length(ii) == 10L, all(k$n[ii] == 118L))
+dose <- k$dose[ii]
+knitr::kable(data.frame(Year = k$year[ii], Stores = dose,
+    Base = plain$b[ii], BaseGain = dose * plain$b[ii],
+    Trend = trend$b[ii], TrendGain = dose * trend$b[ii]),
+    col.names = c("Year", "Mean count", "One store", "Mean gain",
+                  "One store, trends", "Mean gain, trends"),
+    digits = c(0, 3, 5, 5, 5, 5), row.names = FALSE)
+```
+
+Equation 13 averages the slopes in the one-store columns over eligible cohorts. Multiplying by the corresponding mean store counts before aggregation changes the estimand. Both interpretations depend on the linear response and limited selection. The trend specification also extrapolates the cohort-specific untreated trend.
+
+We used R `r getRversion() |> as.character()`, `data.table` `r as.character(packageVersion("data.table"))` and `fixest` `r as.character(packageVersion("fixest"))`. The [R source](../code/dose_staggered.R) keeps the chapter fits separate from the independent calculations.

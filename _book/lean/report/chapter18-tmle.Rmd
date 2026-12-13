@@ -1,0 +1,116 @@
+---
+title: "Chapter 18. Inference for the longitudinal TMLE contrast"
+output:
+  md_document:
+    variant: markdown+tex_math_dollars
+---
+
+We check the `dgp`, `ltmle` and `ltmle-contrast` chunks of `g-methods.qmd` at R book commit `9068c14`. We want to know how the package estimates uncertainty when it fits both regimens on the same people. We also check what changes when we bound the cumulative probabilities used for targeting.
+
+```{r setup, include=FALSE}
+source("../code/longitudinal_tmle.R")
+e <- lt_book()
+d <- e$ltmle_data
+f <- e$ltmle_contrast
+r <- lt_recover(d,f)
+z <- lt_rows(f)
+s <- summary(f)$effect.measures
+fit <- with(d,lt_setup(L0,A0,L1,A1,Y))
+v <- fit()
+n <- nrow(d)
+mc <- lt_mc()
+checks <- lt_checks(e,mc)
+bench <- lt_benchmark()
+target <- sum(bench$variance-.75^2)
+stopifnot(n==5000,r$row_error<1e-10,max(abs(r$errors))<1e-9,
+          max(abs(z$mu-v$mu))<1e-8,all(f$cum.g[f$cum.g.used]==f$cum.g.unbounded[f$cum.g.used]),
+          abs(sd(z$D[,1]-z$D[,2])/sqrt(n)-s$ATE$std.dev)<1e-12)
+knitr::opts_chunk$set(echo=FALSE)
+tab <- function(x,digits=6) knitr::kable(x,format="pipe",digits=digits)
+```
+
+### The design
+
+We draw $X,V,E$ independently from the standard normal law. Write $X=L_0$, $A=A_0$, $M=L_1$ and $B=A_1$. We use independent uniforms for the two assignments with $p(x)=\operatorname{logit}^{-1}(-0.5+0.8x)$.
+
+$$
+\begin{aligned}
+A&\sim\mathrm{Bernoulli}(p(X)), &M&=X/2+A+V,\\
+B&\sim\mathrm{Bernoulli}(p(M)), &Y&=(X+A+M+B)/2+E.
+\end{aligned}
+$$
+
+Setting $A=B=a$ gives $Y(a,a)=1.5a+0.75X+0.5V+E$. The contrast is 1.5. We know the shocks here and can recover them from the observed data when checking the oracle calculation.
+
+### Reconstructing the package fit
+
+We used `ltmle` version `r as.character(packageVersion("ltmle"))`. We reran both calls and checked the data, probabilities, predictions, parameters and influence rows against the caches. The largest absolute discrepancy in the numerical comparisons was `r sprintf("%.2e",e$err)`. The single-regimen estimate was `r round(checks$single,6)`.
+
+We inspected `CalcCumG`, `Estimate`, `UpdateQ`, `CalcIC`, `FinalizeIC`, `NormalizeIC` and `summary.ltmleEffectMeasures`. Both treatment models use logistic regression. The first conditions on $X$ and the second on $X,A,M$. For regimen $a$ we use the fitted probability of $A=a$ and the product of that probability with the fitted probability of $B=a$ at $A=a$. We bound each cumulative probability below by 0.01. Call the results $p_a,g_a$.
+
+The outcome is rescaled by subtracting its sample minimum and dividing by its sample range. We fit a fractional logistic regression on $X,A,M,B$. At each regimen we predict at $A=B=a$ with the observed $M$. We fit a logistic intercept update with this prediction's logit as offset, using adherent rows weighted by $1/g_a$. We regress the updated prediction on $X,A$ using all rows, predict at $A=a$ and repeat the update among rows with $A=a$ using $1/p_a$. The stacked intercept and treatment indicator allow separate intercept updates for the two regimens.
+
+Write $Q_a$ for the first updated prediction in this backward recursion and $B_a$ for the second. Returning to the original units gives
+
+$$
+D_a=B_a-\bar B_a+
+\frac{1\{A=a\}}{p_a}(Q_a-B_a)+
+\frac{1\{A=B=a\}}{g_a}(Y-Q_a).
+$$
+
+The three columns below give the empirical means of these terms, using the package coefficients.
+
+```{r residuals}
+tab(formatC(r$errors,format="e",digits=3))
+```
+
+The package stores influence rows $(u,v)$ for two logit coefficients. If the scaled mean in arm $a$ is $m_a$, put $d_a=m_a(1-m_a)$ and let $R$ be the sample range of $Y$. We recover $D_0=R d_0 u$ and $D_1=R d_1(u+v)$. The largest absolute discrepancy with the residual calculation is `r sprintf("%.2e",r$row_error)`. The package uses the influence covariance for this continuous outcome.
+
+```{r paired}
+tab(do.call(rbind,lapply(s,function(j)
+    c(mean=j$estimate,SE=j$std.dev,lower=j$CI[1],upper=j$CI[2]))))
+tab(cov(z$D))
+tab(cov(r$on-r$off))
+```
+
+The first covariance matrix concerns the arm rows. The second splits their difference into baseline, intermediate and final terms. Dividing the sample standard deviation of $D_1-D_0$ by $\sqrt n$ gives `r round(s$ATE$std.dev,7)`. Adding the two arm variances and ignoring their covariance gives `r round(sqrt(sum(diag(cov(z$D)))/n),7)`.
+
+The control-mean test of zero in the original units gives a two-sided $p$-value of `r round(2*pnorm(-abs(s$control$estimate/s$control$std.dev)),4)`. The package computes the arm test before restoring the original location. Its zero corresponds here to the sample minimum, `r round(min(d$Y),6)`. The shift cancels in the difference.
+
+### Independent calculation
+
+We used separate Newton solves for both treatment logits, the fractional logistic regressions and each fluctuation. The code uses all rows for estimation and evaluation. We compared the results to the package in the book sample, in that sample with a 0.05 floor, and in the first six replications below where the default floor affected a targeting weight. We counted affected visit and person pairs. Every other column gives a maximum absolute discrepancy, except `score` which gives the largest absolute targeting residual average from our solver.
+
+```{r checks}
+tab(cbind(hit=checks$rows[,1],formatC(checks$rows[,-1],format="e",digits=1)))
+```
+
+Of the 10,000 final cumulative probabilities predicted for the two regimens in the book sample, `r sum(f$cum.g.unbounded[,2,]<.01)` were below 0.01. None applied to an adherent row. Raising the floor to 0.05 activated the package's positivity warning and changed the estimate to `r round(fit(.05)$effect,6)`. The package's IPTW option gave `r round(v$iptw,6)` and its g-computation option gave `r round(checks$g,6)`. The IPTW option compares two normalized means. Its result agrees here with the unrestricted uncapped comparison in the weighting report.
+
+### Population variance
+
+For the benchmark we use the true probabilities without a lower bound. With $p_a=P(A=a\mid X)$ and $g_a=p_a P(B=a\mid A=a,X,M)$ evaluated at $M=X/2+a+V$, the baseline term $0.75X$ cancels between regimens. The remaining increments are orthogonal. Their variances add.
+
+$$
+\mathcal V=\sum_{a=0}^1\left\{\tfrac14 E[1/p_a]+E[1/g_a]\right\}.
+$$
+
+We integrate using $E[\exp(tX+uV)]=\exp((t^2+u^2)/2)$. The first two columns are the inverse probability expectations. The last includes baseline variation for one arm.
+
+```{r variance}
+tab(bench)
+```
+
+The arm covariance is $0.75^2$. The contrast variance per row is `r round(target,6)` and the benchmark standard error is `r round(sqrt(target/n),7)`. Lean proves that this variance is the supremum of information ratios over bounded mean-zero density perturbations. The corresponding fitted interval theorem assumes empirical cancellation, product rates and sufficiently accurate targeting. A fixed positive probability floor violates one of those assumptions in this design.
+
+### Repeated samples
+
+We drew 1,000 samples of 5,000 people using seeds 183001 through 184000. On the same rows we calculated the truth plus the average oracle influence, refitted the procedure with no floor, used the package's 0.01 floor and then used 0.05. We used the independent solver after the comparisons above. In each case the interval adds and subtracts the 97.5th standard normal percentile times the paired standard error.
+
+```{r repetitions}
+tab(lt_summary(mc),5)
+```
+
+The last three columns give the fraction of samples with any affected targeting weight, the mean count affected and the root mean square difference from the oracle estimate. The default floor bound in 81 samples. Coverage was 94.2% with and without that floor. At this coverage level the Monte Carlo standard error is about 0.7 percentage points. These experiments describe this sample size. They do not establish asymptotic validity under a fixed bound.
+
+The numerical checks use four workers and single-threaded BLAS. The original book contains the two package fits. The independent solver, variance benchmark, sensitivity runs and repeated samples are extensions.

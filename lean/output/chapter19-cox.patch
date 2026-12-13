@@ -1,0 +1,65 @@
+--- a/survival-causal.qmd
++++ b/survival-causal.qmd
+@@ -131,6 +131,18 @@
+ ## Cox proportional hazards with adjustment
+
+-The familiar regression approach is a Cox proportional hazards model with
+-covariate adjustment:
++We fit a Cox model with treatment, age and sex in the linear predictor
++$\eta_i$. The hazard at time $t$ is $h_0(t)\exp(\eta_i)$. With one failure
++at a time, the partial likelihood contribution for person $i$ is
++
++$$
++\frac{\exp(\eta_i)}{\sum_{j\in R(t)}\exp(\eta_j)}.
++$$
++
++Here $R(t)$ includes everyone still at risk just before $t$. The common
++baseline hazard cancels. With $m$ failures at one time, write $R$ for
++the denominator and $F$ for the sum of the failing subjects' weights
++$\exp(\eta_i)$. Efron's method uses the $m$ denominators
++$R-kF/m$ for $k=0,\ldots,m-1$. Anyone withdrawing at this time stays
++in $R$ and contributes nothing to $F$.
+
+ ```{r}
+@@ -138,5 +150,5 @@
+ #| cache: true
+
+-cox_fit <- coxph(Surv(time, event) ~ trt + age + sex, data = df)
++cox_fit <- coxph(Surv(time, event) ~ trt + age + sex, data = df, ties = "efron")
+ tidy(cox_fit, exp = TRUE, conf.int = TRUE) |>
+   knitr::kable(digits = 3,
+@@ -144,17 +156,24 @@
+ ```
+
+-The estimated hazard ratio for treatment is 0.669 with a 95% interval of
+-$[0.582, 0.770]$, against the true $e^{-0.4} = 0.670$. The Cox model is
+-correctly specified here --- the DGP is proportional hazards with linear
+-covariate effects --- so this is a check that the machinery works, not evidence
+-about robustness. Age carries a hazard ratio of 1.035 per year and sex 1.347,
+-against the true $e^{0.03} = 1.030$ and $e^{0.3} = 1.350$.
++The estimated treatment hazard ratio is 0.669 with a 95% interval of
++$[0.582,0.770]$. The generating model gives $e^{-0.4}=0.670$ at any positive
++time, holding age and sex fixed. The hazard ratios for one additional year
++of age and for sex coded one versus zero are 1.035 and 1.347. Their
++generating values are $e^{0.03}=1.030$ and $e^{0.3}=1.350$.
++
++The unrounded generator satisfies proportional hazards. Rounding the
++recorded times to four decimals created four pairs of tied failures.
++The treatment hazard ratio is 0.669373 with Efron's method and 0.669366
++with Breslow's method, which uses $R$ for every denominator. Using the
++original times and ages gives 0.669368.
+
+ ### The interpretation problem with hazard ratios
+
+-The Cox hazard ratio is not a simple mean treatment effect. It compares
+-hazards among those still at risk at time $t$, and that risk set is itself
+-affected by treatment. I would report it, but not rely on it as the only
+-causal summary.
++The fitted treatment coefficient compares instantaneous event rates at
++the same age and sex. If we average over these covariates, each profile's
++weight at time $t$ is its share among those who survived to $t$. Treatment
++can change these shares even when both arms start with the same baseline
++distribution. The marginal hazard ratio can therefore change over time.
++We also report the difference in mean survival up to a fixed horizon.
+
+ ## Restricted Mean Survival Time (RMST)

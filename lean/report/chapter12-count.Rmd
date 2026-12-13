@@ -1,0 +1,138 @@
+---
+title: "Chapter 12. Count, rate and transformed effects"
+output:
+  md_document:
+    variant: markdown+tex_math_dollars
+---
+
+We check the effect scales, comparison dates and uncertainty in the nonlinear example in `did.qmd`. We regenerate the count panel with seed 42. Each of four cohorts has 100 units observed over six dates. The first three cohorts adopt at dates 3, 4 and 5. The last remains untreated. We draw independent unit intercepts from $N(0,0.3^2)$ and conditionally independent Poisson counts with log mean $1+0.2t+\alpha_i+0.4D_{it}$. Treatment switches on at adoption. The [calculation code](../code/did_count.R) uses the chapter's ordering of the draws. We check each column against the saved panel.
+
+```{r panel, message=FALSE}
+library(etwfe)
+library(fixest)
+setFixest_nthreads(1)
+data.table::setDTthreads(1)
+source("../code/did_linear.R")
+source("../code/did_count.R")
+book <- file.path(path.expand("~"),"projects/books/causal_econometrics_guide")
+cache <- function(k) {
+  e <- new.env()
+  f <- Sys.glob(file.path(book,"did_cache/html",paste0("did_pois",k,"_*.rdx")))
+  stopifnot(length(f)==1L)
+  invisible(lazyLoad(sub("[.]rdx$","",f),e))
+  e
+}
+d <- countPanel()
+old <- cache(0)$df_count
+stopifnot(identical(names(old),names(d)),
+          all(vapply(names(d),function(k) all(old[[k]]==d[[k]]),logical(1))))
+print(vapply(c("etwfe","fixest","marginaleffects"),
+             function(k) as.character(packageVersion(k)),character(1)))
+print(with(d,tapply(count,list(first_treat,treated),mean)))
+print(with(d,tapply(exp(unit_fe),first_treat,mean)))
+print(c(observations=nrow(d),treated=sum(d$treated),zeros=sum(d$count==0),
+        smallest_unit_total=min(rowsum(d$count,d$id))))
+```
+
+## Two targets
+
+We condition first on the 400 realized intercepts. Then we integrate them out using $E[\exp(\alpha_i)]=\exp(0.045)$. The log trend is common in both calculations. On the level scale the realized cohort averages of $\exp(\alpha_i)$ differ. Equal untreated paths on that scale hold after integrating over the unit effects.
+
+```{r targets}
+p <- countCells(d)
+m0 <- with(d,exp(1+.2*year+unit_fe))
+population <- with(d,exp(1+.2*year+.045))
+r <- p$ix[,1]
+summaries <- function(v) {
+  cell <- drop(crossprod(p$W,v))[r]
+  cell[p$event<0] <- 0
+  drop(crossprod(p$M,cell))
+}
+target <- summaries(m0*expm1(.4))
+integrated <- summaries(population*expm1(.4))
+print(c(multiplier=exp(.4),conditional_baseline=mean(m0[d$treated]),
+        conditional_ATT=unname(target[1]),population_ATT=unname(integrated[1])))
+stopifnot(abs(target[1]-mean(m0[d$treated])*expm1(.4))<1e-12)
+```
+
+## The four means in each comparison
+
+For cohort $g$ let $b=g-1$. The never-treated row is indexed by zero. We estimate the untreated mean with $\bar Y_{gb}\bar Y_{0t}/\bar Y_{0b}$. Subtract it from $\bar Y_{gt}$ to get the count effect. Divide instead to get the incidence rate ratio. We use each unit's residual divided by its cell size as its contribution to a cell mean. We differentiate the comparisons, sum within unit and then form the cross-products. This retains the covariance from shared controls and baseline dates.
+
+```{r direct}
+z <- responseFit(d,p)
+tab <- p$tab[r,]
+tab$observed <- z$m[r]
+tab$untreated <- z$mu0
+tab$effect <- z$effect
+tab$ratio <- exp(z$b)
+tab$true_effect <- drop(crossprod(p$W,m0*expm1(.4)*d$treated))[r]
+print(round(tab,5),row.names=FALSE)
+out <- cbind(z$summary,target,integrated)
+out$lower <- out$estimate-qnorm(.975)*out$se
+out$upper <- out$estimate+qnorm(.975)*out$se
+stopifnot(max(abs(unlist(out["e-1",])))<1e-12)
+out["e-1",] <- c(0,NA,0,0,NA,NA)
+print(round(out,6))
+lead <- paste0("e",-4:-2)
+stat <- function(m,V) drop(crossprod(m,solve(V,m)))
+W <- stat(out[lead,"estimate"],z$V[lead,lead])
+print(c(Wald=W,df=3,asymptotic_p=pchisq(W,3,lower.tail=FALSE)))
+```
+
+The reference date has zero effect by construction. The three earlier leads do not reject the joint null at 5% using a large-sample chi-squared reference. That result cannot establish the unobserved post-treatment path. The true count effects increase over the four horizons. The estimated effects dip between horizons one and two. A shared population rate ratio does not constrain the separately estimated ratios to agree.
+
+## Package and unit intercept checks
+
+We refit the book specification. As an additional check on the logit formula, we also fit the indicator of at least six counts. This threshold gives an interior proportion in all 24 cells. We make no causal assumption on the log odds of this derived outcome. We compare the two direct calculations to `etwfe` and `emfx`. We separately replace cohort intercepts by unit intercepts for Poisson. Four processes each use one thread.
+
+```{r fits, message=FALSE}
+binary <- responseFit(d,p,TRUE)
+jobs <- list(function() packageResponse(d,p,z),
+             function() packageResponse(d,p,binary,TRUE),
+             function() unitResponse(d,p,z),
+             function() linearResponse(d))
+runs <- parallel::mclapply(jobs,function(f) f(),mc.cores=4,mc.set.seed=FALSE)
+for (x in runs) if (inherits(x,"try-error")) stop(x)
+a <- runs[[1]]
+errors <- rbind(Poisson=a$err,Logit=runs[[2]]$err)
+diag_error <- rbind(Poisson=a$diag,Logit=runs[[2]]$diag)
+print(signif(errors,4))
+print(signif(diag_error,4))
+print(a$att[c("estimate","std.error","conf.low","conf.high")])
+print(runs[[3]])
+derivative <- c(Poisson=checkDerivative(d,p,z),Logit=checkDerivative(d,p,binary,TRUE))
+print(derivative)
+stopifnot(max(derivative)<1e-8)
+saved <- as.data.frame(cache(4)$mod_pois_es)
+stopifnot(max(errors[,c("mean","coef","margin")])<1e-9,
+          max(errors[,"se"])<1e-6,max(errors[,"vcov"])<3e-6,
+          max(diag_error[,2:3])<1e-10,max(runs[[3]][1:3])<1e-9,
+          abs(runs[[3]]["ATT"]-out["ATT","estimate"])<1e-10,
+          max(abs(a$coef-coef(cache(1)$mod_pois)))<1e-9,
+          all(a$events$event==saved$event),
+          max(abs(a$events$estimate-saved$estimate))<1e-9,
+          max(abs(a$events$std.error-saved$std.error),na.rm=TRUE)<1e-6,
+          all(is.na(a$events$std.error)==is.na(saved$std.error)))
+```
+
+The first table gives maximum absolute errors. The coefficient covariance uses the information at the exact fitted means. The package uses weights from the last iteration of weighted least squares. The second table compares the two weight vectors, then independently reproduces the two covariance calculations using the corresponding weights. Both apply the factor $(400/399)(2399/2376)$.
+
+We also perturb each unit weight by $\pm 10^{-4}$, holding aggregation weights fixed. The last diagnostic gives the largest absolute difference between the centered numerical derivative and the analytic contribution to any cell.
+
+Within each cohort the fitted unit counts equal the product of the unit and date totals divided by the cohort total. Their date averages and the average predictions after switching the interaction off reproduce the cohort calculation. This result uses positive unit and cohort-date totals, a balanced panel and no other regressors.
+
+## Linear ETWFE after taking logs
+
+We calculate $E[\log(1+Y)]$ at each treated and untreated Poisson mean. We sum through count 180. The omitted expectation is bounded by $\mu P_\mu(Y\ge180)$, below $10^{-14}$ at every mean. We apply the [linear regression weights](../code/did_linear.R) to the resulting mean panel. The chapter uses the default control group for this regression. The trend term is the fitted comparison applied to untreated transformed means.
+
+```{r transformed}
+print(round(runs[[4]],9))
+savedLin <- cache(5)$mod_lin
+expectedCells <- with(d,linearFit(makePanel(data.frame(id=id,t=year,
+       g=first_treat,x=0,y=log1p(count))),"notyet",FALSE))$cells
+labels <- paste0(".Dtreat:first_treat::",expectedCells$c,":year::",expectedCells$t)
+stopifnot(max(abs(coef(savedLin)[labels]-expectedCells$estimate))<1e-9)
+```
+
+The log-rate effect is 0.4. On the transformed outcome scale the mean gain is 0.373821. The difference in realized untreated trends contributes −0.001544. The conditional expectation of the linear estimate is therefore 0.372277, compared with the observed estimate of 0.380472. We condition on the intercepts throughout this calculation. A single draw does not establish interval coverage.

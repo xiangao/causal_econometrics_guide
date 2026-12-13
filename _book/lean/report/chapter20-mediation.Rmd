@@ -1,0 +1,86 @@
+---
+title: "Chapter 20. Controlled and natural mediation effects"
+output:
+  md_document:
+    variant: markdown+tex_math_dollars
+---
+
+We check equations 1 through 14 of `mediation.qmd` at R book commit `9068c14`. We want to know why the three controlled estimates agree in this sample, when augmentation corrects a wrong model, and how reversing the order changes the direct and indirect components.
+
+```{r setup, include=FALSE}
+source("../code/mediation.R")
+v <- med_source()
+truth <- med_truth(64)
+err <- max(abs(truth-med_truth(40)))
+stopifnot(err<1e-10)
+fmt <- function(x) sprintf("%.6f",x)
+out <- function(x,digits=6) knitr::kable(x,format="pipe",digits=digits)
+```
+
+## Two linear paths
+
+We replay the chapter's first two chunks. The exposure $X$ and both errors are independent standard normal draws. With 10,000 people we set $M=0.5X+\epsilon_2$ and $Y=0.3X+0.7M+\epsilon_1$. We compare the structural equation fit to the cache and to three regressions with intercepts. The total path is the slope on $X$ when we omit $M$.
+
+```{r linear, echo=FALSE}
+out(rbind(truth=c(.3,.7,.5,.35,.65),fit=v$paths))
+```
+
+The fitted total agrees with the treatment-only slope to within $10^{-8}$. Changing the mediator slope to 1.1, the direct slope to 0.1 and the outcome error to $\epsilon_1-0.4\epsilon_2$ changed individual outcomes by at most `r sprintf("%.2e",v$distance)`. The opening graph has no direct arrow from treatment to outcome. The [proposed patch](chapter20-mediation.patch) adds the arrow and moves the mediator off its line.
+
+## Binary design
+
+We draw 5,000 independent people with two independent standard normal covariates. Write $s(u)=(1+\exp(-u))^{-1}$. We sample treatment, mediator and outcome sequentially from Bernoulli distributions with probabilities
+
+$$
+\begin{aligned}
+p_A &= s(-1+W_1/2),\\
+p_M(a) &= s(-2+a/2+W_2/3),\\
+q(a,m) &= s(-1+a-m/2+(W_1+W_2)/3).
+\end{aligned}
+$$
+
+The controlled effect is the mean of $q(1,m)-q(0,m)$. The table compares population integration to the chapter's seed 1234. For $\mu_{ac}$ we average $q(a,1)p_M(c)+q(a,0)(1-p_M(c))$ over both covariates. We use the chapter's additional interactions in the nested regressions.
+
+```{r nested, echo=FALSE}
+out(rbind(population=truth[names(v$mu)],sample=v$mu))
+out(rbind(population=med_orders(truth),sample=med_orders(v$mu)) |>
+    `rownames<-`(c("Population, treatment first","Population, mediator first",
+                   "Sample, treatment first","Sample, mediator first")))
+```
+
+We use product Gauss–Hermite quadrature. Raising the order from 40 to 64 changed the calculated quantities by at most `r sprintf("%.2e",err)`. This is a numerical stability check. The population $\mu_{10}$ is `r fmt(truth["mu10"])`, which rounds to 0.485 at three decimal places. In the sample, moving treatment second changes the direct component by `r fmt(v$product)` and the indirect component by the opposite amount. The code checks the product formula for this change in both calculations.
+
+## Repeated samples
+
+We keep the same design, use seeds 206001 through 206400 and fit every estimator to the same sample in each replication. The chapter gives no seed schedule for its 400 replications. These are new draws. We use four workers and check convergence and rank. We rerun chunks `med3` through `med6` on the original seed, compare the inputs and targets to the R caches, and check independent design-matrix fits against the original estimates to within $10^{-9}$.
+
+We target the controlled effect at zero. G-computation fits the outcome regression. IPW fits treatment and mediator models. AIPW uses all three. We then replace the fitted outcome regression with the sample outcome mean, the fitted mediator probability with the sample fraction at zero, or both. The treatment model remains correctly specified throughout.
+
+```{r replications, echo=FALSE}
+draws <- med_repeat()
+a <- draws[,1:6]
+se <- apply(a,2,sd)
+limits <- c(rep(unname(truth["cde0"]),5),unname(truth["bothWrong"]))
+tab <- cbind(limit=limits,seed1234=v$check[colnames(a)],mean=colMeans(a),
+             SD=se,MCSE=se/sqrt(nrow(a)))
+rownames(tab) <- c("G-computation","IPW","AIPW","Pooled outcome","Pooled mediator","Both pooled")
+out(tab,5)
+```
+
+The controlled effects are `r fmt(truth["cde0"])` at zero and `r fmt(truth["cde1"])` at one. The original g-computation estimate is `r round((v$cde[1]-truth["cde0"])/se[1],2)` simulation standard deviations above the population value. IPW and AIPW have correlation `r round(cor(a[,"IPW"],a[,"AIPW"]),4)` across draws. Agreement on one sample gives little information about their common sampling error.
+
+With both regressions pooled, the limit changes even though the treatment model remains correct. Write $\bar q=E[Y]$ and $\bar p=P(M=0)$. In arm $a$ the limiting bias is
+
+$$
+E\left[\left(1-\frac{1-p_M(a)}{\bar p}\right)
+       \{\bar q-q(a,0)\}\right].
+$$
+
+Subtracting the arm-zero bias from the arm-one bias gives `r fmt(truth["bothWrong"]-truth["cde0"])`. We computed the limit from the generating probabilities independently of the repeated fits. The paired difference between the fully pooled and original AIPW estimates averaged `r fmt(mean(a[,"bothWrong"]-a[,"AIPW"]))` with Monte Carlo standard error `r fmt(sd(a[,"bothWrong"]-a[,"AIPW"])/sqrt(nrow(a)))`.
+
+```{r repeated_paths, echo=FALSE}
+effects <- with(as.data.frame(draws),cbind(direct=mu10-mu00,indirect=mu11-mu10,total=mu11-mu00))
+out(rbind(target=med_orders(truth)[1,],mean=colMeans(effects),SD=apply(effects,2,sd)))
+```
+
+The mediator path offsets part of the direct effect. Its sign follows from the generating equations. Treatment raises the mediator probability, and switching the mediator from zero to one lowers the outcome probability for every covariate pair.

@@ -1,0 +1,110 @@
+---
+title: "Chapter 9. Can a subject’s outcome change its out-of-bag effect prediction?"
+output:
+  md_document:
+    variant: markdown+tex_math_dollars
+---
+
+We check how the two stages in the chapter’s causal forest use an observation. We retain the 5,000 subjects from `dgp`. The five covariates are independent uniform draws on [0,1]. Treatment has log odds $-0.3+1.5X_2$. The untreated outcome is $0.5X_2$ plus independent standard normal noise. Treatment adds $1+2X_1$. We use the 2,000 trees and seed 16 in `causal-forest`.
+
+## Reproducing the fitted scores
+
+We keep the seed fixed in every refit. The package first computes out-of-bag predictions of outcome and treatment. It passes the centered responses for all rows to the causal forest. We check the unmodified fit against all three cached prediction vectors and the fitted projection scores.
+
+```{r setup, message=FALSE}
+library(grf)
+book <- path.expand("~/projects/books/causal_econometrics_guide")
+cached <- function(label) {
+  file <- Sys.glob(file.path(book,"heterogeneous-effects_cache/html",paste0(label,"_*.rdx")))
+  stopifnot(length(file)==1L)
+  env <- new.env()
+  invisible(lazyLoad(sub("[.]rdx$","",file),env))
+  env
+}
+sample9 <- cached("dgp")
+cf <- cached("causal-forest")$cf
+X <- sample9$X
+n <- nrow(X)
+D <- sample9$D
+Y <- sample9$Y
+score <- function(d,y,q,m,a) a+(d-q)/(q*(1-q))*(y-m-a*(d-q))
+weight <- function(d,q) (d-q)/(q*(1-q))
+slope <- function(d,q) (2*q-1)*weight(d,q)
+refit <- function(y,d,freeze=FALSE,x=X) {
+  set.seed(16)
+  fit <- causal_forest(x,y,d,num.trees=2000,num.threads=1,
+      Y.hat=if(freeze) cf$Y.hat else NULL,
+      W.hat=if(freeze) cf$W.hat else NULL)
+  stopifnot(fit$seed==cf$seed)
+  list(a=as.vector(predict(fit,num.threads=1)$predictions),
+       m=as.vector(fit$Y.hat),q=as.vector(fit$W.hat))
+}
+base <- refit(Y,D)
+stopifnot(max(abs(base$a-predict(cf,num.threads=1)$predictions))<1e-12,
+          max(abs(base$m-cf$Y.hat))<1e-12,max(abs(base$q-cf$W.hat))<1e-12,
+          all(0<base$q & base$q<1),
+          max(abs(with(base,score(D,Y,q,m,a))-get_scores(cf)))<1e-12)
+print(c(grf=as.character(packageVersion("grf")),seed=cf$seed))
+```
+
+## One-unit outcome changes
+
+We use subjects 1 through 6 in file order. We raise one outcome by one and refit both stages. We then repeat the experiment holding the entire first-stage prediction vectors fixed. All comparisons use the subject’s own out-of-bag prediction. The score also changes directly when we increase its observed outcome. We subtract this direct term to isolate the contribution through the fitted effect. The coefficient on an effect change is $(2q-1)(D-q)/[q(1-q)]$.
+
+```{r perturb}
+ids <- 1:6
+check <- function(i) {
+  y <- Y
+  y[i] <- y[i]+1
+  fresh <- refit(y,D)
+  fixed <- refit(y,D,TRUE)
+  stopifnot(max(abs(fresh$q-base$q))<1e-12,abs(fresh$m[i]-base$m[i])<1e-12,
+            abs(fixed$a[i]-base$a[i])<1e-12)
+  change <- fresh$a[i]-base$a[i]
+  direct <- weight(D[i],base$q[i])
+  indirect <- slope(D[i],base$q[i])*change
+  diff <- with(fresh,score(D[i],y[i],q[i],m[i],a[i]))-
+          with(base,score(D[i],Y[i],q[i],m[i],a[i]))
+  stopifnot(abs(diff-direct-indirect)<1e-12)
+  c(i=i,own_mean=fresh$m[i]-base$m[i],other_means=max(abs(fresh$m[-i]-base$m[-i])),
+    effect=change,fixed_effect=fixed$a[i]-base$a[i],direct=direct,indirect=indirect)
+}
+run <- function(f) {
+  rows <- parallel::mclapply(ids,f,mc.cores=6,mc.set.seed=FALSE)
+  stopifnot(all(vapply(rows,is.numeric,logical(1))))
+  do.call(rbind,rows)
+}
+out <- run(check)
+print(out,digits=6)
+```
+
+The `other_means` column gives the largest absolute change among the other subjects’ fitted means. The fixed run isolates the response of the causal forest with the preprocessing held constant. A change in the full run establishes dependence for this dataset and seed. It does not establish an asymptotic rate.
+
+## Reference scores excluding one or two records
+
+To construct a reference for subject $i$, we replace its outcome and treatment by zero before fitting. We keep its covariates as the evaluation point and evaluate the score at its original treatment and outcome. For fixed seed this defines a prediction rule using the other observations and the query covariates. For the two-record comparison we replace the entire record of $j$ by constants, including its covariates. We use the next subject in the six-row cycle. No row is dropped, so the randomization uses the same sample size.
+
+```{r reference}
+masked <- function(i) {
+  j <- i%%length(ids)+1L
+  y <- Y
+  d <- D
+  y[i] <- d[i] <- 0
+  one <- refit(y,d)
+  x <- X
+  x[j,] <- 0
+  y[j] <- d[j] <- 0
+  two <- refit(y,d,x=x)
+  stopifnot(abs(one$q[i]-base$q[i])<1e-12,abs(one$m[i]-base$m[i])<1e-12,
+            two$q[i]>0,two$q[i]<1)
+  value <- function(fit) with(fit,score(D[i],Y[i],q[i],m[i],a[i]))
+  gap <- value(base)-value(one)
+  drop <- value(one)-value(two)
+  stopifnot(abs(gap-slope(D[i],base$q[i])*(base$a[i]-one$a[i]))<1e-12)
+  c(i=i,j=j,actual_minus_one=gap,one_minus_two=drop)
+}
+pairs <- run(masked)
+print(pairs,digits=6)
+```
+
+The oracle score cancels in both differences. These six directed pairs illustrate terms in the proof. They do not estimate the expectation over training samples or the sum over all ordered pairs. Verifying the stability and drift rates for the package remains open.

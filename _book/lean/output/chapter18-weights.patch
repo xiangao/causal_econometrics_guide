@@ -1,0 +1,96 @@
+--- a/g-methods.qmd
++++ b/g-methods.qmd
+@@ -256,6 +256,11 @@
+ on the covariate history up to and including $L_t$ --- the covariates
+ measured just before $A_t$. (Skipping $L_t$ would leave the $L_t \to A_t$
+-confounding intact in the pseudo-population.) Stabilized weights usually have lower variance than
+-unstabilized weights.
++confounding intact in the pseudo-population.) With the true probabilities
++and overlap, the stabilized weights have mean one. The unstabilized weights
++have mean four here, one unit for each treatment history. With finite second
++moments, stabilization weakly reduces the variance on these original scales.
++If we rescale both sets to mean one, either can have the smaller variance.
++The variance of the weights alone does not tell us the precision of a
++particular treatment contrast.
+
+ ```{r}
+@@ -289,12 +294,13 @@
+             min(sw), mean(sw), max(sw)))
+
+-# Trim extreme weights (standard practice)
++# Cap the largest weights at the sample 99th percentile. Keep every row.
+ sw_trimmed <- pmin(sw, quantile(sw, 0.99))
+ ```
+
+-The weights run from 0.267 to 14.792 with a mean of 0.999. A mean of essentially
+-one is what stabilized weights should give; the maximum of 14.8 is the part to
+-watch, since a handful of observations carrying fifteen times their share will
+-dominate the variance. That is what the trimming step addresses.
++The weights run from 0.267 to 14.792 with a mean of 0.999. A mean
++close to one is consistent with the calculation above. It cannot verify
++the treatment models. We cap 50 weights at about 3.417. How much those
++rows contribute to the variance of a contrast also depends on their
++outcome residuals and treatment histories.
+
+ ## Marginal structural models
+@@ -307,5 +313,5 @@
+ #| cache: true
+
+-# MSM: linear in cumulative treatment.
++# Fit separate main effects for early and late treatment.
+ # Use self-documenting column names so the trimmed vs untrimmed weights
+ # are never confused in the survey design formulas below.
+@@ -313,8 +319,8 @@
+ design <- svydesign(ids = ~1, weights = ~sw_trimmed, data = df)
+ msm_fit <- svyglm(Y ~ A0 + A1, design = design)
+-# Note: svyglm treats these weights as given. It does not propagate the
+-# uncertainty from estimating the weights in the first stage, and trimming
+-# changes the estimand as well as the variance. A bootstrap over the whole
+-# two-stage procedure is the honest interval here.
++# svyglm treats the estimated weights and cutoff as given.
++# To study sampling variation, resample rows, refit all four treatment
++# models, recompute the cutoff and refit the weighted regression.
++# This procedure retains any change in the target due to capping.
+
+ tidy(msm_fit) |> knitr::kable(digits = 3,
+@@ -332,12 +338,32 @@
+ ```
+
+-In the weighted population, $A_0$ gets 1.108 and $A_1$ gets 0.545, against true
+-MSM coefficients of 1.0 and 0.5, each the effect of one treatment with the other
+-held fixed. Note what changed: with $L_1$ in the regression,
+-$A_0$'s coefficient was 0.545, its *direct* effect. Weighting instead of
+-conditioning lets $A_0$ keep its effect through $L_1$, and the coefficient
+-roughly doubles.
+-
+-With correctly specified treatment probabilities and uncapped stabilized weights, current treatment is independent of covariate history conditional on past treatment in the weighted population. Here the estimated always-versus-never contrast is 1.560 with uncapped weights and 1.652 after capping the top 1%. The truth is 1.5. The cap limits large weights and can introduce bias. This draw shows a shift of 0.092.
++In this sample the capped fit gives 1.108 for $A_0$ and 0.545 for $A_1$.
++Under the interventions the corresponding coefficients are 1 and 0.5.
++Setting $A_0$ to one raises $L_1$ by one. With $A_1$ fixed, the path
++through $L_1$ adds 0.5 to the direct effect of 0.5. The earlier outcome
++regression held $L_1$ fixed and estimated a direct effect of 0.545.
++
++With true assignment probabilities and overlap, uncapped stabilized weights
++make current treatment independent of covariate history given past treatment
++in the weighted population. The estimated always-versus-never contrast is
++1.560 with uncapped weights and 1.652 after capping. The truth is 1.5.
++The increase of 0.092 describes this draw.
++
++To see why the cap can change the population target, fix a history $h$.
++Let $e_h$ be the probability of that history given the baseline and covariate
++shock in this simulation, and let $q_h$ be its marginal probability.
++At cutoff $c$ the weighted mass factor is
++
++$$
++e_h\min(q_h/e_h,c)=q_h\min(1,c e_h/q_h).
++$$
++
++The extra factor downweights covariate histories where the prescribed
++treatment sequence was unlikely. For always treating, both assignment
++probabilities increase with the baseline covariate, and the second also
++increases with the covariate shock. Both variables raise the outcome.
++Capping therefore raises the always-treated mean. For never treating
++the same argument reverses the direction. The additive regression
++imposes a further restriction on these means.
+
+ How much of the result depends on fitting separate main effects for early and late treatment? We can also compare the weighted mean for participants treated twice with the weighted mean for participants never treated. This comparison leaves the four treatment-history means unrestricted.

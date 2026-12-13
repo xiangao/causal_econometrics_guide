@@ -1,0 +1,141 @@
+---
+title: "Chapter 7. How accurately must the entropy weights balance?"
+output: md_document
+---
+
+We check the `ebal` and `lm-weightit` calculations in `matching.qmd` and the separately normalized weighted means in the five-route comparison. The 614 LaLonde records are fixed. We vary the balance solver and perturb one fitted coefficient. The outcome is earnings in 1978. We use the same features in the exponential weights and in both arm regressions.
+
+## What the software checks
+
+We inspect the installed binary-treatment implementation. For exact balance the default depends on whether rootSolve is installed. The multiroot branch accepts a returned root if its reported precision is below 0.00001. For a nonzero accepted start it then calls BFGS with zero iterations. The direct BFGS branch uses an objective tolerance. After convergence WeightIt warns if any gradient component exceeds 0.0001 in absolute value. We check the actual returned weights and gradient.
+
+```{r setup, message=FALSE}
+library(MatchIt)
+library(WeightIt)
+stopifnot(requireNamespace("rootSolve",quietly=TRUE))
+print(sapply(c("MatchIt","WeightIt","rootSolve"),function(x) as.character(packageVersion(x))))
+impl <- deparse(body(getFromNamespace("weightit2ebal","WeightIt")),width.cutoff=140)
+cat(grep("reltol|rootSolve|estim.precis|1e-0[45]|all\\(coef_start",impl,value=TRUE),sep="\n")
+f <- treat ~ age + educ + race + married + nodegree + re74 + re75
+A <- lalonde$treat
+Y <- lalonde$re78
+n <- length(Y)
+nt <- sum(A)
+X <- cbind(intercept=1,scale(model.matrix(f,lalonde)[,-1]))
+stopifnot(n==614,nt==185,ncol(X)==9)
+run <- function(...) weightit(f,data=lalonde,estimand="ATT",method="ebal",
+                              include.obj=TRUE,...)
+default <- run()
+stopifnot(all(default$obj[[1]]$opt.out$counts==0),
+          identical(default$weights,run(solver="multiroot")$weights))
+```
+
+The package uses its own transformed columns and divides by the treated count. In the proofs we divide by the full sample size. We retain the intercept and standardize the other columns once. Write X = ZM, where Z is the package design and X is the standardized design. We recompute the gradient and multiply by the transpose of M and minus the treated share. This recovers the residual in the proof. We also bound its maximum absolute component using the largest absolute column sum of M. The evaluation count refers to the final BFGS call.
+
+```{r}
+inspect <- function(w) {
+  opt <- w$obj[[1]]$opt.out
+  Z <- attr(w,"Mparts")$Xtreat
+  U <- (1-A)*w$weights
+  grad <- drop(crossprod(Z,A-U))/nt
+  M <- qr.solve(Z,X)
+  residual <- drop(crossprod(X,U-A))/n
+  converted <- -nt/n*drop(crossprod(M,grad))
+  bound <- nt/n*max(colSums(abs(M)))*max(abs(grad))
+  stopifnot(max(abs(converted-residual))<1e-12,
+            max(abs(residual))<=bound+1e-14,
+            max(abs(Z%*%M-X))<1e-10,opt$convergence==0,qr(Z)$rank==ncol(X),
+            max(abs(qr.resid(qr(Z),X)))<1e-10,
+            max(abs(grad-opt$gradient))<1e-12,
+            max(abs(U-(1-A)*exp(-drop(Z%*%opt$par))))<1e-9)
+  c(gradient=max(abs(grad)),score=max(abs(residual)),bound=bound,
+    evaluations=unname(opt$counts[1]))
+}
+fits <- list(default=default,looseRoot=run(reltol=1e-4),
+             BFGS=run(solver="optim"),looseBFGS=run(solver="optim",reltol=1e-8))
+diagnostics <- t(vapply(fits,inspect,numeric(4)))
+print(diagnostics,digits=6)
+print(c(threshold=1/sqrt(n)))
+stopifnot(all(diagnostics[,"bound"]<=1/sqrt(n)))
+```
+
+## Estimate and variance
+
+We refine the default tilt with Newton steps as a numerical reference. For each candidate we recompute both regressions. The adjusted estimate averages the predicted contrast over treated participants. The Hájek estimate normalizes each arm separately. The adjusted estimate minus the Hájek estimate equals the control regression coefficients times the differences in weighted control and treated feature means, summed over the columns. We check that identity and report both HC0 standard errors in dollars.
+
+```{r}
+b <- lm.fit(X[A==0,],log(default$weights[A==0]))$coefficients
+tilt <- function(b) (1-A)*exp(drop(X%*%b))
+for (i in 1:20) {
+  U <- tilt(b)
+  R <- crossprod(X,U-A)/n
+  if(max(abs(R))<1e-14) break
+  b <- b-drop(solve(crossprod(X,U*X)/n,R))
+}
+stopifnot(max(abs(crossprod(X,tilt(b)-A)))/n<1e-14)
+m1 <- drop(X%*%lm.wfit(X,Y,A)$coefficients)
+calc <- function(U) {
+  beta <- lm.wfit(X,Y,U)$coefficients
+  m0 <- drop(X%*%beta)
+  g <- m1-m0
+  adj <- weighted.mean(g,A)
+  haj <- weighted.mean(Y,A)-weighted.mean(Y,U)
+  meanGap <- drop(crossprod(X,U/sum(U)-A/nt))
+  fixed <- (A*(Y-m1)-U*(Y-m0))/nt
+  mix <- A*(g-adj)/nt
+  stopifnot(abs(adj-haj-sum(meanGap*beta))<1e-7,
+            max(abs(crossprod(X,U*(Y-m0))))/n<1e-7)
+  c(adjusted=adj,hajek=haj,fixedSE=sqrt(sum(fixed^2)),
+    fullSE=sqrt(sum(fixed^2)+sum(mix^2)))
+}
+ref <- calc(tilt(b))
+stopifnot(abs(ref[1]-ref[2])<1e-7)
+print(ref,digits=11)
+diffs <- t(vapply(fits,function(w) calc((1-A)*w$weights)-ref,numeric(4)))
+print(diffs,digits=5)
+stopifnot(max(abs(diffs["default",]))<1e-6)
+```
+
+The proof substitutes the returned tilt into the residual and composition formulas. WeightIt uses the stacked estimating equations. We compare its reported standard error with the fixed-row plug-in value at each fit. Exact equality away from balance is not required for the coverage proof.
+
+```{r}
+out <- re78 ~ treat * (age + educ + race + married + nodegree + re74 + re75)
+D <- model.matrix(out,transform(lalonde,treat=1))-
+     model.matrix(out,transform(lalonde,treat=0))
+L <- colMeans(D[A==1,])
+checkSE <- function(w) {
+  fit <- lm_weightit(out,weightit=w,data=lalonde)
+  plugin <- calc((1-A)*w$weights)
+  estimate <- sum(L*coef(fit))
+  software <- sqrt(drop(L%*%vcov(fit)%*%L))
+  stopifnot(fit$vcov_type=="asympt",abs(estimate-plugin[1])<1e-6)
+  c(software=software,plugin=unname(plugin[3]),gap=unname(software-plugin[3]))
+}
+se <- t(vapply(fits,checkSE,numeric(3)))
+print(se,digits=9)
+stopifnot(abs(se["default","gap"])<.001)
+```
+
+## Controlled perturbations
+
+Starting from the refined solution we add a positive step to the coefficient of standardized 1974 earnings. We halve the step eight times. At each step we compute absolute changes from the reference. A ratio near four on halving indicates a quadratic change. A ratio near two indicates a linear change.
+
+```{r}
+perturb <- function(step) {
+  d <- b
+  d["re74"] <- d["re74"]+step
+  U <- tilt(d)
+  err <- abs(calc(U)-ref)
+  c(score=max(abs(crossprod(X,U-A)))/n,err[1:2])
+}
+step <- .04/2^(0:8)
+changes <- t(vapply(step,perturb,numeric(3)))
+ratio <- function(x) c(NA,head(x,-1)/tail(x,-1))
+results <- cbind(step,changes,adjRatio=ratio(changes[,"adjusted"]),
+                 hajRatio=ratio(changes[,"hajek"]))
+print(results,digits=5)
+stopifnot(abs(tail(results[,"adjRatio"],1)-4)<.1,
+          abs(tail(results[,"hajRatio"],1)-2)<.1)
+```
+
+This experiment checks one direction at the observed design. The Lean bound is local and holds in every direction. The fixed warning threshold alone gives no asymptotic rate. The calculation does not establish that the default solver attains the required rate across repeated samples.

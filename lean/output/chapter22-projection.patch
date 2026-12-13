@@ -1,0 +1,45 @@
+--- a/causal-discovery-latent.qmd
++++ b/causal-discovery-latent.qmd
+@@ -136,6 +136,11 @@
+ seed, same `randomDAG` call with edge probability 0.35 and coefficients drawn
+ from $[0.25, 1]$, same $n = 2000$ draws with standard normal errors --- and then
+-hide two of the nodes, $X_3$ and $X_6$, treating them as unobserved
+-confounders. The algorithms below see a $2000 \times 6$ matrix; the full
++hide $X_3$ and $X_6$. Their roles differ. $X_3$ is a common cause of
++$X_7$ and $X_8$. The root $X_6$ has just one child, $X_7$. If its
++coefficient is $d$, we can absorb $X_6$ into the disturbance of $X_7$.
++The new disturbance $\epsilon_7+d\epsilon_6$ has variance $1+d^2$.
++The other structural equations are unchanged.
++
++The algorithms below see a $2000 \times 6$ matrix; the full
+ 8-column matrix is kept only to construct the truth.
+
+@@ -321,8 +326,11 @@
+ ```
+
+-FCI recovers the skeleton with an F1 of 0.824, using 165 CI tests. That is a
+-long way below PC's 0.952 on the same underlying DAG with nothing hidden, and
+-the dense MAG is why: with two thirds of all pairs adjacent, there are few
+-conditional independences left to find, and each missed edge costs more.
++FCI uses 165 tests and recovers seven of the ten adjacencies, with no
++extra edges. Its skeleton F1 is 0.824. The initial search drops all
++three adjacencies added by hiding variables. It drops $X_1$–$X_7$
++given $X_5$ ($p=0.153$), $X_5$–$X_8$ given $X_1,X_7$ ($p=0.181$)
++and $X_4$–$X_8$ given $X_1,X_7$ ($p=0.118$). All three pairs remain
++connected given those sets in the generating DAG. Replacing the sample
++tests with exact graphical separation recovers all ten edges.
+
+ ```{r}
+@@ -374,9 +382,9 @@
+ The two fitted skeletons have the same edges in this draw and both score 0.824. FCI runs 165 conditional-independence tests and RFCI runs 138, a net reduction of 27 tests (16%). Both algorithms perform tests outside the common initial search, so these totals do not count the Possible-D-SEP tests separately.
+
+-**FCI vs. RFCI output: same plot type, fewer marks**
++**Comparing the fitted endpoint marks**
+
+-Both functions return an object of class fciAlgo. In this example the RFCI graph has seven edges with nine arrowheads, four tails and one circle across their fourteen endpoints. Those marks represent the algorithm’s orientation decisions. Sampling errors in the independence tests can change them.
++Both functions return an object of class fciAlgo. In this example the RFCI graph has seven edges with nine arrowheads, four tails and one circle across their fourteen endpoints. FCI gives exactly the same marks. Both fits report $X_4\leftrightarrow X_5$ and $X_4\leftrightarrow X_7$, although $X_4$ is a parent of both variables in the generating DAG. Sampling errors can affect directions as well as adjacencies.
+
+-If you only need the skeleton (the most common use case in large-$p$ screening problems), RFCI is the right default. If you need orientations to plan an IV strategy, run FCI on top.
++Even with exact tests, an RFCI edge can have a weaker interpretation. In Example 2 of @colombo-maathuis-kalisch-richardson-2012-rfci, the only observed separator for $X_1$ and $X_5$ is $\{X_2,X_3,X_4\}$. FCI finds it. RFCI returns $X_1\leftrightarrow X_5$. The arrowheads rule out ancestry in either direction under the maintained assumptions. This RFCI adjacency leaves open whether an observed separator exists.
+
+ ## Comparison

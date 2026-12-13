@@ -1,0 +1,93 @@
+---
+title: "Chapter 12. Which standard errors change with the impact distribution?"
+output:
+  md_document:
+    variant: markdown+tex_math_dollars
+---
+
+We check the Gaussian fit following Equations 14 and 15 of `did.qmd` at R book commit `9068c14`. The local `tvhte` code reports inverse-Hessian standard errors. We ask which of the nine standard errors still estimate the sampling scale under a binary impact distribution. We use the sandwich form in [Botosaru and Liu (2025), Theorem 3.1](https://arxiv.org/pdf/2509.13698#page=16). The [Lean argument](../oracle-clt/ProfileInference/ScorePanel.lean) gives sufficient conditions for scalar contrasts in a smooth finite-dimensional model.
+
+## Design
+
+We use the [four-date panel](../code/did_qml.R) with 5,000 independent units, a standard normal baseline and common adoption at date 3. Each unit follows
+
+$$
+Y_t=rY_{t-1}+\alpha+D_t+U_t,\qquad
+D=(0,0,\delta_0,d\delta_0+\varepsilon),\qquad \delta_0=1+Z.
+$$
+
+We set $r=0.4$ and $d=0.5$. The centered Gaussian intercept and each $U_t$ have variance $11/14$. The Gaussian innovation $\varepsilon$ is centered with variance $11/28$. All inputs are independent. In each pair we use a standard normal draw for $Z$ and its sign for the binary comparison. Other draws are identical. Both designs have the same first two moments. The fourth moment falls from 3 to 1.
+
+We estimate both persistence parameters, the two innovation variances `u` and `e`, the intercept and impact means `alpha` and `impact`, their variances `a` and `v` and their correlation `cor`. We use inverse hyperbolic tangents for persistence and correlation and logs for variances. We report standard errors on the original scales.
+
+```{r setup}
+source("../code/did_qml.R")
+source("../code/did_sandwich.R")
+rp <- path.expand("~/projects/software/tvhte")
+rev <- system2("git",c("-C",rp,"rev-parse","HEAD"),stdout=TRUE)
+stopifnot(rev=="49320b7b931156441a90bdad9d501e80e6408d4a",
+          length(system2("git",c("-C",rp,"status","--porcelain"),stdout=TRUE))==0)
+lib <- tempfile()
+dir.create(lib)
+log_install <- system2(file.path(R.home("bin"),"R"),
+    c("CMD","INSTALL",paste0("--library=",lib),rp),stdout=TRUE,stderr=TRUE)
+stopifnot(is.null(attr(log_install,"status")))
+library(tvhte,lib.loc=lib)
+print(c(R.version.string,TMB=as.character(packageVersion("TMB")),tvhte=rev))
+```
+
+```{r compile,results="hide"}
+build_ad("../code/did_sandwich.cpp")
+```
+
+## Population calculation
+
+Write $x=(1,Y_0,\ldots,Y_4)'$. The [likelihood code](../code/did_sandwich.cpp) forms the four conditional residuals $Rx$ in levels and factors their covariance as $LL'$. With $M=E[xx']$, the mean negative log likelihood is
+
+$$
+\ell(p,M)=\operatorname{tr}(Q(p) M),\qquad
+Q=\tfrac12 R'L^{-T}L^{-1}R+
+\left(2\log(2\pi)+\sum_t\log L_{tt}\right)e_1 e_1'.
+$$
+
+We use reverse-mode automatic differentiation in TMB. The parameter block of the Hessian gives $H$. The mixed derivatives in $p$ and $M$ give the coefficient matrices $Q_j$ for the individual scores $s_j=x'Q_j x$. Thus the [R calculations](../code/did_sandwich.R) recover all individual scores from one differentiated objective. We check that their average equals its gradient on every fit.
+
+Write $x=m+Bz$ in terms of the eight independent standardized inputs. Define $C_j=B'Q_jB$, $b_j=2B'Q_jm$ and $q_j=(C_j)_{33}$. Input 3 is the centered impact. For Gaussian inputs, pairing the terms in the score product gives
+
+$$
+J_{ij}=\operatorname{Cov}(s_i,s_j)=
+2\operatorname{tr}(C_i C_j)+b_i'b_j.
+$$
+
+When only the fourth moment of the centered impact changes among moments up to order four, the score covariance changes by $(E[Z^4]-3)qq'$. We check $J=H$ in the Gaussian design and $q=-He_8$ at the population parameters. At $v=1$ a unit change in $v$ also has derivative one on its log scale. The binary sandwich is therefore $H^{-1}-2e_8e_8'$ before the delta method. All nuisance parameters are estimated jointly. The [formal comparison](../oracle-clt/ProfileInference/ScoreAdjustment.lean) derives the change in contrast variance assuming a differentiable path of population roots. It does not require a Gaussian information equality.
+
+```{r population}
+pop <- population_ad(tape())
+print(pop$error)
+print(round(pop$sd,5))
+ratio <- pop$sd["v","gaussian"]/pop$sd["v","binary"]
+print(c(ratio=ratio,limiting_coverage=2*pnorm(qnorm(.975)*ratio)-1))
+```
+
+The entries are standard deviations multiplied by $\sqrt n$. The model interval for the binary impact variance is too wide. For the two persistence parameters the leading variance is unchanged. This conclusion uses the independent additive impact, its vanishing third moment and the unrestricted impact variance.
+
+## Package comparison
+
+We fit one binary panel with the unmodified package and a tighter BFGS tolerance. At its fitted parameters we use the same $10^{-10}$ diagonal addition as the package. The errors below compare the full log likelihood, the raw covariance matrix and the nine transformed standard errors. We also report the largest absolute component of the average score.
+
+```{r package}
+print(check_package(four_dates(5000,41001)))
+```
+
+## Paired simulation
+
+We fit the unregularized likelihood in both designs with an analytic gradient, a common starting vector and Newton refinement. Each replication checks convergence, the mean score and positive definiteness of the fitted Hessian. We use five processes and one BLAS thread per process. These runs evaluate the two variance formulas at the same fit. They do not measure the default optimizer's stopping error.
+
+We compare the empirical standard deviation with mean model and sandwich standard errors, all multiplied by $\sqrt n$. The last three columns give 95 percent coverage for each interval and the Monte Carlo standard error of their paired coverage difference. Seeds run from 41001 through 43000.
+
+```{r simulation}
+results <- replications(5000,2000)
+print(lapply(results,round,4))
+```
+
+With binary impacts, the empirical scale for the impact variance was 3.179. The average model scale was 3.483 and the average sandwich scale was 3.184. Model coverage exceeded sandwich coverage by 1.75 percentage points, with paired Monte Carlo standard error 0.29 percentage points. Under Gaussian impacts that difference was $-0.10$ percentage points. For either persistence parameter the absolute difference was at most 0.10 percentage points in both designs. The fourth-moment calculation explains why the discrepancy concentrates in one parameter.

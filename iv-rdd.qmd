@@ -263,15 +263,15 @@ $$ {#eq-iv-rdd-6}
 
 where $L[Z \mid X]$ is the **linear** projection of $Z$ on $X$. So $\tilde Z$ is the part of $Z$ that a linear regression on $X$ cannot explain.
 
-What if the true $E[Z \mid X]$ is not linear in $X$? Then $L[Z \mid X] \neq E[Z \mid X]$, and the residual instrument $\tilde Z$ still picks up some of the conditional mean. The IV estimand then mixes treatment effects across compliance groups. @blandhol-et-al-2025 prove that $\beta_{iv}$ is a non-negatively weighted average of conditional LATEs only if the rich covariates condition holds:
+Let $p(X)=E[Z\mid X]$ and $q(X)=L[Z\mid X]$, with an intercept among the controls. If $q$ misses $p$, the residual instrument has conditional mean $p(X)-q(X)$. Under conditional instrument independence, exclusion, overlap, monotonicity and a nonzero first stage, when can we guarantee a nonnegatively weighted average of conditional LATEs **for every admissible outcome**? The rich covariates condition of @blandhol-et-al-2025 is
 
 $$
 L[Z \mid X] = E[Z \mid X].
 $$ {#eq-iv-rdd-7}
 
-This is a parametric assumption about $E[Z \mid X]$. It is implicit in the linear-in-$X$ specification, and it is rarely defended. When it fails, $\beta_{iv}$ picks up treatment effects for always-takers as well as compliers, and some always-taker terms enter with negative weight.
+Why does the qualification about outcomes matter? Set $Y(0)=Y(1)=1\{p(X)>q(X)\}$. Every effect is zero, but the numerator in @eq-iv-rdd-6 is $E[(p-q)1\{p>q\}]=E|p-q|/2$, since the intercept gives $E[p-q]=0$. Any projection error on a set of positive probability can therefore produce a nonzero IV coefficient for some outcome. For another outcome, say $Y=W$, the same misspecified projection gives the correct effect of one.
 
-"2SLS with covariates estimates LATE" is true only if $X$ enters saturated (one dummy per cell), or the true $E[Z \mid X]$ happens to be linear in $X$.
+Saturated controls for discrete $X$ reproduce $p(X)$. More generally it suffices for $p$ to lie in the span of the controls. Even then, among compliers the regression weights conditional effects by $p(X)[1-p(X)]$. The resulting average equals the usual LATE when this weight and the conditional effect are uncorrelated among compliers.
 
 ### A Simulation
 
@@ -396,13 +396,13 @@ results <- data.frame(
 print(results, row.names = FALSE, digits = 3)
 ```
 
-The linear-in-$X$ 2SLS does not recover the true LATE — and neither do the more flexible versions. Two things are going on, and the standard errors in the table help separate them. First, the estimands differ: for this DGP the linear-projection 2SLS converges to 0.55, and the polynomial 2SLS and DDML PLIV converge to approximately $\beta_{rich} = 0.58$ (computable by integrating the weight formula below), all below the population LATE of 0.604 — a real but modest gap that persists at any sample size. Second, sampling noise: with SEs near 0.06, this particular draw happens to land about 1.5 SEs below its own estimand, which is why the estimates cluster near 0.49–0.51 rather than 0.55–0.58. The Wald estimator is far off for a different reason entirely, at 1.839 against the population LATE of 0.604: $Z$ is not unconditionally exogenous, and Wald has no way to use $X$.
+We can separate the population comparisons from the fitted values. Numerical integration gives $0.60410$ for the population LATE, $0.55507$ for linear 2SLS and $0.57664$ for degree-seven 2SLS. Both projections miss $p(X)$. Using the true conditional means in the partially linear IV (PLIV) score gives $\beta_{rich}=0.58046$. This is the average of conditional LATEs with weights proportional to $\operatorname{Var}(Z\mid X)P(\text{complier}\mid X)$. The unconditional Wald estimate of $1.839$ is far off because $X$ confounds the instrument and outcome.
 
-What are the polynomial 2SLS and DDML PLIV estimating, if not LATE? PLIV targets $\beta_{rich}$, a weighted average of conditional LATEs with weights proportional to $\text{Var}(Z \mid X) \cdot P(\text{complier} \mid X)$; the polynomial 2SLS targets nearly the same quantity (a degree-7 polynomial cannot fully reproduce this $E[Z \mid X]$, so its estimand is a misspecified-projection variant sitting just below $\beta_{rich}$). The nonnegative weighting argument applies to PLIV with the true conditional instrument mean. For the polynomial projection, a residual propensity error also enters the instrument moment. Numerical integration gives 0.57664 for the polynomial target and 0.58046 for PLIV in this design. Their closeness alone does not give the polynomial coefficient the same causal interpretation.
+Does the fitted forest estimate converge to $0.58046$? With one covariate, 500 trees of depth five make at most $500(2^5-1)=15{,}500$ cuts. The fitted propensity takes at most 15,501 values, however much data we collect. The true propensity increases strictly on $[0,1/5]$. A sequence of functions with that fixed bound on the number of values cannot converge in probability to $p(X)$ under the uniform design. The errors in the PLIV numerator and denominator might still cancel. We therefore use $0.58046$ as a benchmark. The estimate in this sample is $0.51005$.
 
 ### Diagnostic: RESET on Z ~ X
 
-Rich covariates says $E[Z \mid X]$ is linear in $X$. Ramsey's RESET test [@ramsey-1969] checks one implication of that: whether a few higher-order terms add to a regression of $Z$ on $X$. It can detect some departures from linearity. It cannot establish linearity, and it says nothing about exclusion, instrument independence or monotonicity.
+Ramsey's RESET test [@ramsey-1969] checks whether selected higher-order terms improve the projection of $Z$. It can detect some departures from linearity. It cannot establish linearity, exclusion, instrument independence or monotonicity.
 
 ```{r tsls-late-reset, warning=FALSE, message=FALSE, cache=TRUE}
 reset_z <- resettest(lm(Z ~ X), power = 2:3, type = "regressor")
@@ -412,23 +412,23 @@ reset_z
 It rejects strongly here, $\text{RESET} = 117.0$ on 2 and 7,996 degrees of
 freedom with $p < 2.2 \times 10^{-16}$, which is the right answer given that we
 put a sine wave in $E[Z \mid X]$. The same test on real data is cheap. A
-rejection is a clear warning against reading 2SLS as the LATE; a non-rejection is
+rejection calls the uniform weighting interpretation into question. A non-rejection gives
 weaker evidence, because the test looks only at the terms we included.
 
 ### What to Do Instead
 
-@blandhol-et-al-2025 give four steps for empirical work.
+Following @blandhol-et-al-2025, we distinguish the identifying assumptions from the choice of estimator.
 
-1. **Reconsider the covariates.** If $Z$ is unconditionally exogenous, drop them. A kitchen-sink set of controls makes rich covariates *less* likely.
-2. **Run RESET on `Z ~ X`.** A rejection rules out reading linear IV as the LATE. A non-rejection is consistent with rich covariates but does not prove it, and the other IV assumptions still need their own argument.
-3. **If RESET rejects, report DDML PLIV alongside 2SLS.** That is what the `DoubleML` chunk above does. DDML PLIV targets $\beta_{rich}$, a non-negatively weighted average of conditional LATEs.
+1. Choose controls that make conditional instrument independence credible. We can omit them when the unconditional IV assumptions hold and the unconditional LATE is the target.
+2. Check the instrument projection with RESET. A rejection gives evidence of misspecification. The effect on the slope depends on the outcome.
+3. Compare 2SLS with DDML PLIV. To interpret the latter as an estimate of $\beta_{rich}$, justify the first-stage prediction conditions or control the resulting errors in the IV moments directly.
 4. **For a binary instrument, also estimate the unconditional LATE.** With instrument propensity score weighting [@sloczynski-2024],
 
    $$
    \hat\beta_{late} = \frac{\sum_i Y_i [Z_i/\hat p(X_i) - (1-Z_i)/(1-\hat p(X_i))]}{\sum_i W_i [Z_i/\hat p(X_i) - (1-Z_i)/(1-\hat p(X_i))]},
    $$ {#eq-iv-rdd-8}
 
-   where $\hat p(X) = P(Z = 1 \mid X)$ is estimated nonparametrically. Stata has `kappalate` (Słoczyński, Uysal and Wooldridge), which implements this and related weighting estimators of the LATE. In R it is straightforward to build once $\hat p(X)$ is in hand.
+   Here $\hat p$ estimates $P(Z=1\mid X)$. One sufficient condition for consistency, given iid sampling, finite second moments and a positive complier share, is that the true and fitted propensities stay uniformly away from zero and one and the empirical mean squared propensity error tends to zero. Inspect the weights when overlap is weak. Stata's `kappalate` implements this and related estimators.
 
 ### A Note on the FRDD Example
 
@@ -436,7 +436,7 @@ The fuzzy-RDD example at the end of this chapter is 2SLS with race, state of bir
 
 ### Bottom Line
 
-"2SLS with covariates estimates LATE" needs the rich covariates condition. That condition is a parametric assumption on $E[Z \mid X]$ that researchers rarely defend, and a simple RESET test often rejects it. The honest alternatives are DDML PLIV for $\beta_{rich}$ and IPSW (or DDML) for the unconditional LATE. Even when rich covariates holds, $\beta_{rich}$ can be quite different from the unconditional LATE we usually care about.
+The rich covariates condition guarantees a weighted complier interpretation across outcomes. To recover the unconditional LATE, we also have to account for the regression weights. Instrument propensity weighting does this when the fitted probabilities are sufficiently accurate and overlap holds.
 
 ## Regression Discontinuity Design
 
@@ -676,6 +676,6 @@ linear specification over 12 quarters.
 
 ## Summary
 
-An instrument recovers an effect when the confounder is unobserved. It must move the treatment (relevance), reach the outcome only through the treatment (exclusion) and be as good as random. With heterogeneous effects and no defiers, the Wald ratio identifies the LATE, the effect on compliers. Adding covariates linearly keeps that interpretation only under the rich-covariates condition, that the instrument's conditional mean is linear in the covariates. A RESET test on the instrument checks it. Regression discontinuity replaces the instrument with a cutoff in a running variable and assumes continuity at the cutoff. Fuzzy RDD is IV at the cutoff.
+With a relevant, randomly assigned binary instrument, exclusion and monotone treatment uptake, the Wald ratio identifies the effect on compliers. Under conditional assignment, linear controls that span the instrument propensity guarantee a weighted average of conditional complier effects. RESET can detect some failures of that specification. Regression discontinuity uses continuity at a cutoff in a running variable. Fuzzy RDD is IV at the cutoff.
 
-In the simulation, OLS gives 1.3589, and 2SLS gives 0.9724 against a true 1. With a nonlinear instrument propensity, the population LATE is 0.604 and the linear 2SLS converges to 0.55. The Senate incumbency effect is 7.4 percentage points. In the Korean War example, 2SLS gives 0.1702 (0.0459). The local `rdrobust` estimate, 2.37 (4.97), is uninformative, because the estimated local jump in veteran status is small relative to its standard error. The 2SLS first stage comes from linear fits over 12 quarters.
+In the simulation, OLS gives 1.3589, and 2SLS gives 0.9724 against a true 1. With a nonlinear instrument propensity, the population LATE is 0.604 and the linear 2SLS target is 0.555. The Senate incumbency effect is 7.4 percentage points. In the Korean War example, 2SLS gives 0.1702 (0.0459). The local `rdrobust` estimate, 2.37 (4.97), is uninformative, because the estimated local jump in veteran status is small relative to its standard error. The 2SLS first stage comes from linear fits over 12 quarters.

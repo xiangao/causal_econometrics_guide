@@ -57,7 +57,8 @@ audit_output <- function(records, text) {
   records
 }
 
-proof_audit <- function() {
+proof_audit <- function(workers = as.integer(Sys.getenv("BOOK_AUDIT_WORKERS", "4"))) {
+  stopifnot(length(workers) == 1L, is.finite(workers), workers >= 1L)
   old <- Sys.getenv("LEAN_NUM_THREADS", unset = NA_character_)
   on.exit(if (is.na(old)) Sys.unsetenv("LEAN_NUM_THREADS") else Sys.setenv(LEAN_NUM_THREADS=old))
   Sys.setenv(LEAN_NUM_THREADS = 1)
@@ -69,7 +70,7 @@ proof_audit <- function() {
     shards <- if (lib == "main") 4L else 1L
     jobs <- split(records, seq_len(nrow(records)) %% shards)
     run <- function(job) audit_output(job, lean_check(lib,job))
-    parts <- parallel::mclapply(jobs,run,mc.cores=shards)
+    parts <- parallel::mclapply(jobs,run,mc.cores=min(shards, workers))
     stopifnot(all(vapply(parts,is.data.frame,logical(1))))
     out <- do.call(rbind,parts)
     data.frame(library = lib, out[order(out$source,out$line),],row.names=NULL)

@@ -1,4 +1,5 @@
 import ProfileInference.BackdoorEquation
+import ProfileInference.Equations
 
 open MeasureTheory ProbabilityTheory Filter CausalEconometrics.Bootstrap CausalEconometrics.FrontDoor
 open scoped Topology
@@ -94,6 +95,44 @@ theorem fitted500 (h : Seeds P U) (r : Indices P R) (m : Model P (U 0))
     Intervals500 (repeated P 500) 2 (fittedDraw R U aipw b)
       (gaussianReal 0 ((1 + exp (1/2))/2).toNNReal) :=
   backdoor500 h r m (a.accuracy h r m)
+
+/-- Check the observed design and the sum of the five absolute mean scores.
+No independence of the fit and its resample is needed. -/
+def passes (κ : ℝ) (x : ℕ → Obs) (n : ℕ) (d : Coef) : Prop :=
+  Design x n κ ∧ loss x n d ≤ 1 / Real.sqrt n
+
+/-- A failed fit can return any measurable fallback. Only the probability
+of a failed check must vanish for each resample. -/
+theorem Solver.ofScoreCheck (meas : ∀ n, Measurable (d n)) {κ : ℝ} (pos : 0 < κ)
+    (rare : ∀ i, Tendsto (fun n => repeated P B
+      {z | ¬ passes κ (rows R U n z i) n (d n z i)}) atTop (𝓝 0)) :
+    Solver P R U d := by
+  refine ⟨meas,κ,pos,?_⟩
+  intro i
+  apply tendstoInMeasure_iff_dist.mpr
+  intro ε hε
+  apply tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds (rare i)
+    (Eventually.of_forall fun _ => bot_le)
+  filter_upwards [rootTolerance.eventually (gt_mem_nhds hε)] with n hn
+  apply measure_mono
+  intro z hz ok
+  have hs : 0 ≤ scale n := Real.sqrt_nonneg _
+  have hl : 0 ≤ loss (rows R U n z i) n (d n z i) :=
+    Finset.sum_nonneg fun _ _ => abs_nonneg _
+  simp only [Set.mem_ofPred_eq, Pi.zero_apply, Real.dist_eq, sub_zero, tolerance, if_pos ok.1,
+    abs_of_nonneg (mul_nonneg hs hl)] at hz
+  exact (not_lt.mpr (hz.trans (mul_le_mul_of_nonneg_left ok.2 hs))) hn
+
+/-- The score and design checks imply the fixed-500 percentile limit.
+This result does not assert that a deviance stopping rule passes them. -/
+theorem checked500 (h : Seeds P U) (r : Indices P R) (m : Model P (U 0))
+    {b : ℕ → World Ω 500 → Fin 500 → Coef} (meas : ∀ n, Measurable (b n))
+    {κ : ℝ} (pos : 0 < κ)
+    (rare : ∀ i, Tendsto (fun n => repeated P 500
+      {z | ¬ passes κ (rows R U n z i) n (b n z i)}) atTop (𝓝 0)) :
+    Intervals500 (repeated P 500) 2 (fittedDraw R U aipw b)
+      (gaussianReal 0 ((1 + exp (1/2))/2).toNNReal) :=
+  fitted500 h r m (Solver.ofScoreCheck meas pos rare)
 
 end
 end CausalEconometrics.Backdoor

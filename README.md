@@ -143,3 +143,7 @@ takes the PDF with it.
 > since Guggenberger's results are for linear models.
 
 > **2026-12-03:** Corrected the population target for partialling-out in Chapter 8, the Proposition 99 estimator comparisons in Chapter 12, probit tail calculations in Chapter 17, and the event-risk contrast in Chapter 19.
+
+## December 2026 proof review
+
+Chapter 14 separates the population PLIV benchmark from the fitted fixed-depth forest. Chapter 23 gives a sufficient score check for the bootstrap fits and states what remains conditional on solver accuracy. See the local [proof reader](lean/CausalEconometrics.html) for assumptions and numerical checks.

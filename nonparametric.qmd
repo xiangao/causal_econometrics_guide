@@ -52,7 +52,7 @@ If we have an estimator such that $$ \sqrt n (\hat \psi - \psi) = \sqrt n P_n(\p
 
 Then this estimator is $\sqrt n$ consistent and asymptotically normal; and $\phi$ is the influence function. The efficient influence function is the one with variance at the lower bound (similar to parametric case for Cramer-Rao lower bound).
 
-Unfortunately there is no universal formula for efficient influence function for every problem. We need to derive it for each problem. For example, ATE has an IF based estimator, but ATT needs a different formula; and LATE has a different formula too, etc. Deriving them is hard!
+We have to derive the efficient influence function for the particular parameter we are interested in. Say we have already done it for the ATE. Even if we use the same data and change the ATE to the ATT we need a different formula. For the LATE we need another one. Deriving these formulas can be difficult.
 
 Take the mean potential outcome under treatment, $\psi_1 = E \{ E(Y | X, A=1) \} = E[Y(1)]$ (the ATE is the difference $\psi_1 - \psi_0$ of the two arm means, and its EIF is the difference of the two arm-specific EIFs below). The efficient influence function for $\psi_1$ is $$\phi (Z; P) = \frac{A}{\pi (X)} \{ Y - \mu (X) \} + \mu(X) - \psi_1$$ {#eq-nonparametric-2} where $\pi (X) = P(A=1 | X)$ the propensity score model, $\mu (X) = E(Y |X, A=1)$, the outcome model.
 
@@ -64,9 +64,7 @@ In this estimator, both $\hat \mu$ and $\hat \pi$ can be done using any estimato
 
 ### Why the Plug-In Is Off {#sec-plug-in-bias}
 
-The bullets above claimed that the plug-in inherits the nuisance error at first
-order and that the augmentation term removes it. That is algebra, not a
-simulation finding, so it is worth doing before we run anything.
+Suppose we overpredict the outcome under treatment by the same amount for everyone. The plug-in average will be off by just that amount. Let’s see algebraically where this first-order error enters and how the augmentation removes it.
 
 Take $\psi_1 = E[\mu(X)]$ with $\mu(x) = E(Y \mid X = x, A = 1)$. The plug-in
 estimator is $\hat\psi_1^{\,\text{pi}} = P_n[\hat\mu(X)]$. Split its error into
@@ -118,9 +116,7 @@ on the target.
 
 ### Simulation Setup
 
-We compare the plug-in, AIPW, TMLE and DoubleML estimators on the same
-simulated data. We can compute the population ATE and the variance-weighted
-target of the partially linear regression from the data-generating process.
+We use the same simulated sample for the plug-in estimate, AIPW, TMLE and DoubleML. Since we know how we generated the sample, we can calculate the population ATE. We can also calculate the average weighted by the conditional variance of treatment. We will need this second number for the partially linear regression.
 
 We simulate $n = 1000$ people with four covariates: $w_1, w_2 \sim
 \text{Bernoulli}(0.5)$, $w_3 \sim U(0,4)$ and $w_4 \sim U(0,5)$, the last two
@@ -196,7 +192,7 @@ cat(sprintf("Realized-sample ATE (this draw): %.4f\n", True_Psi))
 cat(sprintf("Exact population ATE:           %.4f\n", pop_ate))
 ```
 
-The realized draw is 0.2100 and the population value is 0.2028. We use 0.2028 as the benchmark for estimators of the ATE.
+In this sample we get 0.2100. We would get a different number if we changed the seed. We use the population value, 0.2028, to judge the ATE estimates.
 
 All of them need estimates of the outcome regression $\mu$ and the propensity
 score $\pi$. We estimate both with the same super-learner library: MARS
@@ -371,7 +367,7 @@ The ATT minus the ATE is −0.0120 (paired SE 0.0060). The approximate 95% inter
 
 Targeted maximum likelihood estimation is due to van der Laan and Rubin [-@vanderlaan-rubin-2006]; van der Laan and Rose [-@vanderlaan-rose-2011] is the book-length treatment, and the source of the Super Learner used for the nuisance fits.
 
-TMLE is a variant of an IF-based estimator. It is also a doubly robust estimator. See Mark van der Laan and his coauthors for the recent development of TMLE.
+TMLE also uses the influence function and has the double robustness property. Mark van der Laan and his coauthors have developed this approach further.
 
 TMLE and `npcausal` target the same population ATE. We compare their estimates on this draw below.
 
@@ -397,25 +393,16 @@ scores divided by $\sqrt{1000}$ gives a standard error of 0.02980 and a
 `npcausal` gives 0.1943 on this draw. All three target the same ATE.
 Under the conditions for asymptotic efficiency, their first-order expansions agree.
 
-How often does the TMLE interval cover the population ATE of 0.202785?
-We repeated this design on 100 independent datasets of 1,000 observations
-(seeds 20261212 through 20261311), holding the learner seed at 1. The fitted
-interval covered the target 91 times. The exact 95% binomial interval for
-that coverage probability is 83.6% to 95.8%. On the same datasets, using
-the true outcome regressions and propensity in the augmented score gave
-96 intervals that covered the target. The five datasets on which coverage
-differed were all covered by the latter interval. The fitted interval’s
-coverage was 5 percentage points lower, with a paired Monte Carlo standard
-error of 2.19 percentage points.
+The interval contains 0.202785, the population ATE. How often will this happen if we repeat the simulation? We generated 100 independent samples, each with 1,000 observations. We used seeds 20261212 through 20261311 for generating the data and 1 throughout for the learner. We got 91 intervals containing the ATE. The exact 95% binomial interval for this probability is 83.6% to 95.8%. We then went back to the same 100 samples. Since we generated the data we could put the true outcome regressions and propensity into the augmented score. We got 96. In all five cases where we got different answers the fitted TMLE interval missed the ATE. The difference is 5 percentage points with a paired Monte Carlo standard error of 2.19 percentage points.
 
-Did fitting change coverage by moving the estimate or by changing the interval width? We can check both on the same simulated datasets because we know the generating regressions. Each cell counts how many of the 100 intervals contained the population ATE.
+There are two places where we used the fitted regressions. We used them to get the estimate and we used them again to get the standard error. We can change one at a time. Each entry below is the number of times we covered the ATE in the same 100 samples.
 
 | Interval center | Standard error using true regressions | Fitted standard error |
 |:---|---:|---:|
 | Estimate using true regressions | 96 | 92 |
 | Fitted TMLE | 94 | 91 |
 
-Starting from the interval that uses the true regressions throughout, changing only the center reduced coverage by two datasets. Changing only the standard error reduced it by four. The fitted standard error averaged 94.6% of its counterpart using the true regressions, taking the ratio within each dataset. Both changes mattered in these draws. The mixed intervals use information available only in the simulation.
+For example, the 94 in the first column uses the fitted TMLE estimate with the standard error calculated from the true regressions. We went from 96 to 94, a loss of two. If we change only the standard error we go from 96 to 92, a loss of four. In each sample we divided the fitted standard error by the one we got with the true regressions. The average of these ratios is 94.6%. Both parts made a difference here. Of course we could only do this calculation in a simulation.
 
 ## DoubleML
 

@@ -28,11 +28,7 @@ library(survminer)
 library(riskRegression)
 ```
 
-When the outcome is time-to-event, such as death, readmission, job exit, or
-machine failure, ordinary regression is not enough. Some observations are
-censored. We know the event had not happened by the end of follow-up, but we
-do not know the event time. Dropping those observations or treating the
-observed follow-up time as the event time creates bias.
+Suppose we are interested in the length of time between two hospital admissions. At the end of the study some patients haven’t been readmitted. For these patients we only know that the time to readmission is longer than the time we followed them. In other words, the observations are censored. If we use the follow-up time as the time to readmission or just leave these patients out we can get a biased estimate. We have the same problem with time to death, job exit and machine failure.
 
 I cover:
 
@@ -137,8 +133,7 @@ ggsurvplot(km_fit, data = df,
            legend.labs = c("Control", "Treatment"))
 ```
 
-The KM curve is descriptive. It is not enough for causal inference here
-because treatment is related to baseline covariates.
+The KM curves are descriptive. Since treatment depends on the baseline covariates here, we can’t interpret the difference as a causal effect.
 
 ## Cox proportional hazards with adjustment
 
@@ -237,16 +232,11 @@ cat(sprintf("RMST(tau=5) under control:   %.3f years\n", rmst_ctrl))
 cat(sprintf("Difference:                %.3f years\n", rmst_trt - rmst_ctrl))
 ```
 
-The unadjusted five-year restricted means are 4.351 years in the treated
-group and 4.147 in the control group. The difference is 0.203 years.
-Averaging over each group's own age and sex distribution in the generating
-model gives a population difference of 0.195 years. Using the same baseline
-population for both treatments gives 0.271 years. Age and sex both contribute
-to the gap. Sampling variation also affects the observed difference.
+The unadjusted five-year restricted means are 4.351 years for the treated and 4.147 for the controls. The difference before rounding is 0.203 years. Using each group’s own age and sex distribution in the simulation model we get a population difference of 0.195 years. Using the same baseline population twice we get 0.271. Both age and sex contribute to the difference. We also have sampling variation.
 
 ### Adjusted RMST via IPW
 
-We fit a propensity model for treatment given age and sex, form inverse-probability weights, and cap them at their pooled 99th percentile. We then integrate each weighted Kaplan–Meier curve to year 5.
+We estimate the probability of treatment given age and sex. We cap the resulting inverse-probability weights at the 99th percentile for the two groups together and take the area under each weighted Kaplan–Meier curve up to year 5.
 
 ```{r}
 #| label: rmst-ipw
@@ -262,7 +252,7 @@ km_ipw <- survfit(Surv(time, event) ~ trt, data = df, weights = ipw)
 print(km_ipw, rmean = tau)
 ```
 
-With capped weights the five-year restricted means are 4.397 years under treatment and 4.122 under control. The difference is 0.275 years, close to the population difference of 0.271. Using the uncapped weights gives 0.278 years. The printed weighted totals of 1,494 and 1,499 describe the pseudo-population. The actual treatment and control groups contain 461 and 1,039 people.
+Notice we only have 461 people in the treatment group and 1,039 in the control group. The 1,494 and 1,499 we see in the output are sums of weights. With the capped weights we get 4.397 and 4.122 years for the five-year restricted means, respectively. The difference is 0.275 years, very close to the population difference of 0.271. If we leave the weights alone we get 0.278.
 
 Why can the cap change the answer? Let $p_a$ be the probability of receiving
 arm $a$ given age and sex. With a cap $c$, the fraction of the original
@@ -272,11 +262,7 @@ $$
 p_a\min(1/p_a,c)=\min(1,cp_a).
 $$
 
-We normalize these fractions within each arm. In the unrounded model, the
-pooled population 99th percentile is about 4.9543. Integration gives a
-five-year gain of 0.26891 years at this cap and 0.27093 years without it.
-The cap reduces the contribution of low-risk profiles in the treated arm
-and high-risk profiles in the control arm.
+Normalize the fractions separately for treated and control. Working with the unrounded model we get about 4.9543 for the pooled population 99th percentile. In the treated group capping there gives less weight to low-risk profiles. In the controls it gives less to high-risk profiles. Integrating up to five years gives us a gain of 0.26891 years with the cap and 0.27093 without it.
 
 ## Inverse Probability of Censoring Weighting (IPCW)
 
@@ -415,12 +401,11 @@ the smallest standard error, 0.018 against 0.027 for the other two, because it
 leans entirely on the Cox model, which is correctly specified here. That is an efficiency gain that comes from an assumption, and AIPTW's wider interval is the
 price of not needing it.
 
-Agreement across these estimates is reassuring. Disagreement is a warning
-about model specification.
+We get some reassurance if the three estimates are close. Otherwise we need to check the model specifications.
 
 ## Hazard ratio vs RMST: which to report?
 
-For causal reporting, RMST is often easier to defend than the hazard ratio:
+In practice it’s often easier to justify the RMST difference as a causal effect than the hazard ratio.
 
 | Quantity | Pro | Con |
 |---|---|---|

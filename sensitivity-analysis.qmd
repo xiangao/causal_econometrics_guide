@@ -18,11 +18,7 @@ library(causaldata)
 library(broom)
 ```
 
-The previous chapters often treat identification as yes or no. Applied work
-is usually less clean. We may believe the adjustment set is good, but still
-worry about some remaining confounding. Sensitivity analysis asks a practical
-question: how strong would unmeasured confounding have to be to change the
-conclusion?
+In the last chapter we assumed the nine variables were sufficient to identify the effect of quitting. Say we left out one variable. We may still have a pretty good adjustment set. How strong does the association of this variable with quitting and weight change have to be to change our conclusion?
 
 > **Related reading**: An extended treatment of the Cinelli-Hazlett
 > robustness value and benchmark interpretations appears in the
@@ -85,7 +81,7 @@ cat(sprintf("\nAdjusted ACE estimate: %.3f kg  (SE = %.3f)\n",
             coef(ols)["qsmk"], summary(ols)$coefficients["qsmk", 2]))
 ```
 
-The adjusted estimate is 3.381 kg with a standard error of 0.441, larger than the unadjusted 2.54 kg. Adjustment moved the answer away from zero, not toward it. But the identification assumption requires that we have controlled for *all* relevant confounders. What if we missed one — say, a propensity to gain weight that also correlates with quitting decisions? Sensitivity analysis addresses this directly.
+We got 2.54 kg by taking the difference in means. Now we get 3.381 kg with a standard error of 0.441. Notice that controlling for the nine variables increased the difference. For a causal interpretation we have assumed that we controlled for *all* the relevant confounders. Suppose some people have a tendency to gain weight and this also affects their decision to quit. We would like to know how much difference leaving out this variable could make.
 
 ## Cinelli-Hazlett OVB bounds
 
@@ -150,9 +146,7 @@ would drive the estimate to zero is far outside this window.
 plot(sens, lim = 0.06, lim.y = 0.006, cex.label.text = 0.6)
 ```
 
-All six benchmark points sit below 0.05 on the treatment axis and below 0.005
-on the outcome axis, in the region where the adjusted estimate stays above
-3 kg. The contour that reaches zero is a long way out.
+Look at the six diamonds. We are below 0.05 for quitting and 0.005 for weight gain even if we triple the strength of either smoking variable. We still get more than 3 kg in all six cases. We would have to extend both axes quite a bit to see the contour for zero.
 
 ## E-values for risk ratios
 
@@ -216,19 +210,11 @@ factor equal to 1.218 gives $b=1.218/(2-1.218)$, or about 1.56. If
 $a\leq 1.218$, no finite $b$ suffices. The E-value for the lower confidence
 limit is about 1.53, the equal-strength benchmark for moving that limit to 1.
 
-The log-link model gives the same fitted risk ratio at every covariate
-profile because it includes no interactions with quitting. Averaging its
-predictions over the same participants under each smoking status therefore
-also gives 1.218. There is a limitation to interpreting these predictions
-as absolute risks. If we set everyone’s smoking status to quitting, the
-model predicts a probability above 1 for 192 of the 1,566 participants,
-with a maximum of 1.252. The robust standard error accounts for variance
-misspecification. It does not constrain the fitted risks to the unit interval.
+Suppose everybody quit. For 192 of the 1,566 people we get a predicted probability of gaining weight greater than 1. The largest is 1.252. So we have a problem interpreting some of the fitted values as probabilities. We used a robust standard error to allow for the wrong variance function. This does nothing to the fitted values. We do get 1.218 again when we divide the two average predictions. We used the same people twice. With a log link and no interactions with quitting, we multiply everybody’s prediction by 1.218 when we change the smoking status.
 
-An E-value much greater than 1 suggests the result is hard to explain by unmeasured confounding. An E-value close to 1 means a modest unmeasured confounder could overturn the conclusion. At 1.73 this result sits in between: we can ask whether a factor we missed could still be associated that strongly with both quitting and weight gain after we adjust for the nine baseline variables.
+If we got an E-value very close to 1, even a weak confounder could explain our result. A large E-value would require a strong confounder. Here we get 1.73, somewhere in between. The issue is whether there is a variable this strongly associated with both quitting and weight gain after we have already controlled for the nine baseline variables.
 
-The useful part of the E-value is that it is on the risk-ratio scale. It can
-be explained without specifying a model for the unobserved confounder.
+We can put both associations in terms of risk ratios without having to model the omitted factor.
 
 ## Rosenbaum bounds (matched estimators)
 
@@ -369,7 +355,7 @@ The exact one-sided tail reaches 0.05 at $\Gamma=1.5357$. The normal approximati
 
 At $\Gamma = 1.50$, one person in a pair could have 50% higher odds of quitting and the one-sided test would still reject at 5%. At $\Gamma = 1.75$, it no longer rejects under the worst assignment allowed by the model.
 
-The conventional calculation centers the assignment odds at one in every pair. Nearest-neighbor matching leaves some observed differences. The median ratio of the larger fitted treatment odds to the smaller is 1.001, but the maximum is 4.56. Three pairs exceed 1.5357 on fitted odds alone. Thus interpreting the whole allowance as hidden bias requires an assumption about residual imbalance in the observed covariates.
+Pick a pair and divide the larger fitted odds of quitting by the smaller. We start at one for every pair in the conventional calculation. In the nearest-neighbor matches we get a median of 1.001 and a maximum of 4.56. Three pairs already exceed 1.5357 before we bring in anything unobserved. To interpret the full allowance as hidden bias we would have to assume that what still differs within the pair on the measured covariates makes no difference to the odds.
 
 As a diagnostic, take the fitted odds ratio as the baseline within each pair. Under the sharp null the outcomes are fixed, so orient the ratio toward the member with the larger outcome. Allow hidden bias to multiply that ratio by up to $\Gamma$. Conditional on one quitter per pair and independent assignments before conditioning, baseline odds $o$ then give an upper sign probability $\Gamma o/(1+\Gamma o)$.
 
@@ -382,17 +368,14 @@ uniroot(function(g) exact_tail(g, positive_odds) - 0.05,
         c(1.4, 1.7), tol = 1e-8)$root
 ```
 
-The crossing moves to 1.5481 under this working assignment model. This calculation treats the estimated propensity scores as fixed. The conventional matched-pair result above uses the original assignment model.
+In the original calculation we started each pair at even odds and got 1.5357. Starting at the fitted odds we get 1.5481. We use this second calculation as a check, treating the fitted propensity scores as fixed.
 
 ## The marginal sensitivity model (weighting estimators)
 
 The model below is Tan's [-@tan-2006-distributional], in the form used by
 @zhao-small-bhattacharya-2019. The sharp bounds are those of @dorn-guo-2023.
 
-Rosenbaum's model compares the two units of a matched pair. Weighting
-estimators have no pairs. They weight each unit by the inverse of its
-estimated propensity score, so the natural bound compares each unit's true
-propensity with that score.
+Take a quitter in our sample. In Rosenbaum’s calculation we compared this person with a continuing smoker in the same pair. In IPW we don’t have a pair. We have a fitted probability of quitting given the observed covariates. For this same person we can compare the odds based on this probability with the odds we would get if we knew the omitted variable too.
 
 Let $Z$ be the treatment indicator, $X$ the observed covariates and $U$ an
 unobserved confounder. The nominal propensity score $e(x) = P(Z = 1 \mid X = x)$
@@ -547,7 +530,7 @@ cat(sprintf("Largest Lambda on the grid with the 95%% CI above zero: %.1f\n",
 
 At $\Lambda = 1$ both bounds equal the IPW estimate, 3.339 kg, with a bootstrap interval from 2.354 to 4.320 kg. The bounds widen quickly. At $\Lambda = 1.5$ the sharp bounds run from 1.035 to 5.725 kg and the lower end of the interval is 0.178 kg. At $\Lambda = 1.6$ the lower end is $-0.157$ kg. At $\Lambda = 1.6$, the estimated lower bound is still 0.681 kg. Its sampling uncertainty is large enough that the 95% interval includes zero. The estimated bounds themselves first include zero at $\Lambda = 1.9$ on this grid. The sharp point bounds stay above zero up to $\Lambda = 1.8$, the ZSB bounds only up to 1.7. The quantile-balancing bounds are narrower at every $\Lambda > 1$ on this grid; at $\Lambda = 2$ they are 7.961 kg wide against 8.672 kg.
 
-How much does the crossing depend on the bootstrap interval? We can use the same resamples to construct a basic bootstrap interval. For each estimated bound we reverse the bootstrap estimation errors around the point estimate. The lower endpoint uses the upper tail of the resampled lower bound, and the upper endpoint uses the lower tail of the resampled upper bound.
+We can go back to 1.5 and use a basic bootstrap interval to see if we still exclude zero. Suppose the 97.5th percentile of the resampled lower bounds is half a kilogram above our estimated lower bound. We go half a kilogram below it for the lower endpoint. That is, we subtract the percentile from twice the estimate. We do the same for the upper bound using the 2.5th percentile. We use the same bootstrap samples for both intervals.
 
 ```{r basic-bound-crossing}
 basic_lower <- 2 * msm_table$qb_lower - apply(boot[1, , ], 1, quantile, 0.975)
@@ -579,9 +562,7 @@ The four analyses do not share a scale. $\Gamma$ and $\Lambda$ bound odds ratios
 
 The bounding tradition here starts with Manski [-@manski-1990-bounds]; Lee [-@lee-2009-bounds] gives the treatment-selection bounds used in applied work.
 
-When sensitivity analysis shows the point estimate is fragile, partial
-identification is often the next step. Instead of one estimate, report bounds
-under weaker assumptions.
+If we are not comfortable with the assumption we used to get a point estimate, we can ask how large or how small the effect can be without this assumption. This is the idea of partial identification. For example, we may only know the range of each missing potential outcome. We can use the two ends of the range to get bounds on the average effect.
 
 The Manski (1990) "no-assumption" bounds say:
 

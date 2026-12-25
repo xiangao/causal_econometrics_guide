@@ -74,9 +74,7 @@ plot_ig <- function(g, main="", layout=NULL) {
 }
 ```
 
-The previous chapter assumed all causally relevant variables were observed.
-That is a strong assumption. In economics, ability, demand shocks, and peer
-effects are often unobserved.
+In the last chapter we assumed we had observed all the causally relevant variables. In economics we often have no measure of ability, a demand shock or a peer effect.
 
 When latent confounders exist, PC and GES can give the wrong graph. Here I
 use `pcalg` algorithms designed for latent variables.
@@ -85,9 +83,7 @@ use `pcalg` algorithms designed for latent variables.
 
 Suppose the true graph is $X \leftarrow U \rightarrow Y$ where $U$ is unobserved. In the observed data, $X$ and $Y$ are marginally correlated (through $U$) and no observed conditioning set separates them. PC will incorrectly draw an edge $X - Y$ and may orient it as $X \to Y$ or $X \leftarrow Y$, neither of which exists in the truth.
 
-With even one hidden common cause, the conditional independences among
-observed variables may not correspond to any DAG on the observed variables
-alone. We need a MAG/PAG representation.
+Leave out just one common cause and we may be unable to draw any DAG on the remaining variables that gives us the right conditional independences. We use a MAG and a PAG to handle this case.
 
 ## Maximal Ancestral Graphs and PAGs
 
@@ -97,9 +93,7 @@ With latent variables, the appropriate representation is a **Maximal Ancestral G
 - $X \leftrightarrow Y$: $X$ and $Y$ have a common hidden ancestor (hidden confounder)
 - No edge: $X \perp\!\!\!\perp Y \mid Z$ for some $Z \subseteq \mathbf{O} \setminus \{X, Y\}$
 
-The MAG over observed variables summarizes the causal and confounding
-relationships visible in the observed data without naming the latent
-variables.
+We draw the MAG on the variables we see. It records what we can tell about causation and confounding among them. We need never give the missing variables names.
 
 Just as DAGs have Markov equivalence classes represented by CPDAGs, MAGs have equivalence classes represented by **Partial Ancestral Graphs (PAGs)**. In a PAG, the mark $\circ$ on an edge endpoint means "could be arrowhead or tail in some member of the equivalence class."
 
@@ -144,9 +138,7 @@ The other structural equations are unchanged.
 The algorithms below see a $2000 \times 6$ matrix; the full
 8-column matrix is kept only to construct the truth.
 
-The aim is to see what latent confounding costs. The previous chapter's PC
-reached a skeleton F1 of 0.952 with all eight variables observed. Nothing about
-the DGP changes here except which columns we are allowed to look at.
+In the last chapter we got a skeleton F1 of 0.952 with PC using all eight variables. We’ll use the same data-generating process and hide two variables to see the effect of latent confounding.
 
 ```{r}
 set.seed(2025)
@@ -268,9 +260,7 @@ par(op)
 
 ## FCI Algorithm
 
-FCI is the extension of PC for latent variables. It starts from a complete
-graph, removes edges with CI tests, and then uses orientation rules that can
-produce bidirected edges for hidden common causes.
+FCI starts much as PC did. We join every pair, then use the CI tests to take edges out. In orienting what is left we can now put an arrowhead at both ends of an edge to allow for a hidden common cause.
 
 **How FCI extends PC:**
 
@@ -279,8 +269,7 @@ produce bidirected edges for hidden common causes.
 3. **Phase 3 (Possible-D-SEP pruning):** For each remaining edge $X - Y$, compute the **Possible-D-SEP** sets and run *additional* CI tests conditioning on their subsets, removing further edges. With latent variables, two non-adjacent nodes need not be separable by a subset of their neighbors — this stage is what makes FCI's skeleton differ from PC's, and it is the expensive part (the number of subsets can grow exponentially). Colliders are then re-oriented on the pruned skeleton.
 4. **Phase 4 (rule propagation):** Apply the 10 orientation rules of @zhang-2008-orientation-rules (as implemented in `pcalg`) that propagate known marks without creating contradictions, including rules that can produce definite $\to$ and $\leftrightarrow$ edges. These rules perform no CI tests and are computationally cheap.
 
-The extra marks let FCI say what is known and what remains uncertain, but the
-output is harder to read than a DAG.
+With the additional marks we can show which directions are identified and which are uncertain. The graph is also harder to read than a DAG.
 
 ```{r}
 make_counted_ci <- function(suff_stat) {
@@ -363,9 +352,7 @@ In practice for economic research: focus first on $\leftrightarrow$ edges. Under
 2. **Collider check:** before orienting an unshielded triple as a collider, RFCI runs *additional* CI tests to verify the orientation — a modest extra cost that restores soundness without the Possible-D-SEP stage.
 3. RFCI reports an RFCI-PAG, including the endpoint marks its search can establish under the maintained assumptions. It can retain adjacencies that the more extensive FCI search would remove.
 
-In practice, the skeleton is often the main output: it tells us which pairs
-need substantive attention. Full PAG orientations are useful, but they are
-harder to defend.
+I would usually start with the skeleton. It tells us which pairs we need to think about. We can learn more from the orientations in the PAG if we are prepared to defend them.
 
 ```{r}
 ci_rfci    <- make_counted_ci(suff_obs)
@@ -379,7 +366,7 @@ ig_rfci    <- pag_to_ig(rfci_fit@amat, obs_labels)
 sprintf("RFCI:   skeleton F1 = %.3f   CI tests = %d", f1_rfci_v, ci_tests_rfci)
 ```
 
-The two fitted skeletons have the same edges in this draw and both score 0.824. FCI runs 165 conditional-independence tests and RFCI runs 138, a net reduction of 27 tests (16%). Both algorithms perform tests outside the common initial search, so these totals do not count the Possible-D-SEP tests separately.
+We get exactly the same edges and a skeleton F1 of 0.824 in both cases. FCI uses 165 conditional independence tests and RFCI uses 138. We save 27 tests (16%). Since both algorithms do additional tests after the common initial search, this difference doesn’t give us the number of Possible-D-SEP tests.
 
 **Comparing the fitted endpoint marks**
 
@@ -400,8 +387,7 @@ kable(data.frame(
 ), row.names = FALSE)
 ```
 
-The two algorithms tie on skeleton recovery and RFCI is cheaper. One dataset is
-not enough to conclude that, which is what the Monte Carlo below is for.
+For this sample RFCI gives us the same skeleton with fewer tests. We’ll see if this is generally the case in the following simulation.
 
 ```{r}
 #| label: fig-latent-skeletons
@@ -417,9 +403,7 @@ par(op)
 
 ## Monte Carlo Evaluation
 
-We repeat the whole exercise 100 times, drawing a fresh random DAG each time
-and choosing a fresh pair of nodes to hide, so the results do not depend on one
-graph or one unlucky choice of which variables are unobserved.
+We repeat the simulation 100 times. Each time we generate a new random DAG and choose two variables to hide. This way the comparison doesn’t depend on a particular graph or a particular choice of unobserved variables.
 
 ```{r}
 #| cache: true
@@ -466,16 +450,9 @@ kable(mc_summary,
       row.names = FALSE)
 ```
 
-Averaged over 100 replications, FCI gets a skeleton F1 of 0.938 and RFCI 0.943,
-while FCI uses 150.5 CI tests and RFCI 102.7. Comparing the two methods
-on the same draws, their skeleton scores tied 91 times. RFCI scored higher
-eight times and lower once. Its mean advantage was 0.00568 in skeleton F1,
-with a paired Monte Carlo standard error of 0.00233. Both methods scored
-0.824 on the single dataset above.
+We get an average skeleton F1 of 0.938 for FCI and 0.943 for RFCI. The average numbers of CI tests are 150.5 and 102.7 respectively. In the above example we got 0.824 in both cases. In 91 of the 100 replications the two scores are identical. RFCI does better eight times and worse once. The average paired difference in favour of RFCI is 0.00568 with a Monte Carlo standard error of 0.00233.
 
-RFCI used 32% fewer tests on average in this design. It skips FCI’s
-Possible-D-SEP stage and can retain extra edges in the population. The
-finite-sample comparison depends on the graph distribution and sample size.
+We saved 32% of the tests on average here. By skipping Possible-D-SEP we risk keeping extra edges even in the population. What we get in a finite sample depends on how we draw the graphs and how large a sample we take.
 
 ```{r}
 #| label: fig-latent-mc
@@ -496,9 +473,7 @@ ggplot(mc_long, aes(x = ci, fill = method)) +
   theme_minimal()
 ```
 
-The two histograms overlap, which is the point of the figure's caption: RFCI is
-usually but not always cheaper, because its extra collider-verification tests
-can outweigh the Possible-D-SEP saving on sparse draws.
+Notice the overlap in the two histograms. RFCI usually uses fewer tests. For a sparse graph the additional collider checks can take more tests than we save by skipping Possible-D-SEP.
 
 ## Summary
 
@@ -510,8 +485,7 @@ can outweigh the Possible-D-SEP saving on sparse draws.
 | Orientation coverage | full | full (under faithfulness) | partial (conservative) |
 | CI cost | PC: PC's cost; GES: none | skeleton + Possible-D-SEP tests | skeleton only (no Possible-D-SEP) |
 
-FCI and RFCI serve different purposes. Use FCI when orientations matter. Use
-RFCI when the goal is a faster skeleton screen.
+I would use FCI if I needed the orientations and RFCI for a quick look at the skeleton.
 
 ### Practical decision guide
 
@@ -534,22 +508,20 @@ RFCI when the goal is a faster skeleton screen.
 
 ### From discovery to estimation
 
-Causal discovery is a first step, not a final answer. A reasonable workflow
-is:
+After we estimate the graph we still have to identify and estimate the effect of interest. We can proceed as follows.
 
 1. Run FCI or RFCI to estimate adjacencies and endpoint marks. Record which endpoints remain ambiguous.
 2. **Refine** — apply temporal ordering, institutional knowledge, and exclusion restrictions to orient remaining edges
 3. **Identify** — check whether the effect of interest is identified given the refined graph (backdoor, front-door, ID algorithm)
 4. **Estimate** — use TMLE, AIPW, or the estimators in earlier chapters
 
-Causal discovery narrows the space of possible structures. Domain knowledge
-still does the hard work.
+We have fewer graphs to consider. We still need to know something about the subject to choose among them.
 
 **Going further: orientation in the latent case**
 
 FCI's PAG output distinguishes invariant tails and arrowheads: ancestral relations that hold in every MAG in the class ($\to$), edges bidirected in every MAG and so attributable to a latent path ($\leftrightarrow$), and endpoints the data cannot orient ($\circ$). All three readings are conditional on the maintained discovery assumptions. The PAG can be combined with background knowledge such as temporal ordering to further orient edges before estimation.
 
-For the six observed variables in our simulation we can check each circle directly. Keep the ten adjacencies and try both directions and a bidirected edge for each pair. Discard graphs with an arrowhead at an ancestor of the other endpoint. Keep only graphs that agree with the generating DAG on all 240 observed separation queries. This leaves 722 maximal ancestral graphs under the no-selection assumption. All agree on six arrowheads. The other fourteen endpoints vary.
+For the six observed variables we can check the circles directly. We keep the ten adjacencies and try both directions and a bidirected edge for each pair. We exclude any graph with an arrowhead at an ancestor of the other endpoint. We then compare the answers to all 240 separation questions with those from the generating DAG. Assuming no selection, we have 722 maximal ancestral graphs giving the same answers. All agree on six arrowheads. The other fourteen endpoints vary.
 
 Suppose we also know that $X_2$ precedes $X_4$. This leaves 196 graphs. In every one $X_4$ is an ancestor of $X_5$, $X_7$ and $X_8$. To see why, consider $X_2$ and $X_7$. Conditioning on $X_4$ separates them. The time restriction forces an arrowhead at $X_4$ on the $X_2$–$X_4$ edge. Another head at $X_4$ on the $X_4$–$X_7$ edge would make $X_4$ a collider. Conditioning on it would open the path. So the mark toward $X_7$ must be a tail at $X_4$.
 
@@ -557,8 +529,7 @@ Now drop that restriction and suppose only that $X_7$ precedes $X_8$. Of the 532
 
 ## How Much Does Causal Discovery Help in Economics?
 
-Recovering the MAG skeleton is still far from recovering the full DAG. Much
-is still missing:
+Even if we recover the MAG skeleton exactly we still don’t have the full DAG.
 
 | What is recovered | What is still missing |
 |---|---|
@@ -579,6 +550,4 @@ To study the effect of $X$ on $Y$, we can first ask whether a single adjustment 
 
 4. **Hypothesis generation when theory is silent.** For new economic phenomena — platform markets, fintech, peer effects in novel settings — where theory does not give a strong causal ordering, discovery algorithms generate hypotheses worth investigating with better-powered research designs.
 
-Causal discovery is a complement to IV, RD, DiD, and synthetic control, not a
-substitute. It is most useful early in a project, as a diagnostic and
-hypothesis-generating tool.
+I would use discovery early in an economics project to suggest hypotheses and check the graph I had in mind. We still need to make the case for IV, RD, DiD or synthetic control if that is how we propose to estimate the effect.

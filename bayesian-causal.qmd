@@ -249,10 +249,7 @@ if (is.null(bcf_fit$tau)) {
 unlink(c(tmp_in, tmp_out))
 ```
 
-The propensity score enters BCF as data, so we fit it first by logistic
-regression on all five covariates. BCF then runs 1000 draws after 200 burn-in
-on one chain. We extract the posterior treatment effects and summarise them the
-same way as for BART:
+Before running BCF we need to give it a propensity score. We estimate a logit with all five covariates and use the predicted probabilities. We run one chain and save 1000 draws after 200 burn-in iterations. We take the treatment effect out of each draw and summarize it the same way as for BART.
 
 ```{r}
 #| label: bcf-summary
@@ -317,7 +314,7 @@ the baseline. In this DGP the baseline is nearly flat --- $Y(0) = 0.5X_2 +
 the effect, and the two methods have less to separate them than they would with
 a strong, treatment-correlated baseline.
 
-How often does an entire posterior draw lie inside all 2,000 pointwise intervals? We check this directly. To construct a simultaneous band on the observed profiles, we center each draw and divide by the posterior standard deviation at each profile. We take the largest absolute standardized deviation in each draw, then use the 95th percentile of those maxima as a common multiplier.
+In the first draw we have 2,000 numbers, one effect for each person’s covariates. How many posterior standard deviations do we have to go on either side of the posterior mean to include all 2,000? We subtract the mean and divide by the standard deviation at each profile. We take absolute values and keep the largest one. We do the same for the second draw, etc. For a simultaneous band we use the 95th percentile of these maxima as the common multiplier.
 
 ```{r simultaneous-profile-bands}
 band_summary <- function(draws, truth) {
@@ -338,7 +335,7 @@ knitr::kable(rbind(BART=band_summary(tau_post,tau),
                    BCF=band_summary(tau_post_bcf,tau)), digits=3)
 ```
 
-Of the 1,000 saved draws, only 2 BART draws and 3 BCF draws lie inside their pointwise ribbons at every profile. Each simultaneous band contains 950 whole draws and includes the simulated truth at all 2,000 profiles. The 950 is a consequence of calibrating the band on these draws. Inclusion of the truth describes this simulated dataset.
+For BART we find only 2 draws out of 1,000 that fit inside all the pointwise intervals. For BCF we find 3. We get 950 complete draws in each simultaneous band. Of course we used the very same draws to calculate the multiplier, so we knew we would get 950. We also know the true effects in this simulation. Both bands include all 2,000 of them in this sample.
 
 How much larger is the average effect for people with $X_1>0.5$? We fix the two groups using their observed covariates. Within each posterior draw we take the difference between the two group averages. This retains the dependence between predictions for different people under the same fitted surface.
 
@@ -365,7 +362,7 @@ $$
 V_{\mathrm{total}} = p(1-p)g^2 + pV_H + (1-p)V_L.
 $$
 
-The last two terms measure how much the fitted effects still vary among people in the same group.
+Within either group we still have variation in the fitted effects. This is what the last two terms measure.
 
 ```{r group-effect-variation}
 group_fraction <- function(draws) {
@@ -405,10 +402,7 @@ makes the posterior stable across renders.
 | Small sample, weak identification | Effects are well-identified |
 | Want posterior intervals for conditional effects | Existing frequentist toolkit is sufficient |
 
-Bayesian methods are most useful when the posterior itself will be used:
-for treatment decisions by covariate profile, policy values, or hierarchical models.
-If the target is just a well-identified ATE in a large sample, the
-frequentist methods in earlier chapters are often simpler.
+Say we are interested in the value of a particular treatment policy. We can calculate it for each draw just as we did for the ATE. We may also use the posterior to decide whom to treat given the covariates, or in a hierarchical model. If we are interested only in a well-identified ATE and have a large sample, the frequentist methods we discussed earlier are usually simpler.
 
 ## Practical guidance
 

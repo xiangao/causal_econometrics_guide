@@ -299,9 +299,7 @@ table(did_data$first_treat)
 The counts are observations, six per unit: 1,572 never-treated, 714 in the 2004
 cohort, 498 in 2005, 216 in 2006.
 
-Because the true effects are in the data, we can compute the target before
-estimating it. Grouping the true effects by cohort and year gives the true ATT
-in each cohort-year cell.
+Since we simulated the data we know the treatment effect for each unit. Averaging these effects by cohort and year gives us the true ATT in each cell.
 
 ```{r did9, warning=FALSE, cache=TRUE, message=FALSE, echo=TRUE}
 did_data <- did_data %>%
@@ -358,18 +356,16 @@ emfx(mod)
 ```
 
 ETWFE gives 3.67 with a standard error of 0.172 and a 95% interval of
-$[3.33, 4.01]$, against a true 3.677. It recovers the ATT to three decimals.
+$[3.33, 4.01]$, against a true 3.677. The estimate is close to the ATT in this sample.
 
-The same holds for the disaggregations. By time since treatment:
+We can also group the cells by time since treatment started.
 
 ```{r did20, warning=FALSE, cache=TRUE, message=FALSE, echo=TRUE}
 mod_es = emfx(mod, type = "event")
 mod_es
 ```
 
-Estimated 3.11, 4.02 and 4.21 at event times 0, 1 and 2, against true values of
-3.11, 3.81 and 4.58. Every interval covers its truth, and the estimates
-reproduce the growth in the effect with exposure.
+At event times 0, 1 and 2 we get 3.11, 4.02 and 4.21. The true effects are 3.11, 3.81 and 4.58. We recover the increase with time in treatment and all three intervals cover.
 
 And by calendar year:
 
@@ -378,14 +374,9 @@ mod_es2 = emfx(mod, type = "calendar")
 mod_es2
 ```
 
-Estimated 3.51, 3.73 and 3.70 in 2004, 2005 and 2006, against true values of
-3.76, 3.49 and 3.80. Again all three intervals cover.
+In 2004, 2005 and 2006 we get 3.51, 3.73 and 3.70. The true effects are 3.76, 3.49 and 3.80. Again all three intervals cover.
 
-Note that the calendar profile is nearly flat while the event-time profile
-rises. There is no contradiction: later calendar years mix an older cohort with
-large accumulated effects and a newly treated cohort with small ones, and the
-two movements offset. This is why the aggregation has to be chosen to match the
-question being asked.
+Notice that the estimates by calendar year are almost flat. To get the true effect of 3.80 in 2006 we take a weighted average of 4.58 for the 2004 cohort, 3.52 for the 2005 cohort and 1.85 for the new cohort. We use the number of units in each cohort as weights. The smaller effects for the new entrants offset the increases for the earlier cohorts. If we are interested in how the effect varies with exposure, we should group by time since treatment.
 
 ## Nonlinear ETWFE: Count and Binary Outcomes
 
@@ -430,7 +421,7 @@ $E[\mu_{it}(0) \mid \text{treated}] \times (\exp(0.4)-1)$, and the mean
 untreated count among treated observations is 7.649, so the true ATT is
 $7.649 \times 0.4918 = 3.762$ counts.
 
-The table below reports mean counts by cohort and treatment status.
+Let’s look at the mean count for each cohort before and after treatment.
 
 ```{r did_pois0, warning=FALSE, cache=TRUE, message=FALSE, echo=TRUE}
 library(tidyverse)
@@ -458,11 +449,7 @@ df_count %>%
   summarise(mean_count = mean(count), .groups = "drop")
 ```
 
-The never-treated group averages 6.15 counts. Treated cohorts average 3.72,
-4.29 and 4.80 before treatment and 10.7, 11.5 and 13.2 after. The pre-treatment
-means look low only because they are drawn from earlier periods, and the time
-trend adds 0.2 to the log mean each period. This is exactly the comparison that
-a raw before-after difference would get wrong.
+Take the first cohort. Its mean count goes from 3.72 to 10.7. For the next two cohorts we go from 4.29 to 11.5 and from 4.80 to 13.2. Even the 6.15 for the never-treated group looks high compared with the three starting values. But we used all the periods for that group and only the early periods for the starting values. Each period adds 0.2 to the log mean even without treatment. A before-after comparison would count some of that increase as an effect.
 
 ### Poisson ETWFE
 
@@ -512,7 +499,7 @@ ggplot(mod_pois_es, aes(x = event, y = estimate, ymin = conf.low, ymax = conf.hi
   )
 ```
 
-Pre-treatment estimates are close to zero, confirming parallel trends on the log scale holds in the simulation. The post-treatment points rise with event time, which is the count-scale consequence of a constant log-scale effect applied to a growing baseline, not evidence of a growing treatment effect.
+We built parallel trends on the log scale into the simulation and get estimates close to zero before treatment. Why do we see larger count effects the longer a cohort has been treated? The same percentage increase adds more counts to a larger base. We held the effect on the log scale fixed.
 
 ### Comparison: linear ETWFE on log(count + 1)
 
@@ -665,7 +652,7 @@ deployed docs at <https://xiangao.github.io/tvhte/> and
 
 ## Synthetic Control
 
-DiD relies on the treated group’s unobserved post-treatment path without treatment. Pre-treatment observations can reveal earlier trend differences. Justifying the post-treatment comparison also requires evidence about the timing of other changes that could affect the groups differently.
+How would cigarette sales in California have changed after Proposition 99 had it never passed? For DiD we need a comparison group that gives us that missing trend. We can check whether sales moved together before the law. We also have to ask what else happened around the time it passed and whether those changes affected California and the other states differently.
 
 The idea of @abadie-diamond-hainmueller-2010 is to construct a control unit, out of many control units (donor pool), which is a weighted average of all donor units, that then hopefully is very close to the treated unit in terms of outcome, in the pre-treatment periods. This works pretty well in practice, when you have a somewhat large donor pool. Of course there is still no test for post-treatment period, but for pre-treatment periods, usually it can get almost identical trend as the treated unit. This was designed for single treated unit at the beginning, but got extended to multiple treated units later on.
 
@@ -685,7 +672,7 @@ SDiD:
 
 $$ \small (\hat \tau^{sdid}, \hat \mu, \hat \alpha, \hat \beta) = \underset{\tau, \mu, \alpha, \beta}{argmin} { \Sigma_{i=1}^N \Sigma_{t=1}^T \hat \omega_i^{sdid} \hat \lambda_t^{sdid} (Y_{it} - \mu - \alpha_i - \beta_t - W_{it} \tau)^2}$$ {#eq-did-18}
 
-SDiD sets another weight in addition to SC weights, which changes over time. The SC weights are trying to construct a control unit that is close to the treated unit; the SDiD weights are trying to put more weights on pre-treatment periods that are more similar to post-treatment periods.
+In synthetic DiD we also weight the time periods. For example, we weight the control states to approximate California before the law. We weight the earlier years to approximate the later years in the control states.
 
 ### Example: California Proposition 99
 
@@ -745,8 +732,7 @@ pre-periods out of 19. Both are the point of the method --- weight the donors
 and the pre-periods that resemble the target --- and both are the reason the
 inference is hard.
 
-Running the same panel through all three estimators shows what the weighting
-does:
+We use the same states and years for all three estimators to see the effect of weighting.
 
 ```{r did15, warning=FALSE, cache=TRUE, message=FALSE, echo=TRUE}
 tau.sc   = sc_estimate(setup$Y, setup$N0, setup$T0)
@@ -798,6 +784,6 @@ not, which is the visual counterpart to its larger estimate.
 
 ## Summary
 
-DiD replaces unconfoundedness with parallel trends and no anticipation. The untreated trend of the treated group is taken from the control group. With staggered timing, a single TWFE coefficient averages over comparisons that can use already-treated units as controls. ETWFE fixes this by giving each cohort its own effect in each period and then aggregating. A count outcome calls for the Poisson version, which assumes parallel trends on the log scale. Spillovers, persistent outcomes and a failure of parallel trends each need their own tools: interference-robust DiD, dynamic panels, and synthetic control or synthetic DiD.
+In DiD we assume parallel trends and no anticipation in place of unconfoundedness. We use the trend in the control group to estimate how the treated group would have changed without treatment. With staggered adoption TWFE can use already treated units as controls. In ETWFE we estimate the effects separately by cohort and period and then average them. For counts we used Poisson ETWFE and assumed parallel trends on the log scale. With spillovers we need to allow for interference in DiD. With persistent outcomes we can use a dynamic panel. If trends differ we can try synthetic control or synthetic DiD.
 
 On the minimum-wage data, ETWFE gives an ATT of $-0.0506$ (0.0125). On Wooldridge's simulated panel it returns 3.67 against a true 3.677. For Proposition 99, DiD, synthetic control and synthetic DiD give $-27.35$, $-19.62$ and $-15.60$. The largest gap is 11.75 packs per capita. The placebo standard error of 8.37 quantifies uncertainty in the synthetic DiD estimate alone.

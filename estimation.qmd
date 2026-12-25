@@ -13,15 +13,15 @@ suppressPackageStartupMessages({
 })
 ```
 
-Once the causal effect is identified, we need an estimator. This chapter covers four: regression adjustment (RA), inverse probability weighting (IPW), augmented IPW (AIPW), and inverse-probability-weighted regression adjustment (IPWRA).
+Suppose we are interested in the effect of participating in a 401(k) plan on net financial assets. For the ATT we need to estimate what participants would have had on average had they stayed out. We use this example for regression adjustment (RA) and inverse probability weighting (IPW). In the birth-weight example we combine the two methods in augmented IPW (AIPW) and inverse-probability-weighted regression adjustment (IPWRA).
 
 ## Experimental Data
 
 Under complete random assignment with a common treatment probability, treatment is independent of the potential outcomes. With consistency and no interference, the treated and untreated groups represent the same population in expectation. The difference in means estimates the ATE: $$\hat\tau=\bar Y_1-\bar Y_0.$$ {#eq-estimation-1}
 
-If assignment probabilities differ by stratum, we can estimate a difference within each stratum and average using its population share.
+If assignment probabilities differ by stratum, we take the difference in means within each stratum and weight it by the population share of the stratum.
 
-When effects vary, the realized average effect among assigned participants can differ from the realized average among controls. Covariate adjustment can also change the estimate in a given sample. We use standard errors appropriate to the assignment scheme, including its strata or clusters when applicable.
+If the effect varies across individuals, the average effect for those assigned to treatment can differ from the average effect for the controls in a particular sample. Adjusting for covariates can also change the estimate. We account for the randomization scheme, including any strata or clusters, in calculating the standard error.
 
 ## Adjustment Formula
 
@@ -87,9 +87,7 @@ household income `inc` and the reference person's `age`. Whether those two
 covariates suffice for unconfoundedness is doubtful, and the point here is the
 mechanics of the estimator rather than the substantive effect.
 
-We de-mean income and age at their treated-group means, then regress net
-financial assets on participation, the two de-meaned covariates, and their
-interactions with participation.
+Notice that in calculating mean income and age we use the 2,594 participating households only. We subtract these means for all 9,915 households. The dependent variable is net financial assets. We regress it on participation, demeaned income and age and their interactions with participation.
 
 ```{r ra1, warning=FALSE, cache=TRUE, message=FALSE, echo=TRUE}
 data(pension)
@@ -110,7 +108,7 @@ hc2_se <- sqrt(sandwich::vcovHC(lm_ra, type = 'HC2')['p401', 'p401'])
 
 The coefficient on `p401` is the fitted contrast averaged over the participating households, about \$14,160. Interpreting it as the ATT requires overlap, a correct model for the untreated mean, and no remaining confounding after conditioning on income and age. Centering at the whole-sample means instead gives the fitted contrast averaged over all households.
 
-The standard error of \$1,397 in the regression summary treats the observed covariates as fixed and assumes constant residual variance. Keeping those covariates fixed but allowing residual variance to differ across households gives an HC2 standard error of \$`r format(round(hc2_se), big.mark=",")`. To include sampling variation in the participant means, we resample households and recompute the contrast. In each draw the treated regression has an intercept, so its average fitted value among participants equals their observed mean. We only need to refit the control regression and predict for the resampled participants.
+In the regression output we get a standard error of \$1,397. We have assumed homoscedasticity. If we relax this assumption we get \$`r format(round(hc2_se), big.mark=",")` with HC2. In both cases we treat the covariates as fixed. But if we draw another sample of households, the mean income and age of participants will change too. We can bootstrap the households and reestimate the ATT. We need to run only one regression in each draw. Since we included a constant, the mean predicted assets for participants from their own regression equal their sample mean. We run the regression for nonparticipants and use it to predict for the participants in that draw.
 
 ```{r ra-bootstrap}
 att_fit <- function(rows) {
@@ -128,7 +126,7 @@ att_draws <- unlist(parallel::mclapply(att_rows, att_fit,
 stopifnot(length(att_draws) == 999, all(is.finite(att_draws)))
 ```
 
-Across 999 resamples the standard error was \$`r format(round(sd(att_draws)), big.mark=",")`. This calculation treats households as independent draws. The two interactions describe variation in the fitted contrast. At an income \$10,000 above the participant mean, the fitted contrast is about \$3,300 larger, holding age fixed. Each additional year of age adds about \$815, holding income fixed.
+With 999 bootstrap samples we get a standard error of \$`r format(round(sd(att_draws)), big.mark=",")`, assuming independent sampling of households. We can also interpret the two interaction terms. Say we compare two households of the same age. At an income \$10,000 above the participant mean we get a fitted difference about \$3,300 larger than at the mean. For the same income, one more year of age increases the fitted difference by about \$815.
 
 ### Questions on RA
 
@@ -154,7 +152,7 @@ common <- coef(lm(net_tfa ~ p401 + inc + age, pension))[["p401"]]
 stopifnot(abs(sum(contributions) - (common - coef(lm_ra)[["p401"]])) < 1e-7)
 ```
 
-The change in income weighting lowers the fitted contrast by \$1,876, and the change in age weighting lowers it by another \$179. Together they account for the \$2,055 difference. In these data some participant residuals are negative, so this regression-weighted average uses signed weights.
+Of the \$2,055 difference, \$1,876 comes from the change in weighting on income and \$179 from age. Both lower the fitted contrast. Some participants have negative residuals and therefore negative weights in this regression average.
 
 ## IPW
 
@@ -205,9 +203,9 @@ ${\rm E}[\frac{\pi(X)}{1-\pi(X)}(1-W)Y] = P(W=1)\, {\rm E}[Y(0)|W=1]$).
 
 ### IPW Intuition
 
-Consider a baseline subgroup that makes up 20% of the population. If people in that subgroup participate less often, they will be underrepresented among participants. Weighting each participant by the inverse of their true participation probability restores the subgroup's population share. The corresponding control weights restore the same share among nonparticipants. This population balance holds for every subgroup defined by the measured covariates. Reading the resulting outcome difference as causal also requires consistency, overlap and conditional exchangeability.
+Suppose an income group accounts for 20% of the population. If households in this group participate less often, they account for less than 20% of the participants. Weighting each household by the inverse of the true probability of its participation status gives us 20% in both groups in the population. This holds for any subgroup defined by the measured covariates. For a causal interpretation we also need consistency, overlap and conditional exchangeability.
 
-With fitted probabilities, we can check how closely the two groups balance in the sample. In the 401(k) data we fit participation on income and age. For this balance check we divide each arm's weighted income total by its own sum of weights.
+In the 401(k) data we estimate a logit of participation on age and income. To check balance, we divide the weighted sum of incomes by the sum of the weights separately for participants and nonparticipants.
 
 ```{r ipw-balance}
 participation <- glm(p401 ~ inc + age, data = pension, family = binomial())
@@ -223,7 +221,7 @@ balance <- data.frame(
 kable(balance, digits = 0, caption = "Mean income in dollars before and after weighting.")
 ```
 
-The income gap falls from about \$16,477 to about \$1,063 in absolute value, and its sign reverses. The fitted weights bring the income means closer. The remaining difference shows why we check balance in the realized sample.
+The difference in mean income changes sign and decreases in absolute value from about \$16,477 to about \$1,063. With estimated probabilities we still need to check balance in the sample.
 
 The same logistic fit also gives *overlap weights*. A participant receives weight $1-\hat p_i$ and a nonparticipant receives $\hat p_i$. For each regressor $x_i$, the fitted score equation is $\sum_i (W_i-\hat p_i)x_i=0$. Expanding it gives
 
@@ -324,7 +322,7 @@ assumptions, what remains after adjustment is not a sampling artefact.
 
 ### IPWRA
 
-The idea of IPWRA is to combine RA and IPW. Basically RA with IPW weights.
+In IPWRA we use the inverse probability weights when we fit the outcome regressions.
 
 Implementation:
 
@@ -333,9 +331,7 @@ Implementation:
 -   Get predicted values for setting everyone treated. Get predicted values for setting everyone control. These are the two potential outcomes.
 -   Take difference. The average is the ATE.
 
-We run this on the same birth-weight data and the same propensity model as
-AIPW, so the two estimates differ only in how the outcome and treatment models
-are combined.
+We use the same birth records and the same logit for smoking as in the AIPW example. The difference is how we combine the smoking and birth-weight regressions.
 
 ```{r ipwra1, warning=FALSE, cache=TRUE, message=FALSE, echo=TRUE}
 # Cattaneo (2010) birth-weight data, as distributed with Stata 18. Fetched once
@@ -372,7 +368,7 @@ IPWRA gives $-233$ g, within a gram of the AIPW estimate. Both are doubly
 robust and both use the same two nuisance models here, so they can only differ
 in how the models are combined.
 
-To estimate sampling uncertainty, we resample birth records. Each draw refits the smoking model and both weighted birth-weight regressions. We then average the fitted contrasts over the resampled records.
+To get the standard error we resample birth records with replacement. For each sample we refit the smoking model and the two weighted birth-weight regressions. We average the fitted differences over the resampled records.
 
 ```{r ipwra-bootstrap}
 propensity_x <- model.matrix(pi)
@@ -406,6 +402,6 @@ Across 999 resamples, the IPWRA standard error was `r round(sd(birth_draws), 1)`
 
 ## Summary
 
-Under unconfoundedness and overlap, the adjustment formula turns the causal effect into an average of observed conditional means. There are four ways to estimate it. Regression adjustment models the outcome and imputes the missing potential outcome. IPW models treatment and reweights the sample so that the covariates no longer predict treatment. AIPW and IPWRA use both models, and they are consistent if either one is correctly specified.
+Under unconfoundedness and overlap we can estimate the effect by averaging differences in conditional means. For example, for a mother who smoked, RA predicts birth weight had she not smoked. IPW models the probability of smoking and weights the two groups to have the same covariate distribution in the population. AIPW and IPWRA use both models. If either model is correctly specified, the estimators are consistent.
 
 In the 401(k) data, linear RA with covariates de-meaned at the treated means gives an estimated ATT of \$14,160 with a household bootstrap standard error of \$2,671. The interactions matter because the effect grows with income and age. In the birth-weight data, AIPW gives $-234$ g (23) and IPWRA $-233$ g (bootstrap SE `r round(sd(birth_draws))` g), against a raw gap of $-275$ g. Part of the raw gap comes from smokers differing in age, education and marital status.

@@ -12,7 +12,7 @@ library(fixest)
 library(tidyverse)
 ```
 
-With an unobserved confounder, unconfoundedness fails. Even a randomized experiment can face this problem through noncompliance: subjects are randomly assigned but some do not comply, so the actually-treated group is self-selected and that selection may be correlated with the outcome.
+If we have an unobserved confounder, unconfoundedness fails. Even in a randomized experiment we can have noncompliance. Subjects are randomly assigned to treatment or control. However, the group actually taking the treatment is self-selected and this selection may be correlated with the outcome.
 
 ## Instrumental Variables
 
@@ -81,7 +81,7 @@ There are four possible groups of subjects in the case of binary treatment and b
 
 These four groups (strata) have different causal mechanisms. The compliers and defiers are the groups whose *treatment status* responds to the assignment $Z$ — compliers in the same direction as the assignment, defiers in the opposite direction. The always-takers and never-takers take the same treatment regardless of $Z$.
 
-Unfortunately we cannot identify the compliance group by looking at the data.
+We see what the subject did under one assignment. In general that leaves us with two possible compliance groups.
 
 | Z   | W   | G    |
 |:----|:----|:-----|
@@ -98,7 +98,7 @@ Unfortunately we cannot identify the compliance group by looking at the data.
 
 ### LATE Identification
 
-Since we excluded defiers, and the other two groups (always-takers and never-takers) are not affected by the treatment assignment Z. The only effect we can identify is the treatment effect on the compliers. This is called the Local Average Treatment Effect (LATE).
+We have excluded defiers. Treatment status is the same under either assignment Z for always-takers and never-takers. By the exclusion restriction their outcomes are also the same under either assignment. So we can only identify the average treatment effect for compliers. This is called the Local Average Treatment Effect (LATE).
 
 Below we write potential outcomes indexed by the instrument, $Y(Z=z)$, rather than by treatment status, $Y(d)$. The exclusion restriction is exactly what licenses this: since $Y(w,1)=Y(w,0)$, $Y$ depends on $Z$ only through $W$, so $Y(Z=z) = Y(W(z), z) = Y(W(z))$ in the usual treatment-indexed notation. For a complier ($W(1)=1, W(0)=0$), this means $Y(Z=1) = Y(1)$ and $Y(Z=0) = Y(0)$, so $E[Y(Z=1)-Y(Z=0) \mid G=C]$ below is exactly $E[Y(1)-Y(0) \mid G=C]$, the LATE in treatment-indexed notation.
 
@@ -114,7 +114,7 @@ $$ {#eq-iv-rdd-1}
 
 ### Parametric Models
 
-With a binary instrument this is exactly the ratio of two OLS coefficients — no linearity assumption is needed, since a regression on a binary regressor just computes the two group means. This is sometimes called the Wald estimator.
+Regress the outcome on the binary instrument. The slope is just the difference between the two group means. Do the same for treatment and we have the denominator. Dividing the two OLS coefficients gives the Wald estimator. We have made no linearity assumption in writing it this way.
 
 $$
 \begin{aligned}
@@ -245,7 +245,7 @@ estimate is within one standard error of it. One caveat: the OLS standard errors
 
 ## When 2SLS with Covariates Is *Actually* LATE
 
-The LATE identification above is clean because we have no covariates. The Wald estimator gives us LATE, full stop. But in practice we usually add covariates to defend conditional exogeneity:
+So far we have no covariates and the Wald estimator gives us LATE. In practice we may be willing to assume exogeneity of the instrument only after controlling for some covariates.
 
 $$
 Y = \beta W + \gamma^\top X + U, \qquad W = \pi Z + \delta^\top X + V.
@@ -436,7 +436,7 @@ The fuzzy-RDD example at the end of this chapter is 2SLS with race, state of bir
 
 ### Bottom Line
 
-The rich covariates condition guarantees a weighted complier interpretation across outcomes. To recover the unconditional LATE, we also have to account for the regression weights. Instrument propensity weighting does this when the fitted probabilities are sufficiently accurate and overlap holds.
+With rich covariates we can give the coefficient a weighted complier interpretation whatever the outcome. For the unconditional LATE we still have to undo the regression weights. Instrument propensity weighting does this given overlap and sufficiently accurate fitted probabilities.
 
 ## Regression Discontinuity Design
 
@@ -612,14 +612,14 @@ vet %>% filter(abs(qob_minus_kw) < 4) %>%
   group_by(qob_minus_kw) %>% summarise(vet_share = mean(vet_wwko))
 ```
 
-Within the 2.6-quarter bandwidth, the conventional estimate of the jump in veteran status is −0.010 (SE 0.021). The veteran share declines from 0.56 at −2.5 quarters to 0.29 at +2.5 quarters. With only a few support points per side, the local fit has little power to distinguish a small discontinuity from that trend. Dividing by this imprecise first stage gives an unstable fuzzy RD estimate.
+Look just at the men born at −2.5 and +2.5 quarters. The fraction who served fell from 0.56 to 0.29. Suppose it had come down smoothly all the way. We would have had no first stage at all. With a bandwidth of 2.6 quarters we have very few points on which to judge how much of a break there was in that downward trend. We get −0.010 by the conventional calculation. Its standard error is 0.021, over twice the magnitude of the number we divide by. That explains the instability of the fuzzy RD estimate.
 
-2SLS finds a strong first stage because it fits one line on each side over 12
-quarters and reads the jump off where the two lines meet. The steep decline near
-the cutoff then registers as a large jump. Its 0.17 rests on that linear
-specification. The local estimator drops the assumption, and the data near the
-cutoff then have nothing to say. The two estimates do not contradict each other.
-The local one is uninformative here.
+It is worth going back to the 2SLS regression. There we used 12 quarters on
+each side. Try drawing a straight line through three years of data on the
+left and another through three years on the right. How would we fit the
+rapid fall just around zero? Much of it would have to go into the difference
+between the two intercepts. That gave us the strong first stage on which our
+estimate of 0.17 depends. The local fit tells us too little to dispute it.
 
 ### A discrete running variable
 
@@ -676,6 +676,6 @@ linear specification over 12 quarters.
 
 ## Summary
 
-With a relevant, randomly assigned binary instrument, exclusion and monotone treatment uptake, the Wald ratio identifies the effect on compliers. Under conditional assignment, linear controls that span the instrument propensity guarantee a weighted average of conditional complier effects. RESET can detect some failures of that specification. Regression discontinuity uses continuity at a cutoff in a running variable. Fuzzy RDD is IV at the cutoff.
+With a randomly assigned binary instrument that affects take-up, exclusion and no defiers, the Wald ratio gives us the average effect for compliers. If we have random assignment only within covariate groups, we can get a weighted average of the group LATEs by including enough controls to reproduce the instrument propensity as a linear combination. We saw how RESET can detect some departures from this specification. In RD we appeal to continuity as the running variable crosses the cutoff. In a fuzzy RD we do IV there.
 
 In the simulation, OLS gives 1.3589, and 2SLS gives 0.9724 against a true 1. With a nonlinear instrument propensity, the population LATE is 0.604 and the linear 2SLS target is 0.555. The Senate incumbency effect is 7.4 percentage points. In the Korean War example, 2SLS gives 0.1702 (0.0459). The local `rdrobust` estimate, 2.37 (4.97), is uninformative, because the estimated local jump in veteran status is small relative to its standard error. The 2SLS first stage comes from linear fits over 12 quarters.

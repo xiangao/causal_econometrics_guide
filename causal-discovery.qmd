@@ -56,9 +56,7 @@ plot_ig <- function(g, main = "", layout = NULL, curved = FALSE) {
 }
 ```
 
-Earlier chapters assumed the graph was known, or at least that we could draw
-a defensible DAG from subject knowledge. Causal discovery asks what can be
-learned about the graph from observational data.
+In the previous chapters we assumed we knew the graph or could draw a reasonable DAG based on our knowledge of the subject. How much of the graph can we learn from observational data? This is the causal discovery problem.
 
 ## What can be recovered from the data?
 
@@ -70,11 +68,11 @@ observationally equivalent DAGs is a **Markov equivalence class**. The data
 can identify this class, represented by a CPDAG, not necessarily the one true
 DAG.
 
-A CPDAG has the same skeleton (undirected edges) as all DAGs in its MEC. Some edges can be oriented (they have the same direction in every member of the MEC); others remain undirected because both directions are consistent with the CI structure.
+If we remove all the arrowheads we get the same skeleton for every DAG in the MEC. In the CPDAG we draw an arrow if all the DAGs agree on the direction. Otherwise we leave the edge undirected since both directions agree with the conditional independences.
 
 ### Why some edges cannot be oriented
 
-Three DAGs are observationally equivalent — they produce the same set of conditional independences — and therefore indistinguishable using conditional independence alone:
+No test of conditional independence can tell these three DAGs apart. All three imply exactly the same conditional independences.
 
 $$X \to Y \to Z \qquad X \leftarrow Y \leftarrow Z \qquad X \leftarrow Y \to Z$$ {#eq-causal-discovery-1}
 
@@ -88,7 +86,7 @@ In the population CPDAG, $X \to Y$ means that every DAG in the equivalence class
 
 An undirected edge means that each direction occurs in at least one member of the class. The directions of different undirected edges can depend on one another. In the three-node path above, either edge can point toward $Y$, but choosing both arrows into $Y$ introduces a collider and changes the conditional independences. Any proposed orientation must preserve the class's unshielded colliders and keep the graph acyclic.
 
-For causal estimation: once you have a CPDAG, you can use background knowledge (temporal ordering, experimental context) to orient the remaining undirected edges, and then apply identification strategies from earlier chapters.
+We may know, for instance, that one variable was already fixed before the other could have affected it. The way an experiment was run can also settle a direction. Once we have oriented the remaining edges we can go back to the identification arguments we used earlier.
 
 ## Two Discovery Paradigms in R
 
@@ -99,9 +97,7 @@ In R, `pcalg` implements two useful algorithm families:
 | **Constraint-based** | PC [@spirtes-glymour-1991-pc] | Remove an edge when a CI test reports independence |
 | **Score-based** | GES [@chickering-2002-ges] | Add/remove/reverse the edge that most improves a model score (BIC) |
 
-Both target the same CPDAG, but they make different mistakes. PC depends on
-finite-sample conditional independence tests. GES depends on the score. I
-would usually compare both.
+In practice I would compare the two. Both estimate the same CPDAG. PC depends on the conditional independence tests in a finite sample and GES depends on the score.
 
 ## Simulation
 
@@ -293,9 +289,7 @@ sprintf("PC:    skeleton F1 = %.3f   CPDAG F1 = %.3f   CI tests = %d",
         f1_pc["skeleton"], f1_pc["cpdag"], ci_tests_pc)
 ```
 
-PC recovers the skeleton almost perfectly, with an F1 of 0.952, and orients most
-of it correctly, with a CPDAG F1 of 0.857. It needed 293 conditional
-independence tests to get there.
+PC used 293 conditional independence tests. We get an F1 of 0.952 for the skeleton and 0.857 for the CPDAG after accounting for orientation errors.
 
 **Computational complexity:** In the worst case PC tests all subsets of neighbors, giving exponential growth with the maximum degree. In sparse graphs this is manageable; in dense graphs it becomes prohibitive.
 
@@ -310,7 +304,7 @@ independence tests to get there.
 
 The R examples use the defaults in `pcalg::ges()`. In version 2.7.12 the function also runs a turning phase, which considers changes in edge direction, and repeats the phases while the score improves. To reproduce classic two-phase GES, set `phase = c("forward", "backward")` and `iterate = FALSE`. On this seeded eight-node dataset both settings returned the same CPDAG.
 
-The whole search operates on CPDAGs (equivalence classes), not individual DAGs, so it explores a much smaller space than naïve DAG search.
+The three DAGs above correspond to one CPDAG. Searching over CPDAGs reduces the number of graphs we have to consider considerably.
 
 ```{r}
 score_ges <- new("GaussL0penObsScore", data_mat)
@@ -325,7 +319,7 @@ sprintf("GES:   skeleton F1 = %.3f   CPDAG F1 = %.3f   (score-based, no CI tests
         f1_ges["skeleton"], f1_ges["cpdag"])
 ```
 
-With eight variables we can also find the best score over all DAGs. Every DAG has a last vertex in a topological ordering. For each subset of vertices, we try each possible last vertex. Its parents can be any subset of the other vertices, whose best score we have already computed.
+With only eight variables we can afford to find the best score over all DAGs. Every DAG has a last vertex in a topological ordering. For any subset of variables we try each one in turn as the last. Its parents can be any subset of the remaining vertices and we already have the best score for those vertices.
 
 ```{r}
 #| code-summary: "Check the global optimum over all eight-node DAGs"
@@ -348,15 +342,12 @@ for (mask in seq_len(full_mask)) {
 c(GES = score_ges$global.score(ges_fit$repr), optimum = best_score[full_mask + 1L])
 ```
 
-On these observations GES attains a penalized log-likelihood of −8104.914. The global maximum is −8094.794, an improvement of 10.120 in the same score units. Thus even with a score shared by every DAG in an equivalence class, the greedy search can stop short of the best class.
+We get −8104.914 for the penalized log-likelihood from GES. On exactly the same observations we can get as high as −8094.794. The greedy search missed the best class by 10.120 even though every DAG in a class gets the same score.
 
 
-GES gets a skeleton F1 of 0.800 and a CPDAG F1 of 0.720 on this dataset, both
-below PC's 0.952 and 0.857. Do not read that as a general ranking; the Monte
-Carlo below shows what happens when we stop looking at one draw.
+With GES we get 0.800 and 0.720 for the skeleton and CPDAG F1, compared with 0.952 and 0.857 with PC. This is just one sample. We’ll compare the two in a Monte Carlo simulation below.
 
-PC and GES fail differently. In PC, one wrong CI decision can affect later
-orientation decisions. In GES, a wrong score move is usually more local.
+A wrong CI decision early in PC can affect which arrows we draw much later. The effect of a bad move in the GES score search is usually more local.
 
 ## Comparison
 
@@ -368,7 +359,7 @@ In the side-by-side graph display:
 - An **undirected edge** $X_i - X_j$ in the CPDAG display represents an *unoriented* edge: both $X_i \to X_j$ and $X_i \leftarrow X_j$ are statistically equivalent. This is **not** a hidden common cause — it means the data cannot determine direction.
 - A **missing edge** means the algorithm found a conditional independence separating those two variables.
 
-Compare the estimated CPDAGs to the true DAG: extra edges are false positives; missing edges are false negatives.
+Compare each fitted CPDAG with the DAG we used to generate the data. Count an extra edge as a false positive and a missing one as a false negative.
 
 ```{r}
 #| label: tbl-comparison
@@ -414,7 +405,7 @@ par(op)
 - **Exact CPDAG F1** compares each estimated pair to the generating CPDAG. A match requires the same edge type, including the direction of an arrow or a line for a reversible edge. PC matches 8 of the 11 target edges with 10 estimated edges, giving $2(8)/(11+10)=0.762$. GES matches 9 with 14 estimated edges, giving $2(9)/(11+14)=0.720$. GES matches one more edge exactly, while its four extra adjacencies lower its F1.
 - **CI tests** is reported only for PC — GES is score-based and does not perform CI tests.
 
-On this dataset PC has higher skeleton and CPDAG F1. We can locate the skeleton errors by stopping GES after its forward phase.
+PC did better on both F1 scores in this sample. To see where GES went wrong on the skeleton we can stop it before it starts deleting edges.
 
 ```{r}
 #| code-summary: "Compare the forward and final GES skeletons"
@@ -431,11 +422,11 @@ list(missed = setdiff(true_edges, forward_edges),
      same_final_skeleton = setequal(forward_edges, edge_pairs(amat_ges)))
 ```
 
-The forward phase already misses X3–X7 and includes four extra pairs. The final skeleton is identical. Which method comes closer to the generating graph in finite samples depends on the data-generating process, sample size and tuning.
+We can see that GES missed X3–X7 and added four extra pairs in the forward step. We have exactly the same skeleton after the backward step. In a finite sample which method does better depends on how we generate the data, the sample size and the tuning parameters.
 
 ## Monte Carlo Evaluation
 
-A single dataset can be lucky. We average over 100 replications to get stable estimates.
+To see how typical our draw was we average the scores over 100 replications.
 
 **What to look for in the MC results:**
 
@@ -489,11 +480,7 @@ above. That one draw was not representative, and it is the reason this section
 exists. The honest statement is that the two algorithms recover adjacencies
 about equally well on this class of graphs.
 
-The orientation-sensitive F1 is 0.903 for PC and 0.825 for GES. Of the
-0.078 gap, 0.014 comes from skeleton recovery and 0.064 from reversed
-edges. The score penalizes a recovered edge pointing against the generating
-DAG and gives an unoriented recovered edge full credit. This comparison
-therefore depends on which edges each method leaves unoriented.
+Accounting for reversed arrows we get an F1 of 0.903 for PC and 0.825 for GES. Of the difference of 0.078, we already had 0.014 from the skeleton comparison. The remaining 0.064 is due to reversals. Notice that we only count a reversal if the arrow points in the opposite direction from the generating DAG. An undirected edge gets full credit. So the result depends on which edges each method leaves undirected.
 
 PC's average cost is 230.6 CI tests, below the 293 it used on the single
 dataset above --- another sign that draw was on the dense side.
@@ -510,7 +497,7 @@ ggplot(mc, aes(x = ci_pc)) +
   theme_minimal()
 ```
 
-The number of PC tests ranges from 40 to 770 across the 100 replications, with mean 230.6 and median 212. Larger neighbourhoods can require more conditioning sets. Because the graph and the observations both vary across replications, this histogram cannot isolate how much of the spread is due to density.
+The number of tests varies from 40 to 770 in the 100 replications. The mean is 230.6 and the median is 212. With more neighbours we may have more sets to condition on. Since both the graph and the sample vary across replications, we can’t tell from the histogram how much of the variation is due to graph density.
 
 ## Real Data: Student Performance in PISA
 
@@ -572,8 +559,7 @@ sprintf("Raw n = %d   Kish effective n = %.0f", nrow(Xp), neff)
 kable(round(Cwp, 2))
 ```
 
-The weights cost us little information here: the raw sample of 3,890 students
-carries an effective sample size of 3,481, about 89% of it.
+We have 3,890 students. With the weights the effective sample size is 3,481, about 89% of the original sample size.
 
 The correlation matrix already shows what the graph will have to explain.
 `MATH` correlates 0.40 with `HOMEPOS` and 0.33 with `HISEI`, the two family
@@ -624,15 +610,9 @@ sprintf("Skeleton edges — PC: %d   GES: %d   in both: %d",
         sum(skp)/2, sum(skg)/2, sum(skp & skg)/2)
 ```
 
-The two algorithms find 9 skeleton edges each, and all 9 are the same edges.
-That is the strongest agreement we can ask for without a ground truth: two
-methods with different failure modes, one testing conditional independences and
-one maximising a penalised likelihood, select an identical adjacency structure.
-Nine edges out of 15 possible pairs is also a genuinely sparse answer, not a
-near-complete graph.
+PC and GES each give us 9 edges out of 15 possible pairs. In fact all 9 pairs are the same. So we get exactly the same skeleton using conditional independence tests and maximizing a penalized likelihood. Both methods leave out six pairs. In this example we don’t have a true graph to compare with.
 
-Agreement on the skeleton does not extend to orientation, as the next figure
-shows.
+The following figure shows that the two methods disagree on the directions of some of the edges.
 
 ```{r}
 #| label: fig-pisa-cpdags
@@ -668,7 +648,7 @@ $$
 \prec \text{GRADE} \prec \text{MATH}.
 $$ {#eq-causal-discovery-5}
 
-We keep the PC adjacencies and orient every cross-tier edge from the earlier tier to the later tier. Edges within a tier remain undirected in this plot. This construction can override an orientation already implied by the fitted CPDAG. When it does, the tiered graph is a different causal hypothesis.
+Take the PC skeleton. For a pair in different tiers we draw the arrow from the earlier tier to the later one. We leave the line alone for a pair in the same tier. In doing this we can reverse an arrow PC has already given us. We are then proposing a different causal hypothesis.
 
 ```{r}
 tier_p <- c(HISEI = 1, HOMEPOS = 1, IMMIG = 0, GRADE = 2, GENDER = 0, MATH = 3)[plabs]
@@ -691,7 +671,7 @@ ig_orient <- igraph::graph_from_data_frame(edges_df, vertices = plabs)
 igraph::E(ig_orient)$undirected <- undir_flag
 ```
 
-PC points HISEI and HOMEPOS toward IMMIG. GES points GRADE toward IMMIG. These directions conflict with our proposed ordering, and the tiering step reverses them wherever the corresponding PC adjacency is present. The disagreement identifies assumptions to investigate before using either graph for adjustment.
+For example, PC has arrows from HISEI and HOMEPOS to IMMIG. GES has an arrow from GRADE to IMMIG. All three are inconsistent with our ordering. We reverse the directions wherever the PC skeleton includes the pair. In practice we need to justify the ordering before we use either graph to choose the adjustment variables.
 
 ```{r}
 #| label: fig-pisa-oriented
@@ -759,14 +739,11 @@ to hold most loosely. Two edges that the full sample rejected do appear
 occasionally, `HOMEPOS–GENDER` in 14% of resamples and `IMMIG–GENDER` in 0.5%;
 neither is close to the 50% line.
 
-The family-background–math edges recur in all 200 student resamples. This measures stability under resampling the observed rows with their weights and the chosen math score. A design-based assessment would also account for school sampling and plausible-value uncertainty. Edge frequencies alone do not establish a causal direction.
+We got both lines from family background to math back 200 times out of 200. What did we give a chance to change? We drew students over again, keeping the weight and the one math score we used with each student. We would have to allow for the way schools were sampled and for the uncertainty in the plausible values to do a design-based calculation. We could get a line back every time and still have no idea which way to draw the arrow.
 
 ## Summary
 
-PC and GES target the same Markov equivalence class. PC uses conditional
-independence tests; GES uses model fit. If they agree on the skeleton, that
-is reassuring. If they disagree, check sample size, model assumptions, and
-possible faithfulness problems.
+I like to compare PC with GES for this reason. We are trying to get the same Markov equivalence class by testing conditional independences in one case and by fitting models in the other. Agreement on which pairs to join is reassuring. Where they differ I would check the sample size and the assumptions of the model, including whether we have reason to doubt faithfulness.
 
 **From CPDAG to causal estimation:** Once a CPDAG is in hand, the workflow continues as follows:
 
@@ -778,8 +755,6 @@ If some edges remain undirected after exhausting background knowledge, the bound
 
 **What cannot be recovered from observational data alone**
 
-Both algorithms identify the CPDAG, not necessarily the true DAG. Some edge
-directions require extra assumptions, temporal ordering, or interventional
-data.
+Even if we knew the CPDAG we might have several DAGs left. We may need the time order, another assumption or an intervention to decide which way an arrow goes.
 
 The next chapter addresses a harder problem: recovering the causal skeleton when some variables are *unobserved*.

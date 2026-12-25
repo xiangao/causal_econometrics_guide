@@ -7,7 +7,7 @@ library(fixest)
 library(ggplot2)
 ```
 
-The DiD chapter treats the treatment as on or off. Many treatments come in amounts. A county gets one Walmart or five. A state raises the minimum wage by fifty cents or by three dollars. A hospital receives a small grant or a large one. With a dose we want more than the effect of being treated. We want to know how the effect changes with the dose.
+In the DiD chapter we have a binary treatment. For example, a county either has a Walmart or it doesn’t. A county with five Walmarts and a county with one Walmart are both treated. Here we are interested in the effect of one more Walmart on retail employment. Similarly a state can raise the minimum wage by fifty cents or three dollars, and the amount of a hospital grant can be large or small. We are interested in how the effect varies with the amount of treatment.
 
 We first look at two periods, where @callaway-goodman-bacon-santanna-2024, CGBS from here on, show what parallel trends identifies with a dose and what it leaves out. Two assumptions carry everything that follows: parallel trends and strong parallel trends. We then move to staggered adoption, using the heterogeneous-slopes extension of extended two-way fixed effects (ETWFE) in @wooldridge-2026-nonbinary, and replicate his study of Walmart and county retail employment.
 
@@ -27,7 +27,7 @@ Its derivative $ATE'(d)$ is the average causal response at $d$: the average effe
 
 ### Parallel trends
 
-The first assumption is parallel trends. With a dose it says that, without treatment, every dose group would have followed the trend of the untreated:
+We start with parallel trends. In the absence of treatment we would have seen the same average change in every dose group as in the untreated group.
 
 $$E[Y_{i2}(0) - Y_{i1}(0) \mid D_i = d] = E[Y_{i2}(0) - Y_{i1}(0) \mid D_i = 0] \quad \text{for all } d.$$ {#eq-dc-pt}
 
@@ -45,7 +45,7 @@ The first term is causal. It is what moving the dose from $d'$ to $d$ does for t
 
 ### Strong parallel trends
 
-The second assumption changes the comparison so that the selection term no longer enters. CGBS call it strong parallel trends:
+CGBS make a second assumption, strong parallel trends. It allows us to change the comparison and avoid the selection term.
 
 $$E[Y_{i2}(d) - Y_{i1}(0) \mid D_i = d] = E[Y_{i2}(d) - Y_{i1}(0) \mid D_i > 0] \quad \text{for all } d > 0.$$ {#eq-dc-spt}
 
@@ -61,7 +61,7 @@ pa+(1-p)c-a=(1-p)(c-a).
 $$
 If the population mean equals $a$, then $c=a$ because $1-p>0$. The same argument applies at the other dose. With three groups, the other two groups can offset one another. At dose 1 in the example, their gains of 0 and 2 average to the choosing group's gain of 1.
 
-Strong parallel trends is a stronger assumption than parallel trends, and of a different kind. It restricts treated potential outcomes, so no pre-treatment data can check it, and passing a pre-trend test says nothing about it. It restricts how units choose their dose. It is plausible when the dose is set for reasons unrelated to the gain, for example by a formula or a lottery. It is hard to defend when units choose their dose knowing what they will gain.
+Suppose a hospital applies for a larger grant precisely because it expects to gain more. We would have a hard time arguing for strong parallel trends. A lottery or a formula unrelated to the gain would make the assumption more plausible. Even identical pre-trends tell us nothing about this extra restriction. It concerns what would happen to the hospitals under treatment.
 
 @wooldridge-2026-nonbinary reaches the same point from a regression. Let $B_i$ be the gain of unit $i$ from one unit of dose, so that the effect is linear in the dose with a slope that varies across units: $Y_{i2}(d) = Y_{i2}(0) + d B_i$. Let $\gamma = E[Y_{i2}(0) - Y_{i1}(0)]$ be the untreated trend, and let $\delta = E(B_i \mid D_i > 0)$ be the average slope among the treated. Under @eq-dc-pt,
 
@@ -111,7 +111,7 @@ Pre-trends can be tested in two ways. A lead is a dummy $D_{ig}\, fs_t$ for a pe
 
 ## Wooldridge's regression and the CGBS estimator
 
-The two approaches can describe the same dose-response curve when the trends assumptions hold for the population being compared and the regression correctly represents the shape of that curve. A single linear dose coefficient summarizes the curve according to the regression design. With a nonlinear response, interpreting that coefficient as an average derivative requires further justification.
+For example, the second Walmart may have a smaller effect than the first one. If we use just the number of stores in the regression, we fit a straight line. Its slope depends on the regression design. We need additional assumptions to interpret it as an average derivative. The two methods can give us the same dose response if the trends assumptions hold for the population of interest and we specify the dose response correctly in the regression.
 
 The first difference is the comparison group. Wooldridge runs one TWFE regression in levels on all periods, @eq-dc-reg. Every untreated observation serves as a control: the never-treated units, the not-yet-treated units, and the pre-entry periods of every cohort. In the binary case this regression is the imputation estimator of @borusyak-jaravel-spiess-2024. @callaway-goodman-bacon-santanna-2024 build on @callaway-santanna-2021 instead. For each cohort and period they compare the cohort with the never-treated or the not-yet-treated units, using the long difference from the period just before entry, and fit the dose response in that comparison. The regression uses more data, and it is more efficient when the errors are homoskedastic and serially uncorrelated. In exchange it needs parallel trends in every pre-entry period. The differencing approach needs it only from the base period on.
 
@@ -130,7 +130,7 @@ The third difference is scope. The table compares Wooldridge's regression with t
 | Standard errors | Analytic, clustered by unit | Multiplier bootstrap |
 | Reported effects | Average slopes by cohort and period, aggregated by exposure | $ATT(d \mid d)$ and its derivative, aggregated by dose or by exposure |
 
-The first row decides the Walmart application. The number of stores changes after entry, so the CGBS estimator, as implemented, does not apply. The other rows show what the single regression adds: covariates, trends, exit and missing years enter as extra terms. In the other direction, CGBS trace out the whole dose-response curve within each cohort and period. Wooldridge reports average slopes and needs powers of the dose to show curvature.
+Notice the first row of the table. A county can have one Walmart this year and two next year. In this case we can’t use the CGBS estimator as implemented. With the regression approach we can also add terms for covariates, trends, exit and missing years. CGBS estimate a dose-response curve for each cohort in each period. Wooldridge estimates average slopes. For a nonlinear effect we can include powers of the dose in the regression.
 
 ## Walmart and county retail employment
 
@@ -143,7 +143,7 @@ wm[year == 1999, .N, by = .(cohort)][order(cohort)]
 wm[n_open > 0, .N, by = n_open][order(n_open)][, share := round(N / sum(N), 3)][]
 ```
 
-Most treated counties have a single store. One store accounts for 80% of treated county-years, two for 13%, and the largest count is 13. Within a cohort and year, the slope is fit from the change relative to untreated counties and from the differences in store counts. The frequency of single-store observations alone does not determine how strongly the regression weights the first opening.
+How much of our estimate will come from the first Walmart? Most treated counties have just one. In fact we count one store in 80% of the treated county-years and two in 13%. The most we see is 13. We cannot read the weight on the first opening off these frequencies. Even within a given cohort and year we fit the slope using both the change relative to the untreated counties and the variation in the number of stores.
 
 A single-coefficient TWFE regression is the natural starting point.
 
@@ -159,7 +159,7 @@ $rD$ over all observations, where $D$ is the store count. The coefficient
 on $b$ is the remaining share. In this panel the two shares are 0.333 and
 0.667. They describe the common-slope specification without cohort trends.
 
-The common-slope TWFE regression gives 0.0344 log points per additional store, with a county-clustered standard error of 0.0057. That is about 3.5% on the employment scale. Already-treated counties can contribute to these comparisons. We next interact store count with cohort and year so that the fitted slope can vary across them.
+We get 0.0344 log points, or about 3.5% more retail employment per additional store. Clustering by county gives a standard error of 0.0057. So far we have imposed the same slope throughout, and TWFE can use counties that already have a Walmart in making the comparisons. We now interact the count with cohort and year to let each cohort have its own slope in each year.
 
 ```{r dc-wm-cells, cache=TRUE}
 cohorts <- 1986:1999
@@ -222,7 +222,7 @@ ggplot(pre, aes(time, estimate)) +
   theme_bw()
 ```
 
-Relative to the year before entry, the estimated gap with never-treated counties was about 19 log points more negative twenty years earlier. Retail employment in future Walmart counties was already growing faster. This pattern casts doubt on extrapolating a common untreated trend beyond entry and motivates the specification with cohort-specific linear trends.
+Look at the left end of the plot. Twenty years earlier the estimated employment gap between counties that would get a Walmart and counties that never did was about 19 log points more negative than in the year before entry. The former were already gaining on the latter. Why would we expect them to grow at the same rate after entry? We try allowing each cohort its own linear trend.
 
 ```{r dc-wm-trend, cache=TRUE}
 fit_trend <- feols(log_retail_emp ~ ..("^w_") + ..("^tr_") | fips + year,
@@ -238,18 +238,18 @@ knitr::kable(tab, col.names = c("Exposure", "No trends", "Cohort trends"),
 
 The table reproduces Table 7.1 of @wooldridge-2026-nonbinary, estimates and standard errors, to all four decimals.
 
-Without trends, one more store raises retail employment by about 3% to 4% in the first years. The effect climbs to 9% by year 13. The overall effect is 0.0386 (0.0051). It is close to the single-coefficient TWFE estimate of 0.0344, and a little more precise.
+Take the column without trends. We estimate about 3% to 4% more retail employment per store in the first few years and 9% by year 13. Averaging gives 0.0386 (0.0051), much the same as our TWFE estimate of 0.0344 with one slope and a little more precise.
 
-The cohort trends change the estimates a lot. The effect in the entry year is 0.0049 (0.0033), indistinguishable from zero. From the entry year to year 6, the effects are between a sixth and a half of their values without trends. They then rise steadily, and by year 13 the two columns agree at about 0.09. The overall effect falls to 0.0156 (0.0046), less than half the estimate without trends. The trends also make the estimates more precise up to about year 8. The long exposures rest on the earliest cohorts only, so their standard errors grow. Year 13 comes from the 1986 cohort alone.
+With cohort trends, the estimate for the entry year is 0.0049 (0.0033), insignificantly different from zero. From entry through year 6, the estimates are between a sixth and a half of those without trends. They increase steadily afterwards. By year 13 the estimates are about 0.09 in both columns. The overall estimate is 0.0156 (0.0046), less than half of the previous estimate. We also get smaller standard errors up to about year 8. We have fewer cohorts for longer exposures and larger standard errors. For example, only the 1986 cohort contributes to year 13.
 
-For comparison, we add the same 14 cohort trends to the single-coefficient regression. One slope on the store count is then shared by every cohort and year.
+For comparison, we keep the 14 cohort trends and go back to one coefficient on store count for all cohorts and years.
 
 ```{r dc-wm-twfe-trend, cache=TRUE}
 coeftable(feols(log_retail_emp ~ n_open + ..("^tr_") | fips + year,
                 wm, cluster = ~fips))["n_open", ]
 ```
 
-With the same trends, the single-coefficient regression gives 0.0100 (0.0045). The flexible model costs almost nothing in precision.
+We get 0.0100 (0.0045). The standard error is almost the same as when we allow the slopes to differ.
 
 The table averages over cohorts. To see the path of a single cohort, we take the 1990 cohort, the largest, with 118 counties and ten years after entry. Under @eq-dc-po, with $J = 1$, the effect of $w$ stores on cohort $g$ in year $s$ is $w\,\delta_{gs}$. The figure plots the estimated effect of one store, $\hat\delta_{1990,s}$, for each year after entry, with and without cohort trends. The effect of two stores is twice as large in every year, because the model is linear in the dose.
 
@@ -269,7 +269,7 @@ ggplot(path, aes(e, estimate, colour = model)) +
   theme_bw() + theme(legend.position = "bottom")
 ```
 
-Without trends, one store raises retail employment in the 1990 cohort by 1.7% in the entry year and by 4.0% a year later, and the effect then settles near 2.7%. From year 1 on, the estimates are about twice their standard errors or more. With cohort trends the path is lower, and the gap grows from 0.6 percentage points in the entry year to 1.6 by year 9. Only the year-1 estimate, 3.1%, is more than twice its standard error. The growing gap is what we would see if the cohort trend, which is also fit on post-entry years, absorbs part of an effect that grows with exposure. The plot holds the dose at one store. The cohort's average number of stores rises from 1.08 in 1990 to 1.75 in 1999, so the effect it actually experienced grows faster than the plotted per-store effect.
+For the 1990 cohort, without cohort trends we get a 1.7% increase in retail employment per store in the entry year, 4.0% a year later and about 2.7% thereafter. From year 1 on, the estimates are about twice their standard errors or more. With cohort trends we get smaller estimates. The difference increases from 0.6 percentage points at entry to 1.6 in year 9. Only the estimate of 3.1% in year 1 is more than twice its standard error. Notice that we use the post-entry years to estimate the trend also. So part of an increasing effect can go into the trend. In the graph we fix the number of stores at one. The average actually increased from 1.08 in 1990 to 1.75 in 1999. So the effect for the cohort increased faster than the effect per store.
 
 Cohort trends are one response to the failed pre-test, and they are fit on all
 years, so they can absorb part of a growing effect, as above. @rambachan-roth-2023
@@ -322,4 +322,4 @@ The estimated effect of first entry is 0.0248 log points. The conventional 95% i
 
 Wooldridge's method is ETWFE with the treatment indicator replaced by the dose. The regression in @eq-dc-reg interacts cohort, year and dose. Each interaction has its own slope $\boldsymbol\delta_{gs}$, the average effect of one more unit of dose for cohort $g$ in year $s$, and the slopes are averaged by exposure time. Covariates, cohort trends, exit and unbalanced panels enter as extra terms in the same regression.
 
-Parallel trends supplies the untreated change for each cohort. A causal interpretation of comparisons across doses also requires restrictions on selection into dose and the specified dose-response form. In the Walmart data the leads show differential growth before entry. Adding cohort-specific linear trends changes the overall estimated slope from 0.0386 to 0.0156 log points per store. The latter estimate relies on extrapolating those cohort trends.
+Parallel trends tells us how retail employment would have changed in each cohort without Walmart. To say what another store does we also have to restrict selection into dose and specify how the effect varies with dose. Here we see differences in growth well before entry. Allowing for a linear trend in each cohort takes our overall estimate from 0.0386 to 0.0156 log points per store. To use the latter we have to believe those lines would have continued past entry.

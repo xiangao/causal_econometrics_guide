@@ -466,7 +466,7 @@ window.Quarto = {
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html">library</a></span><span class="op">(</span><span class="va"><a href="https://broom.tidymodels.org/">broom</a></span><span class="op">)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
-<p>Most chapters so far use one treatment decision. Many real problems are longitudinal. A patient receives medication at several visits. A worker can enter training in more than one year. Treatment changes over time, and covariates respond to past treatment. Those covariates then affect future treatment. Standard regression adjustment can fail in this setting.</p>
+<p>In the previous chapters we usually have one treatment decision. In a longitudinal study a patient can receive medication at each visit. The medication at the first visit can affect the patient’s condition at the second visit, which in turn affects the second treatment decision. We have a similar problem if a worker can receive training in different years. In this case the usual regression adjustment can be biased.</p>
 <blockquote class="blockquote">
 <p><strong>Related reading</strong>: The <a href="https://xiangao.github.io/blog_book/g-estimation.html">g-estimation with time-varying covariates</a> chapter of <em>Topics on Econometrics and Causal Inference</em> derives the identification result with sequential ignorability and applies the parametric g-formula to a worked binary-treatment example. The LMTP framework (for continuous and modified-policy interventions) is covered in <a href="https://xiangao.github.io/blog_book/lmtp.html">Longitudinal modified treatment policy (LMTP)</a> and in the <a href="./continuous-treatments.html">Continuous Treatments</a> chapter.</p>
 </blockquote>
@@ -742,8 +742,8 @@ MSM total effect (always vs never): 1.652  (true = 1.5)</code></pre>
 <p><span class="math display">\[
 e_h\min(q_h/e_h,c)=q_h\min(1,c e_h/q_h).
 \]</span></p>
-<p>The extra factor downweights covariate histories where the prescribed treatment sequence was unlikely. For always treating, both assignment probabilities increase with the baseline covariate, and the second also increases with the covariate shock. Both variables raise the outcome. Capping therefore raises the always-treated mean. For never treating the same argument reverses the direction. The additive regression imposes a further restriction on these means.</p>
-<p>How much of the result depends on fitting separate main effects for early and late treatment? We can also compare the weighted mean for participants treated twice with the weighted mean for participants never treated. This comparison leaves the four treatment-history means unrestricted.</p>
+<p>The extra factor gives less weight to covariate histories for which the treatment sequence is unlikely. In our example the higher the baseline covariate, the more likely we are to get treated both times. The covariate shock also increases the probability of the second treatment. Both variables increase the outcome. So capping increases the always-treated mean. Similarly it decreases the never-treated mean. The additive regression puts another restriction on the means.</p>
+<p>We can also compare the weighted mean for those treated twice with that for those never treated. This way we estimate the four means separately without assuming additive effects of the two treatments.</p>
 <div class="cell">
 <details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb22"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="va">history_contrast</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">w</span>, <span class="va">fit</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">always</span> <span class="op">&lt;-</span> <span class="va">df</span><span class="op">$</span><span class="va">A0</span> <span class="op">==</span> <span class="fl">1</span> <span class="op">&amp;</span> <span class="va">df</span><span class="op">$</span><span class="va">A1</span> <span class="op">==</span> <span class="fl">1</span></span>
@@ -812,7 +812,7 @@ ltmle(data = ltmle_data, Anodes = c("A0", "A1"), Lnodes = c("L0",
 </div>
 </div>
 <p>Read the printed 1.5106 carefully. With a single <code>abar</code>, <code>ltmle</code> returns the counterfactual <strong>mean</strong> <span class="math inline">\(E[Y(1,1)]\)</span>, not a treatment effect. It sits next to a true total effect of 1.5 and looks like a correctly recovered effect, but that is a coincidence of this DGP: <span class="math inline">\(E[Y(0,0)] = 0\)</span> here, because with both treatments set to zero the outcome reduces to <span class="math inline">\(0.5L_1 + 0.5L_0 + \varepsilon\)</span> with <span class="math inline">\(L_1 = 0.5L_0 + \nu\)</span>, and <span class="math inline">\(L_0\)</span> is mean zero. When the never-treated mean is zero, the mean under treatment and the effect are the same number. Change the intercept of the outcome model and they would not be.</p>
-<p>For the two-regime call below, the package’s IPTW option compares two normalized weighted means. The restriction to separate main effects in the preceding MSM is absent. The package bounds cumulative treatment probabilities below at 0.01 by default. This bound is different from the 99th-percentile cap on stabilized weights.</p>
+<p>With the two regimes below the IPTW option gives us the difference of two normalized weighted means. We don’t have the additive restriction of the MSM. By default the package sets a lower bound of 0.01 on cumulative treatment probabilities. Above we capped the stabilized weights at the 99th percentile.</p>
 <p>To estimate a <em>contrast</em> — the always-treated vs never-treated effect — specify both regimes:</p>
 <div class="cell">
 <details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb25"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="va">ltmle_contrast</span> <span class="op">&lt;-</span> <span class="fu"><a href="http://joshuaschwab.github.io/ltmle/reference/ltmle.html">ltmle</a></span><span class="op">(</span></span>
@@ -863,7 +863,7 @@ D_a={}&amp;B_a-\bar B_a+
 <p>The updates make the two weighted residual averages close to zero. We use the sample standard deviation of <span class="math inline">\(D_1-D_0\)</span> divided by <span class="math inline">\(\sqrt n\)</span>. Ignoring the covariance would give 0.0499 here. The 0.01 bound changed none of the denominators used in the two updates in this sample. Of the 10,000 predicted final cumulative probabilities, 47 fell below 0.01. None of those predictions was used for a person who followed the corresponding regimen.</p>
 <p>Why check the bound? Write <span class="math inline">\(\tilde p_a\)</span> and <span class="math inline">\(\tilde g_a\)</span> for the first and final cumulative probabilities after bounding. The second action probability implicit in these weights is <span class="math inline">\(\tilde g_a/\tilde p_a\)</span>. Suppose the true action probabilities are 0.5 and 0.01. Their product is 0.005. Raising it to 0.01 gives an effective second probability of <span class="math inline">\(0.01/0.5=0.02\)</span>. Even if we fit both treatment models correctly, the last residual now receives half its intended weight. If the final outcome regression is wrong, the weighted residual may no longer cancel its error.</p>
 <p>The control mean is −0.0263 on the original outcome scale, with SE 0.0302 and a 95% interval of <span class="math inline">\([-0.085,0.033]\)</span>. Testing an original-scale mean of zero gives <span class="math inline">\(z=-0.87\)</span> and <span class="math inline">\(p\simeq0.38\)</span>. The package’s very small arm p-value tests zero on its internally rescaled outcome. This scale issue concerns the arm mean. Subtracting the two means cancels the shift in origin.</p>
-<p>The g-formula gives 1.548, the capped MSM 1.652, the uncapped MSM 1.560 and longitudinal TMLE 1.537. The two earlier regressions gave 1.813 and 1.048. These are estimates from one sample. The true contrast is 1.5. The package’s IPTW comparison gives 1.553, in agreement with the unrestricted uncapped comparison above.</p>
+<p>IPTW gives us 1.553, the same as the unrestricted comparison with uncapped weights. For the same sample we get 1.548 by the g-formula, 1.652 from the capped MSM, 1.560 from the uncapped MSM and 1.537 from longitudinal TMLE. The two regressions we started with gave us 1.813 and 1.048. The true effect is 1.5.</p>
 </section><section id="choosing-among-the-approaches" class="level2" data-number="18.6"><h2 data-number="18.6" class="anchored" data-anchor-id="choosing-among-the-approaches">
 <span class="header-section-number">18.6</span> Choosing among the approaches</h2>
 <table class="caption-top table">
@@ -1430,533 +1430,515 @@ Vansteelandt, Stijn, and Marshall Joffe. 2014. <span>“Structural Nested Models
 <span id="cb27-22"><a href="#cb27-22" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(broom)</span>
 <span id="cb27-23"><a href="#cb27-23" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb27-24"><a href="#cb27-24" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-25"><a href="#cb27-25" aria-hidden="true" tabindex="-1"></a>Most chapters so far use one treatment decision. Many real problems are</span>
-<span id="cb27-26"><a href="#cb27-26" aria-hidden="true" tabindex="-1"></a>longitudinal. A patient receives medication at several visits. A worker can</span>
-<span id="cb27-27"><a href="#cb27-27" aria-hidden="true" tabindex="-1"></a>enter training in more than one year. Treatment changes over time, and</span>
-<span id="cb27-28"><a href="#cb27-28" aria-hidden="true" tabindex="-1"></a>covariates respond to past treatment. Those covariates then affect future</span>
-<span id="cb27-29"><a href="#cb27-29" aria-hidden="true" tabindex="-1"></a>treatment. Standard regression adjustment can fail in this setting.</span>
-<span id="cb27-30"><a href="#cb27-30" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-31"><a href="#cb27-31" aria-hidden="true" tabindex="-1"></a><span class="at">&gt; **Related reading**: The </span><span class="co">[</span><span class="ot">g-estimation with time-varying covariates</span><span class="co">](https://xiangao.github.io/blog_book/g-estimation.html)</span></span>
-<span id="cb27-32"><a href="#cb27-32" aria-hidden="true" tabindex="-1"></a><span class="at">&gt; chapter of *Topics on Econometrics and Causal Inference* derives the</span></span>
-<span id="cb27-33"><a href="#cb27-33" aria-hidden="true" tabindex="-1"></a><span class="at">&gt; identification result with sequential ignorability and applies the</span></span>
-<span id="cb27-34"><a href="#cb27-34" aria-hidden="true" tabindex="-1"></a><span class="at">&gt; parametric g-formula to a worked binary-treatment example. The LMTP</span></span>
-<span id="cb27-35"><a href="#cb27-35" aria-hidden="true" tabindex="-1"></a><span class="at">&gt; framework (for continuous and modified-policy interventions) is</span></span>
-<span id="cb27-36"><a href="#cb27-36" aria-hidden="true" tabindex="-1"></a><span class="at">&gt; covered in </span><span class="co">[</span><span class="ot">Longitudinal modified treatment policy (LMTP)</span><span class="co">](https://xiangao.github.io/blog_book/lmtp.html)</span></span>
-<span id="cb27-37"><a href="#cb27-37" aria-hidden="true" tabindex="-1"></a><span class="at">&gt; and in the </span><span class="co">[</span><span class="ot">Continuous Treatments</span><span class="co">](continuous-treatments.qmd)</span><span class="at"> chapter.</span></span>
-<span id="cb27-38"><a href="#cb27-38" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-39"><a href="#cb27-39" aria-hidden="true" tabindex="-1"></a>The main tools are:</span>
-<span id="cb27-40"><a href="#cb27-40" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-41"><a href="#cb27-41" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>**G-formula**: simulate outcomes under a treatment regime.</span>
-<span id="cb27-42"><a href="#cb27-42" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>**IPTW**: reweight observations by the probability of their treatment</span>
-<span id="cb27-43"><a href="#cb27-43" aria-hidden="true" tabindex="-1"></a>   history.</span>
-<span id="cb27-44"><a href="#cb27-44" aria-hidden="true" tabindex="-1"></a><span class="ss">3. </span>**Marginal structural models**: fit a treatment-history regression in the</span>
-<span id="cb27-45"><a href="#cb27-45" aria-hidden="true" tabindex="-1"></a>   weighted population.</span>
-<span id="cb27-46"><a href="#cb27-46" aria-hidden="true" tabindex="-1"></a><span class="ss">4. </span>**Longitudinal TMLE**: combine outcome and treatment-history models.</span>
+<span id="cb27-25"><a href="#cb27-25" aria-hidden="true" tabindex="-1"></a>In the previous chapters we usually have one treatment decision. In a longitudinal study a patient can receive medication at each visit. The medication at the first visit can affect the patient’s condition at the second visit, which in turn affects the second treatment decision. We have a similar problem if a worker can receive training in different years. In this case the usual regression adjustment can be biased.</span>
+<span id="cb27-26"><a href="#cb27-26" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-27"><a href="#cb27-27" aria-hidden="true" tabindex="-1"></a><span class="at">&gt; **Related reading**: The </span><span class="co">[</span><span class="ot">g-estimation with time-varying covariates</span><span class="co">](https://xiangao.github.io/blog_book/g-estimation.html)</span></span>
+<span id="cb27-28"><a href="#cb27-28" aria-hidden="true" tabindex="-1"></a><span class="at">&gt; chapter of *Topics on Econometrics and Causal Inference* derives the</span></span>
+<span id="cb27-29"><a href="#cb27-29" aria-hidden="true" tabindex="-1"></a><span class="at">&gt; identification result with sequential ignorability and applies the</span></span>
+<span id="cb27-30"><a href="#cb27-30" aria-hidden="true" tabindex="-1"></a><span class="at">&gt; parametric g-formula to a worked binary-treatment example. The LMTP</span></span>
+<span id="cb27-31"><a href="#cb27-31" aria-hidden="true" tabindex="-1"></a><span class="at">&gt; framework (for continuous and modified-policy interventions) is</span></span>
+<span id="cb27-32"><a href="#cb27-32" aria-hidden="true" tabindex="-1"></a><span class="at">&gt; covered in </span><span class="co">[</span><span class="ot">Longitudinal modified treatment policy (LMTP)</span><span class="co">](https://xiangao.github.io/blog_book/lmtp.html)</span></span>
+<span id="cb27-33"><a href="#cb27-33" aria-hidden="true" tabindex="-1"></a><span class="at">&gt; and in the </span><span class="co">[</span><span class="ot">Continuous Treatments</span><span class="co">](continuous-treatments.qmd)</span><span class="at"> chapter.</span></span>
+<span id="cb27-34"><a href="#cb27-34" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-35"><a href="#cb27-35" aria-hidden="true" tabindex="-1"></a>The main tools are:</span>
+<span id="cb27-36"><a href="#cb27-36" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-37"><a href="#cb27-37" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>**G-formula**: simulate outcomes under a treatment regime.</span>
+<span id="cb27-38"><a href="#cb27-38" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>**IPTW**: reweight observations by the probability of their treatment</span>
+<span id="cb27-39"><a href="#cb27-39" aria-hidden="true" tabindex="-1"></a>   history.</span>
+<span id="cb27-40"><a href="#cb27-40" aria-hidden="true" tabindex="-1"></a><span class="ss">3. </span>**Marginal structural models**: fit a treatment-history regression in the</span>
+<span id="cb27-41"><a href="#cb27-41" aria-hidden="true" tabindex="-1"></a>   weighted population.</span>
+<span id="cb27-42"><a href="#cb27-42" aria-hidden="true" tabindex="-1"></a><span class="ss">4. </span>**Longitudinal TMLE**: combine outcome and treatment-history models.</span>
+<span id="cb27-43"><a href="#cb27-43" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-44"><a href="#cb27-44" aria-hidden="true" tabindex="-1"></a><span class="fu">## The time-varying confounding problem</span></span>
+<span id="cb27-45"><a href="#cb27-45" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-46"><a href="#cb27-46" aria-hidden="true" tabindex="-1"></a>The methods in this chapter are Robins's g-methods. The g-formula is Robins <span class="co">[</span><span class="ot">-@robins-1986-gformula</span><span class="co">]</span>; marginal structural models and IPTW are Robins, Hernán and Brumback <span class="co">[</span><span class="ot">-@robins-hernan-brumback-2000-msm</span><span class="co">]</span>; Hernán and Robins <span class="co">[</span><span class="ot">-@hernan-robins-2020</span><span class="co">]</span> is the standard reference for the whole family. The third member, g-estimation of structural nested mean models <span class="co">[</span><span class="ot">@robins-1994-snmm; @vansteelandt-joffe-2014</span><span class="co">]</span>, is not covered here. It models the effect of each treatment given the history up to that point, so it can let effects vary with the time-varying confounders $L_t$, which a marginal structural model averages over. The <span class="co">[</span><span class="ot">g-estimation chapter</span><span class="co">](https://xiangao.github.io/blog_book/g-estimation.html)</span> of *Topics on Econometrics and Causal Inference* works through it.</span>
 <span id="cb27-47"><a href="#cb27-47" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-48"><a href="#cb27-48" aria-hidden="true" tabindex="-1"></a><span class="fu">## The time-varying confounding problem</span></span>
+<span id="cb27-48"><a href="#cb27-48" aria-hidden="true" tabindex="-1"></a>Consider a two-period example:</span>
 <span id="cb27-49"><a href="#cb27-49" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-50"><a href="#cb27-50" aria-hidden="true" tabindex="-1"></a>The methods in this chapter are Robins's g-methods. The g-formula is Robins <span class="co">[</span><span class="ot">-@robins-1986-gformula</span><span class="co">]</span>; marginal structural models and IPTW are Robins, Hernán and Brumback <span class="co">[</span><span class="ot">-@robins-hernan-brumback-2000-msm</span><span class="co">]</span>; Hernán and Robins <span class="co">[</span><span class="ot">-@hernan-robins-2020</span><span class="co">]</span> is the standard reference for the whole family. The third member, g-estimation of structural nested mean models <span class="co">[</span><span class="ot">@robins-1994-snmm; @vansteelandt-joffe-2014</span><span class="co">]</span>, is not covered here. It models the effect of each treatment given the history up to that point, so it can let effects vary with the time-varying confounders $L_t$, which a marginal structural model averages over. The <span class="co">[</span><span class="ot">g-estimation chapter</span><span class="co">](https://xiangao.github.io/blog_book/g-estimation.html)</span> of *Topics on Econometrics and Causal Inference* works through it.</span>
-<span id="cb27-51"><a href="#cb27-51" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-52"><a href="#cb27-52" aria-hidden="true" tabindex="-1"></a>Consider a two-period example:</span>
-<span id="cb27-53"><a href="#cb27-53" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-54"><a href="#cb27-54" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>$L_0$: baseline covariate (e.g. health status at study entry)</span>
-<span id="cb27-55"><a href="#cb27-55" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>$A_0$: treatment at time 0 (e.g. medication)</span>
-<span id="cb27-56"><a href="#cb27-56" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>$L_1$: covariate at time 1, influenced by $A_0$ (e.g. health status after</span>
-<span id="cb27-57"><a href="#cb27-57" aria-hidden="true" tabindex="-1"></a>  first dose)</span>
-<span id="cb27-58"><a href="#cb27-58" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>$A_1$: treatment at time 1, influenced by $L_1$</span>
-<span id="cb27-59"><a href="#cb27-59" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>$Y$: outcome at the end of follow-up (e.g. mortality)</span>
-<span id="cb27-60"><a href="#cb27-60" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-61"><a href="#cb27-61" aria-hidden="true" tabindex="-1"></a>The DAG:</span>
-<span id="cb27-62"><a href="#cb27-62" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-63"><a href="#cb27-63" aria-hidden="true" tabindex="-1"></a><span class="in">```{r tv-dag, warning=FALSE, cache=TRUE, message=FALSE, echo=FALSE}</span></span>
-<span id="cb27-64"><a href="#cb27-64" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(ggdag)</span>
-<span id="cb27-65"><a href="#cb27-65" aria-hidden="true" tabindex="-1"></a>g_tv <span class="ot">&lt;-</span> <span class="fu">dagify</span>(</span>
-<span id="cb27-66"><a href="#cb27-66" aria-hidden="true" tabindex="-1"></a>  A0 <span class="sc">~</span> L0,</span>
-<span id="cb27-67"><a href="#cb27-67" aria-hidden="true" tabindex="-1"></a>  L1 <span class="sc">~</span> L0 <span class="sc">+</span> A0,</span>
-<span id="cb27-68"><a href="#cb27-68" aria-hidden="true" tabindex="-1"></a>  A1 <span class="sc">~</span> L1,</span>
-<span id="cb27-69"><a href="#cb27-69" aria-hidden="true" tabindex="-1"></a>  Y  <span class="sc">~</span> A0 <span class="sc">+</span> A1 <span class="sc">+</span> L0 <span class="sc">+</span> L1,</span>
-<span id="cb27-70"><a href="#cb27-70" aria-hidden="true" tabindex="-1"></a>  <span class="at">exposure =</span> <span class="st">"A0"</span>,</span>
-<span id="cb27-71"><a href="#cb27-71" aria-hidden="true" tabindex="-1"></a>  <span class="at">outcome  =</span> <span class="st">"Y"</span>,</span>
-<span id="cb27-72"><a href="#cb27-72" aria-hidden="true" tabindex="-1"></a>  <span class="at">coords =</span> <span class="fu">list</span>(<span class="at">x =</span> <span class="fu">c</span>(<span class="at">L0 =</span> <span class="dv">0</span>, <span class="at">A0 =</span> <span class="dv">1</span>, <span class="at">L1 =</span> <span class="dv">2</span>, <span class="at">A1 =</span> <span class="dv">3</span>, <span class="at">Y =</span> <span class="dv">4</span>),</span>
-<span id="cb27-73"><a href="#cb27-73" aria-hidden="true" tabindex="-1"></a>                <span class="at">y =</span> <span class="fu">c</span>(<span class="at">L0 =</span> <span class="dv">2</span>, <span class="at">A0 =</span> <span class="dv">1</span>, <span class="at">L1 =</span> <span class="dv">2</span>, <span class="at">A1 =</span> <span class="dv">1</span>, <span class="at">Y =</span> <span class="fl">1.5</span>))</span>
-<span id="cb27-74"><a href="#cb27-74" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb27-75"><a href="#cb27-75" aria-hidden="true" tabindex="-1"></a><span class="fu">ggdag</span>(g_tv)</span>
-<span id="cb27-76"><a href="#cb27-76" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb27-77"><a href="#cb27-77" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-78"><a href="#cb27-78" aria-hidden="true" tabindex="-1"></a>$L_1$ is the problem variable. It confounds the effect of $A_1$ on $Y$, so</span>
-<span id="cb27-79"><a href="#cb27-79" aria-hidden="true" tabindex="-1"></a>we would like to adjust for it. But it is also affected by $A_0$, so</span>
-<span id="cb27-80"><a href="#cb27-80" aria-hidden="true" tabindex="-1"></a>adjusting for it blocks part of the effect of $A_0$. Regression without</span>
-<span id="cb27-81"><a href="#cb27-81" aria-hidden="true" tabindex="-1"></a>$L_1$ is confounded; regression with $L_1$ over-controls.</span>
-<span id="cb27-82"><a href="#cb27-82" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-83"><a href="#cb27-83" aria-hidden="true" tabindex="-1"></a><span class="fu">### Simulating the failure of regression</span></span>
-<span id="cb27-84"><a href="#cb27-84" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-85"><a href="#cb27-85" aria-hidden="true" tabindex="-1"></a>We simulate $n = 5000$ units over two periods. The baseline covariate is</span>
-<span id="cb27-86"><a href="#cb27-86" aria-hidden="true" tabindex="-1"></a>$L_0 \sim N(0,1)$, and the first treatment is</span>
-<span id="cb27-87"><a href="#cb27-87" aria-hidden="true" tabindex="-1"></a>$A_0 \sim \text{Bernoulli}(\Lambda(-0.5 + 0.8L_0))$. The time-varying</span>
-<span id="cb27-88"><a href="#cb27-88" aria-hidden="true" tabindex="-1"></a>confounder responds to the first treatment,</span>
-<span id="cb27-89"><a href="#cb27-89" aria-hidden="true" tabindex="-1"></a>$L_1 = 0.5L_0 + 1.0A_0 + \nu$ with $\nu \sim N(0,1)$, and the second treatment</span>
-<span id="cb27-90"><a href="#cb27-90" aria-hidden="true" tabindex="-1"></a>responds to it, $A_1 \sim \text{Bernoulli}(\Lambda(-0.5 + 0.8L_1))$. The</span>
-<span id="cb27-91"><a href="#cb27-91" aria-hidden="true" tabindex="-1"></a>outcome is $Y = 0.5A_0 + 0.5A_1 + 0.5L_1 + 0.5L_0 + \varepsilon$ with</span>
-<span id="cb27-92"><a href="#cb27-92" aria-hidden="true" tabindex="-1"></a>$\varepsilon \sim N(0,1)$.</span>
-<span id="cb27-93"><a href="#cb27-93" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-94"><a href="#cb27-94" aria-hidden="true" tabindex="-1"></a>The truth follows from the coefficients. $A_1$ has a total effect of 0.5.</span>
-<span id="cb27-95"><a href="#cb27-95" aria-hidden="true" tabindex="-1"></a>With $A_1$ held at 0, $A_0$ has a direct effect of 0.5 plus an indirect effect</span>
-<span id="cb27-96"><a href="#cb27-96" aria-hidden="true" tabindex="-1"></a>through $L_1$ of $1.0 \times 0.5 = 0.5$, so the early-only versus never-treated</span>
-<span id="cb27-97"><a href="#cb27-97" aria-hidden="true" tabindex="-1"></a>regime contrast is 1.0. Letting $A_1$ respond naturally to $L_1$ would be a</span>
-<span id="cb27-98"><a href="#cb27-98" aria-hidden="true" tabindex="-1"></a>different intervention, with a larger effect, because $A_0$ then also raises the</span>
-<span id="cb27-99"><a href="#cb27-99" aria-hidden="true" tabindex="-1"></a>chance of $A_1$. Always treating versus</span>
-<span id="cb27-100"><a href="#cb27-100" aria-hidden="true" tabindex="-1"></a>never treating is therefore worth $1.0 + 0.5 = 1.5$.</span>
-<span id="cb27-101"><a href="#cb27-101" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-102"><a href="#cb27-102" aria-hidden="true" tabindex="-1"></a>We fit two regressions that a reader might reach for first: one omitting $L_1$</span>
-<span id="cb27-103"><a href="#cb27-103" aria-hidden="true" tabindex="-1"></a>and one including it.</span>
-<span id="cb27-104"><a href="#cb27-104" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-107"><a href="#cb27-107" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb27-108"><a href="#cb27-108" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: dgp</span></span>
-<span id="cb27-109"><a href="#cb27-109" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
-<span id="cb27-110"><a href="#cb27-110" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-111"><a href="#cb27-111" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">1</span>)</span>
-<span id="cb27-112"><a href="#cb27-112" aria-hidden="true" tabindex="-1"></a>n <span class="ot">&lt;-</span> <span class="dv">5000</span></span>
-<span id="cb27-113"><a href="#cb27-113" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-114"><a href="#cb27-114" aria-hidden="true" tabindex="-1"></a><span class="co"># Baseline covariate</span></span>
-<span id="cb27-115"><a href="#cb27-115" aria-hidden="true" tabindex="-1"></a>L0 <span class="ot">&lt;-</span> <span class="fu">rnorm</span>(n)</span>
-<span id="cb27-116"><a href="#cb27-116" aria-hidden="true" tabindex="-1"></a><span class="co"># Treatment at t=0 depends on L0</span></span>
-<span id="cb27-117"><a href="#cb27-117" aria-hidden="true" tabindex="-1"></a>A0 <span class="ot">&lt;-</span> <span class="fu">rbinom</span>(n, <span class="dv">1</span>, <span class="fu">plogis</span>(<span class="sc">-</span><span class="fl">0.5</span> <span class="sc">+</span> <span class="fl">0.8</span> <span class="sc">*</span> L0))</span>
-<span id="cb27-118"><a href="#cb27-118" aria-hidden="true" tabindex="-1"></a><span class="co"># Time-varying confounder L1: affected by A0 (and L0)</span></span>
-<span id="cb27-119"><a href="#cb27-119" aria-hidden="true" tabindex="-1"></a>L1 <span class="ot">&lt;-</span> <span class="fl">0.5</span> <span class="sc">*</span> L0 <span class="sc">+</span> <span class="fl">1.0</span> <span class="sc">*</span> A0 <span class="sc">+</span> <span class="fu">rnorm</span>(n)</span>
-<span id="cb27-120"><a href="#cb27-120" aria-hidden="true" tabindex="-1"></a><span class="co"># Treatment at t=1 depends on L1</span></span>
-<span id="cb27-121"><a href="#cb27-121" aria-hidden="true" tabindex="-1"></a>A1 <span class="ot">&lt;-</span> <span class="fu">rbinom</span>(n, <span class="dv">1</span>, <span class="fu">plogis</span>(<span class="sc">-</span><span class="fl">0.5</span> <span class="sc">+</span> <span class="fl">0.8</span> <span class="sc">*</span> L1))</span>
-<span id="cb27-122"><a href="#cb27-122" aria-hidden="true" tabindex="-1"></a><span class="co"># Outcome: each treatment has a direct effect of 0.5 on Y.</span></span>
-<span id="cb27-123"><a href="#cb27-123" aria-hidden="true" tabindex="-1"></a><span class="co"># A0 ALSO affects Y indirectly through L1 (A0 -&gt; L1 -&gt; Y): the L1 path</span></span>
-<span id="cb27-124"><a href="#cb27-124" aria-hidden="true" tabindex="-1"></a><span class="co"># contributes 1.0 * 0.5 = 0.5, so A0's TOTAL effect is 0.5 + 0.5 = 1.0,</span></span>
-<span id="cb27-125"><a href="#cb27-125" aria-hidden="true" tabindex="-1"></a><span class="co"># while A1's total effect is 0.5. Always-vs-never total effect = 1.5.</span></span>
-<span id="cb27-126"><a href="#cb27-126" aria-hidden="true" tabindex="-1"></a>Y <span class="ot">&lt;-</span> <span class="fl">0.5</span> <span class="sc">*</span> A0 <span class="sc">+</span> <span class="fl">0.5</span> <span class="sc">*</span> A1 <span class="sc">+</span> <span class="fl">0.5</span> <span class="sc">*</span> L1 <span class="sc">+</span> <span class="fl">0.5</span> <span class="sc">*</span> L0 <span class="sc">+</span> <span class="fu">rnorm</span>(n)</span>
+<span id="cb27-50"><a href="#cb27-50" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>$L_0$: baseline covariate (e.g. health status at study entry)</span>
+<span id="cb27-51"><a href="#cb27-51" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>$A_0$: treatment at time 0 (e.g. medication)</span>
+<span id="cb27-52"><a href="#cb27-52" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>$L_1$: covariate at time 1, influenced by $A_0$ (e.g. health status after</span>
+<span id="cb27-53"><a href="#cb27-53" aria-hidden="true" tabindex="-1"></a>  first dose)</span>
+<span id="cb27-54"><a href="#cb27-54" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>$A_1$: treatment at time 1, influenced by $L_1$</span>
+<span id="cb27-55"><a href="#cb27-55" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>$Y$: outcome at the end of follow-up (e.g. mortality)</span>
+<span id="cb27-56"><a href="#cb27-56" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-57"><a href="#cb27-57" aria-hidden="true" tabindex="-1"></a>The DAG:</span>
+<span id="cb27-58"><a href="#cb27-58" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-59"><a href="#cb27-59" aria-hidden="true" tabindex="-1"></a><span class="in">```{r tv-dag, warning=FALSE, cache=TRUE, message=FALSE, echo=FALSE}</span></span>
+<span id="cb27-60"><a href="#cb27-60" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(ggdag)</span>
+<span id="cb27-61"><a href="#cb27-61" aria-hidden="true" tabindex="-1"></a>g_tv <span class="ot">&lt;-</span> <span class="fu">dagify</span>(</span>
+<span id="cb27-62"><a href="#cb27-62" aria-hidden="true" tabindex="-1"></a>  A0 <span class="sc">~</span> L0,</span>
+<span id="cb27-63"><a href="#cb27-63" aria-hidden="true" tabindex="-1"></a>  L1 <span class="sc">~</span> L0 <span class="sc">+</span> A0,</span>
+<span id="cb27-64"><a href="#cb27-64" aria-hidden="true" tabindex="-1"></a>  A1 <span class="sc">~</span> L1,</span>
+<span id="cb27-65"><a href="#cb27-65" aria-hidden="true" tabindex="-1"></a>  Y  <span class="sc">~</span> A0 <span class="sc">+</span> A1 <span class="sc">+</span> L0 <span class="sc">+</span> L1,</span>
+<span id="cb27-66"><a href="#cb27-66" aria-hidden="true" tabindex="-1"></a>  <span class="at">exposure =</span> <span class="st">"A0"</span>,</span>
+<span id="cb27-67"><a href="#cb27-67" aria-hidden="true" tabindex="-1"></a>  <span class="at">outcome  =</span> <span class="st">"Y"</span>,</span>
+<span id="cb27-68"><a href="#cb27-68" aria-hidden="true" tabindex="-1"></a>  <span class="at">coords =</span> <span class="fu">list</span>(<span class="at">x =</span> <span class="fu">c</span>(<span class="at">L0 =</span> <span class="dv">0</span>, <span class="at">A0 =</span> <span class="dv">1</span>, <span class="at">L1 =</span> <span class="dv">2</span>, <span class="at">A1 =</span> <span class="dv">3</span>, <span class="at">Y =</span> <span class="dv">4</span>),</span>
+<span id="cb27-69"><a href="#cb27-69" aria-hidden="true" tabindex="-1"></a>                <span class="at">y =</span> <span class="fu">c</span>(<span class="at">L0 =</span> <span class="dv">2</span>, <span class="at">A0 =</span> <span class="dv">1</span>, <span class="at">L1 =</span> <span class="dv">2</span>, <span class="at">A1 =</span> <span class="dv">1</span>, <span class="at">Y =</span> <span class="fl">1.5</span>))</span>
+<span id="cb27-70"><a href="#cb27-70" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb27-71"><a href="#cb27-71" aria-hidden="true" tabindex="-1"></a><span class="fu">ggdag</span>(g_tv)</span>
+<span id="cb27-72"><a href="#cb27-72" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb27-73"><a href="#cb27-73" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-74"><a href="#cb27-74" aria-hidden="true" tabindex="-1"></a>$L_1$ is the problem variable. It confounds the effect of $A_1$ on $Y$, so</span>
+<span id="cb27-75"><a href="#cb27-75" aria-hidden="true" tabindex="-1"></a>we would like to adjust for it. But it is also affected by $A_0$, so</span>
+<span id="cb27-76"><a href="#cb27-76" aria-hidden="true" tabindex="-1"></a>adjusting for it blocks part of the effect of $A_0$. Regression without</span>
+<span id="cb27-77"><a href="#cb27-77" aria-hidden="true" tabindex="-1"></a>$L_1$ is confounded; regression with $L_1$ over-controls.</span>
+<span id="cb27-78"><a href="#cb27-78" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-79"><a href="#cb27-79" aria-hidden="true" tabindex="-1"></a><span class="fu">### Simulating the failure of regression</span></span>
+<span id="cb27-80"><a href="#cb27-80" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-81"><a href="#cb27-81" aria-hidden="true" tabindex="-1"></a>We simulate $n = 5000$ units over two periods. The baseline covariate is</span>
+<span id="cb27-82"><a href="#cb27-82" aria-hidden="true" tabindex="-1"></a>$L_0 \sim N(0,1)$, and the first treatment is</span>
+<span id="cb27-83"><a href="#cb27-83" aria-hidden="true" tabindex="-1"></a>$A_0 \sim \text{Bernoulli}(\Lambda(-0.5 + 0.8L_0))$. The time-varying</span>
+<span id="cb27-84"><a href="#cb27-84" aria-hidden="true" tabindex="-1"></a>confounder responds to the first treatment,</span>
+<span id="cb27-85"><a href="#cb27-85" aria-hidden="true" tabindex="-1"></a>$L_1 = 0.5L_0 + 1.0A_0 + \nu$ with $\nu \sim N(0,1)$, and the second treatment</span>
+<span id="cb27-86"><a href="#cb27-86" aria-hidden="true" tabindex="-1"></a>responds to it, $A_1 \sim \text{Bernoulli}(\Lambda(-0.5 + 0.8L_1))$. The</span>
+<span id="cb27-87"><a href="#cb27-87" aria-hidden="true" tabindex="-1"></a>outcome is $Y = 0.5A_0 + 0.5A_1 + 0.5L_1 + 0.5L_0 + \varepsilon$ with</span>
+<span id="cb27-88"><a href="#cb27-88" aria-hidden="true" tabindex="-1"></a>$\varepsilon \sim N(0,1)$.</span>
+<span id="cb27-89"><a href="#cb27-89" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-90"><a href="#cb27-90" aria-hidden="true" tabindex="-1"></a>The truth follows from the coefficients. $A_1$ has a total effect of 0.5.</span>
+<span id="cb27-91"><a href="#cb27-91" aria-hidden="true" tabindex="-1"></a>With $A_1$ held at 0, $A_0$ has a direct effect of 0.5 plus an indirect effect</span>
+<span id="cb27-92"><a href="#cb27-92" aria-hidden="true" tabindex="-1"></a>through $L_1$ of $1.0 \times 0.5 = 0.5$, so the early-only versus never-treated</span>
+<span id="cb27-93"><a href="#cb27-93" aria-hidden="true" tabindex="-1"></a>regime contrast is 1.0. Letting $A_1$ respond naturally to $L_1$ would be a</span>
+<span id="cb27-94"><a href="#cb27-94" aria-hidden="true" tabindex="-1"></a>different intervention, with a larger effect, because $A_0$ then also raises the</span>
+<span id="cb27-95"><a href="#cb27-95" aria-hidden="true" tabindex="-1"></a>chance of $A_1$. Always treating versus</span>
+<span id="cb27-96"><a href="#cb27-96" aria-hidden="true" tabindex="-1"></a>never treating is therefore worth $1.0 + 0.5 = 1.5$.</span>
+<span id="cb27-97"><a href="#cb27-97" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-98"><a href="#cb27-98" aria-hidden="true" tabindex="-1"></a>We fit two regressions that a reader might reach for first: one omitting $L_1$</span>
+<span id="cb27-99"><a href="#cb27-99" aria-hidden="true" tabindex="-1"></a>and one including it.</span>
+<span id="cb27-100"><a href="#cb27-100" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-103"><a href="#cb27-103" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb27-104"><a href="#cb27-104" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: dgp</span></span>
+<span id="cb27-105"><a href="#cb27-105" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb27-106"><a href="#cb27-106" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-107"><a href="#cb27-107" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">1</span>)</span>
+<span id="cb27-108"><a href="#cb27-108" aria-hidden="true" tabindex="-1"></a>n <span class="ot">&lt;-</span> <span class="dv">5000</span></span>
+<span id="cb27-109"><a href="#cb27-109" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-110"><a href="#cb27-110" aria-hidden="true" tabindex="-1"></a><span class="co"># Baseline covariate</span></span>
+<span id="cb27-111"><a href="#cb27-111" aria-hidden="true" tabindex="-1"></a>L0 <span class="ot">&lt;-</span> <span class="fu">rnorm</span>(n)</span>
+<span id="cb27-112"><a href="#cb27-112" aria-hidden="true" tabindex="-1"></a><span class="co"># Treatment at t=0 depends on L0</span></span>
+<span id="cb27-113"><a href="#cb27-113" aria-hidden="true" tabindex="-1"></a>A0 <span class="ot">&lt;-</span> <span class="fu">rbinom</span>(n, <span class="dv">1</span>, <span class="fu">plogis</span>(<span class="sc">-</span><span class="fl">0.5</span> <span class="sc">+</span> <span class="fl">0.8</span> <span class="sc">*</span> L0))</span>
+<span id="cb27-114"><a href="#cb27-114" aria-hidden="true" tabindex="-1"></a><span class="co"># Time-varying confounder L1: affected by A0 (and L0)</span></span>
+<span id="cb27-115"><a href="#cb27-115" aria-hidden="true" tabindex="-1"></a>L1 <span class="ot">&lt;-</span> <span class="fl">0.5</span> <span class="sc">*</span> L0 <span class="sc">+</span> <span class="fl">1.0</span> <span class="sc">*</span> A0 <span class="sc">+</span> <span class="fu">rnorm</span>(n)</span>
+<span id="cb27-116"><a href="#cb27-116" aria-hidden="true" tabindex="-1"></a><span class="co"># Treatment at t=1 depends on L1</span></span>
+<span id="cb27-117"><a href="#cb27-117" aria-hidden="true" tabindex="-1"></a>A1 <span class="ot">&lt;-</span> <span class="fu">rbinom</span>(n, <span class="dv">1</span>, <span class="fu">plogis</span>(<span class="sc">-</span><span class="fl">0.5</span> <span class="sc">+</span> <span class="fl">0.8</span> <span class="sc">*</span> L1))</span>
+<span id="cb27-118"><a href="#cb27-118" aria-hidden="true" tabindex="-1"></a><span class="co"># Outcome: each treatment has a direct effect of 0.5 on Y.</span></span>
+<span id="cb27-119"><a href="#cb27-119" aria-hidden="true" tabindex="-1"></a><span class="co"># A0 ALSO affects Y indirectly through L1 (A0 -&gt; L1 -&gt; Y): the L1 path</span></span>
+<span id="cb27-120"><a href="#cb27-120" aria-hidden="true" tabindex="-1"></a><span class="co"># contributes 1.0 * 0.5 = 0.5, so A0's TOTAL effect is 0.5 + 0.5 = 1.0,</span></span>
+<span id="cb27-121"><a href="#cb27-121" aria-hidden="true" tabindex="-1"></a><span class="co"># while A1's total effect is 0.5. Always-vs-never total effect = 1.5.</span></span>
+<span id="cb27-122"><a href="#cb27-122" aria-hidden="true" tabindex="-1"></a>Y <span class="ot">&lt;-</span> <span class="fl">0.5</span> <span class="sc">*</span> A0 <span class="sc">+</span> <span class="fl">0.5</span> <span class="sc">*</span> A1 <span class="sc">+</span> <span class="fl">0.5</span> <span class="sc">*</span> L1 <span class="sc">+</span> <span class="fl">0.5</span> <span class="sc">*</span> L0 <span class="sc">+</span> <span class="fu">rnorm</span>(n)</span>
+<span id="cb27-123"><a href="#cb27-123" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-124"><a href="#cb27-124" aria-hidden="true" tabindex="-1"></a>df <span class="ot">&lt;-</span> <span class="fu">tibble</span>(L0, A0, L1, A1, Y)</span>
+<span id="cb27-125"><a href="#cb27-125" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-126"><a href="#cb27-126" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">"True total effect of always-treated vs never-treated: 1.5</span><span class="sc">\n\n</span><span class="st">"</span>)</span>
 <span id="cb27-127"><a href="#cb27-127" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-128"><a href="#cb27-128" aria-hidden="true" tabindex="-1"></a>df <span class="ot">&lt;-</span> <span class="fu">tibble</span>(L0, A0, L1, A1, Y)</span>
-<span id="cb27-129"><a href="#cb27-129" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-130"><a href="#cb27-130" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">"True total effect of always-treated vs never-treated: 1.5</span><span class="sc">\n\n</span><span class="st">"</span>)</span>
-<span id="cb27-131"><a href="#cb27-131" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-132"><a href="#cb27-132" aria-hidden="true" tabindex="-1"></a><span class="co"># Naive regression 1: ignore L1</span></span>
-<span id="cb27-133"><a href="#cb27-133" aria-hidden="true" tabindex="-1"></a>naive_no_L1 <span class="ot">&lt;-</span> <span class="fu">lm</span>(Y <span class="sc">~</span> A0 <span class="sc">+</span> A1 <span class="sc">+</span> L0, <span class="at">data =</span> df)</span>
-<span id="cb27-134"><a href="#cb27-134" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"Naive (no L1): A0=%.3f, A1=%.3f, total=%.3f</span><span class="sc">\n</span><span class="st">"</span>,</span>
-<span id="cb27-135"><a href="#cb27-135" aria-hidden="true" tabindex="-1"></a>            <span class="fu">coef</span>(naive_no_L1)[<span class="st">"A0"</span>], <span class="fu">coef</span>(naive_no_L1)[<span class="st">"A1"</span>],</span>
-<span id="cb27-136"><a href="#cb27-136" aria-hidden="true" tabindex="-1"></a>            <span class="fu">coef</span>(naive_no_L1)[<span class="st">"A0"</span>] <span class="sc">+</span> <span class="fu">coef</span>(naive_no_L1)[<span class="st">"A1"</span>]))</span>
-<span id="cb27-137"><a href="#cb27-137" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-138"><a href="#cb27-138" aria-hidden="true" tabindex="-1"></a><span class="co"># Naive regression 2: include L1</span></span>
-<span id="cb27-139"><a href="#cb27-139" aria-hidden="true" tabindex="-1"></a>naive_with_L1 <span class="ot">&lt;-</span> <span class="fu">lm</span>(Y <span class="sc">~</span> A0 <span class="sc">+</span> A1 <span class="sc">+</span> L0 <span class="sc">+</span> L1, <span class="at">data =</span> df)</span>
-<span id="cb27-140"><a href="#cb27-140" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"Naive (with L1): A0=%.3f, A1=%.3f, total=%.3f</span><span class="sc">\n</span><span class="st">"</span>,</span>
-<span id="cb27-141"><a href="#cb27-141" aria-hidden="true" tabindex="-1"></a>            <span class="fu">coef</span>(naive_with_L1)[<span class="st">"A0"</span>], <span class="fu">coef</span>(naive_with_L1)[<span class="st">"A1"</span>],</span>
-<span id="cb27-142"><a href="#cb27-142" aria-hidden="true" tabindex="-1"></a>            <span class="fu">coef</span>(naive_with_L1)[<span class="st">"A0"</span>] <span class="sc">+</span> <span class="fu">coef</span>(naive_with_L1)[<span class="st">"A1"</span>]))</span>
-<span id="cb27-143"><a href="#cb27-143" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb27-128"><a href="#cb27-128" aria-hidden="true" tabindex="-1"></a><span class="co"># Naive regression 1: ignore L1</span></span>
+<span id="cb27-129"><a href="#cb27-129" aria-hidden="true" tabindex="-1"></a>naive_no_L1 <span class="ot">&lt;-</span> <span class="fu">lm</span>(Y <span class="sc">~</span> A0 <span class="sc">+</span> A1 <span class="sc">+</span> L0, <span class="at">data =</span> df)</span>
+<span id="cb27-130"><a href="#cb27-130" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"Naive (no L1): A0=%.3f, A1=%.3f, total=%.3f</span><span class="sc">\n</span><span class="st">"</span>,</span>
+<span id="cb27-131"><a href="#cb27-131" aria-hidden="true" tabindex="-1"></a>            <span class="fu">coef</span>(naive_no_L1)[<span class="st">"A0"</span>], <span class="fu">coef</span>(naive_no_L1)[<span class="st">"A1"</span>],</span>
+<span id="cb27-132"><a href="#cb27-132" aria-hidden="true" tabindex="-1"></a>            <span class="fu">coef</span>(naive_no_L1)[<span class="st">"A0"</span>] <span class="sc">+</span> <span class="fu">coef</span>(naive_no_L1)[<span class="st">"A1"</span>]))</span>
+<span id="cb27-133"><a href="#cb27-133" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-134"><a href="#cb27-134" aria-hidden="true" tabindex="-1"></a><span class="co"># Naive regression 2: include L1</span></span>
+<span id="cb27-135"><a href="#cb27-135" aria-hidden="true" tabindex="-1"></a>naive_with_L1 <span class="ot">&lt;-</span> <span class="fu">lm</span>(Y <span class="sc">~</span> A0 <span class="sc">+</span> A1 <span class="sc">+</span> L0 <span class="sc">+</span> L1, <span class="at">data =</span> df)</span>
+<span id="cb27-136"><a href="#cb27-136" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"Naive (with L1): A0=%.3f, A1=%.3f, total=%.3f</span><span class="sc">\n</span><span class="st">"</span>,</span>
+<span id="cb27-137"><a href="#cb27-137" aria-hidden="true" tabindex="-1"></a>            <span class="fu">coef</span>(naive_with_L1)[<span class="st">"A0"</span>], <span class="fu">coef</span>(naive_with_L1)[<span class="st">"A1"</span>],</span>
+<span id="cb27-138"><a href="#cb27-138" aria-hidden="true" tabindex="-1"></a>            <span class="fu">coef</span>(naive_with_L1)[<span class="st">"A0"</span>] <span class="sc">+</span> <span class="fu">coef</span>(naive_with_L1)[<span class="st">"A1"</span>]))</span>
+<span id="cb27-139"><a href="#cb27-139" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb27-140"><a href="#cb27-140" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-141"><a href="#cb27-141" aria-hidden="true" tabindex="-1"></a>Neither regression recovers the true total effect of 1.5. Omitting $L_1$ gives</span>
+<span id="cb27-142"><a href="#cb27-142" aria-hidden="true" tabindex="-1"></a>1.813, too high; including it gives 1.048, too low. The truth is between them,</span>
+<span id="cb27-143"><a href="#cb27-143" aria-hidden="true" tabindex="-1"></a>and no choice between these two specifications reaches it.</span>
 <span id="cb27-144"><a href="#cb27-144" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-145"><a href="#cb27-145" aria-hidden="true" tabindex="-1"></a>Neither regression recovers the true total effect of 1.5. Omitting $L_1$ gives</span>
-<span id="cb27-146"><a href="#cb27-146" aria-hidden="true" tabindex="-1"></a>1.813, too high; including it gives 1.048, too low. The truth is between them,</span>
-<span id="cb27-147"><a href="#cb27-147" aria-hidden="true" tabindex="-1"></a>and no choice between these two specifications reaches it.</span>
-<span id="cb27-148"><a href="#cb27-148" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-149"><a href="#cb27-149" aria-hidden="true" tabindex="-1"></a>The two failures have different sources:</span>
-<span id="cb27-150"><a href="#cb27-150" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-151"><a href="#cb27-151" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Excluding $L_1$ leaves the path $A_1\leftarrow L_1\to Y$ open. The coefficient on $A_1$ is 0.834 against a causal effect of 0.5. Conditioning on $A_1$ also selects on a consequence of $L_1$. The coefficient of 0.979 on $A_0$ therefore need not recover the early-only versus never-treated contrast of 1.0.</span>
-<span id="cb27-152"><a href="#cb27-152" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Including $L_1$ blocks the $A_0 \to L_1 \to Y$ pathway, so $A_0$'s</span>
-<span id="cb27-153"><a href="#cb27-153" aria-hidden="true" tabindex="-1"></a>  coefficient now measures only the direct effect, not the total effect. It</span>
-<span id="cb27-154"><a href="#cb27-154" aria-hidden="true" tabindex="-1"></a>  gives 0.545 against a true direct effect of 0.5, and $A_1$ gives 0.503</span>
-<span id="cb27-155"><a href="#cb27-155" aria-hidden="true" tabindex="-1"></a>  against a true 0.5 --- both correct, but for the direct effects, and the</span>
-<span id="cb27-156"><a href="#cb27-156" aria-hidden="true" tabindex="-1"></a>  direct effects do not sum to the total.</span>
+<span id="cb27-145"><a href="#cb27-145" aria-hidden="true" tabindex="-1"></a>The two failures have different sources:</span>
+<span id="cb27-146"><a href="#cb27-146" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-147"><a href="#cb27-147" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Excluding $L_1$ leaves the path $A_1\leftarrow L_1\to Y$ open. The coefficient on $A_1$ is 0.834 against a causal effect of 0.5. Conditioning on $A_1$ also selects on a consequence of $L_1$. The coefficient of 0.979 on $A_0$ therefore need not recover the early-only versus never-treated contrast of 1.0.</span>
+<span id="cb27-148"><a href="#cb27-148" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Including $L_1$ blocks the $A_0 \to L_1 \to Y$ pathway, so $A_0$'s</span>
+<span id="cb27-149"><a href="#cb27-149" aria-hidden="true" tabindex="-1"></a>  coefficient now measures only the direct effect, not the total effect. It</span>
+<span id="cb27-150"><a href="#cb27-150" aria-hidden="true" tabindex="-1"></a>  gives 0.545 against a true direct effect of 0.5, and $A_1$ gives 0.503</span>
+<span id="cb27-151"><a href="#cb27-151" aria-hidden="true" tabindex="-1"></a>  against a true 0.5 --- both correct, but for the direct effects, and the</span>
+<span id="cb27-152"><a href="#cb27-152" aria-hidden="true" tabindex="-1"></a>  direct effects do not sum to the total.</span>
+<span id="cb27-153"><a href="#cb27-153" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-154"><a href="#cb27-154" aria-hidden="true" tabindex="-1"></a>This is exactly the setting g-methods were designed for.</span>
+<span id="cb27-155"><a href="#cb27-155" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-156"><a href="#cb27-156" aria-hidden="true" tabindex="-1"></a><span class="fu">## Parametric g-formula</span></span>
 <span id="cb27-157"><a href="#cb27-157" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-158"><a href="#cb27-158" aria-hidden="true" tabindex="-1"></a>This is exactly the setting g-methods were designed for.</span>
-<span id="cb27-159"><a href="#cb27-159" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-160"><a href="#cb27-160" aria-hidden="true" tabindex="-1"></a><span class="fu">## Parametric g-formula</span></span>
-<span id="cb27-161"><a href="#cb27-161" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-162"><a href="#cb27-162" aria-hidden="true" tabindex="-1"></a>Robins's g-formula <span class="co">[</span><span class="ot">-@robins-1986-gformula</span><span class="co">]</span> identifies the mean outcome</span>
-<span id="cb27-163"><a href="#cb27-163" aria-hidden="true" tabindex="-1"></a>under a fixed regime $\bar a$ under three assumptions. Consistency means</span>
-<span id="cb27-164"><a href="#cb27-164" aria-hidden="true" tabindex="-1"></a>that a unit following $\bar a$ has outcome $Y(\bar a)$. Sequential</span>
-<span id="cb27-165"><a href="#cb27-165" aria-hidden="true" tabindex="-1"></a>exchangeability requires $Y(\bar a) \perp A_t \mid \bar A_{t-1} = \bar a_{t-1}, \bar L_t$</span>
-<span id="cb27-166"><a href="#cb27-166" aria-hidden="true" tabindex="-1"></a>at each decision. Positivity requires a positive probability of the</span>
-<span id="cb27-167"><a href="#cb27-167" aria-hidden="true" tabindex="-1"></a>prescribed action at histories reached under the regime, almost surely.</span>
-<span id="cb27-168"><a href="#cb27-168" aria-hidden="true" tabindex="-1"></a>In the simulation the treatment draws use independent random numbers</span>
-<span id="cb27-169"><a href="#cb27-169" aria-hidden="true" tabindex="-1"></a>given the covariates, and both logistic probabilities lie strictly</span>
-<span id="cb27-170"><a href="#cb27-170" aria-hidden="true" tabindex="-1"></a>between zero and one. We also need adequate models for the conditional</span>
-<span id="cb27-171"><a href="#cb27-171" aria-hidden="true" tabindex="-1"></a>means or distributions used in estimation.</span>
-<span id="cb27-172"><a href="#cb27-172" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-173"><a href="#cb27-173" aria-hidden="true" tabindex="-1"></a>The g-formula writes the mean outcome under a treatment regime as:</span>
-<span id="cb27-174"><a href="#cb27-174" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-175"><a href="#cb27-175" aria-hidden="true" tabindex="-1"></a>$$</span>
-<span id="cb27-176"><a href="#cb27-176" aria-hidden="true" tabindex="-1"></a>\mathbb{E}<span class="co">[</span><span class="ot">Y(\bar a)</span><span class="co">]</span> = \sum_{\bar l} \mathbb{E}<span class="co">[</span><span class="ot">Y \mid \bar a, \bar l</span><span class="co">]</span></span>
-<span id="cb27-177"><a href="#cb27-177" aria-hidden="true" tabindex="-1"></a>\prod_{t=0}^{K} f(l_t \mid \bar a_{t-1}, \bar l_{t-1}),</span>
-<span id="cb27-178"><a href="#cb27-178" aria-hidden="true" tabindex="-1"></a>$$ {#eq-g-methods-1}</span>
-<span id="cb27-179"><a href="#cb27-179" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-180"><a href="#cb27-180" aria-hidden="true" tabindex="-1"></a>Here $\bar a=(a_0,a_1,\ldots,a_K)$ is a treatment regime and $\bar l$ is</span>
-<span id="cb27-181"><a href="#cb27-181" aria-hidden="true" tabindex="-1"></a>the covariate history. For continuous covariates we integrate. In our</span>
-<span id="cb27-182"><a href="#cb27-182" aria-hidden="true" tabindex="-1"></a>example we first estimate the outcome mean given both treatments and</span>
-<span id="cb27-183"><a href="#cb27-183" aria-hidden="true" tabindex="-1"></a>both covariates. We average that mean over the distribution of $L_1$</span>
-<span id="cb27-184"><a href="#cb27-184" aria-hidden="true" tabindex="-1"></a>given $L_0$ and $A_0=a_0$, then average over the original distribution</span>
-<span id="cb27-185"><a href="#cb27-185" aria-hidden="true" tabindex="-1"></a>of $L_0$. The first average uses everyone who took the prescribed first</span>
-<span id="cb27-186"><a href="#cb27-186" aria-hidden="true" tabindex="-1"></a>action, including people who took a different second action.</span>
-<span id="cb27-187"><a href="#cb27-187" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-190"><a href="#cb27-190" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb27-191"><a href="#cb27-191" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: gformula</span></span>
-<span id="cb27-192"><a href="#cb27-192" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
-<span id="cb27-193"><a href="#cb27-193" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-194"><a href="#cb27-194" aria-hidden="true" tabindex="-1"></a><span class="co"># Step 1: Fit models for each time-varying variable</span></span>
-<span id="cb27-195"><a href="#cb27-195" aria-hidden="true" tabindex="-1"></a><span class="co"># Model L1 | L0, A0</span></span>
-<span id="cb27-196"><a href="#cb27-196" aria-hidden="true" tabindex="-1"></a>mod_L1 <span class="ot">&lt;-</span> <span class="fu">lm</span>(L1 <span class="sc">~</span> L0 <span class="sc">+</span> A0, <span class="at">data =</span> df)</span>
-<span id="cb27-197"><a href="#cb27-197" aria-hidden="true" tabindex="-1"></a><span class="co"># Model Y | L0, A0, L1, A1</span></span>
-<span id="cb27-198"><a href="#cb27-198" aria-hidden="true" tabindex="-1"></a>mod_Y  <span class="ot">&lt;-</span> <span class="fu">lm</span>(Y  <span class="sc">~</span> L0 <span class="sc">+</span> A0 <span class="sc">+</span> L1 <span class="sc">+</span> A1, <span class="at">data =</span> df)</span>
+<span id="cb27-158"><a href="#cb27-158" aria-hidden="true" tabindex="-1"></a>Robins's g-formula <span class="co">[</span><span class="ot">-@robins-1986-gformula</span><span class="co">]</span> identifies the mean outcome</span>
+<span id="cb27-159"><a href="#cb27-159" aria-hidden="true" tabindex="-1"></a>under a fixed regime $\bar a$ under three assumptions. Consistency means</span>
+<span id="cb27-160"><a href="#cb27-160" aria-hidden="true" tabindex="-1"></a>that a unit following $\bar a$ has outcome $Y(\bar a)$. Sequential</span>
+<span id="cb27-161"><a href="#cb27-161" aria-hidden="true" tabindex="-1"></a>exchangeability requires $Y(\bar a) \perp A_t \mid \bar A_{t-1} = \bar a_{t-1}, \bar L_t$</span>
+<span id="cb27-162"><a href="#cb27-162" aria-hidden="true" tabindex="-1"></a>at each decision. Positivity requires a positive probability of the</span>
+<span id="cb27-163"><a href="#cb27-163" aria-hidden="true" tabindex="-1"></a>prescribed action at histories reached under the regime, almost surely.</span>
+<span id="cb27-164"><a href="#cb27-164" aria-hidden="true" tabindex="-1"></a>In the simulation the treatment draws use independent random numbers</span>
+<span id="cb27-165"><a href="#cb27-165" aria-hidden="true" tabindex="-1"></a>given the covariates, and both logistic probabilities lie strictly</span>
+<span id="cb27-166"><a href="#cb27-166" aria-hidden="true" tabindex="-1"></a>between zero and one. We also need adequate models for the conditional</span>
+<span id="cb27-167"><a href="#cb27-167" aria-hidden="true" tabindex="-1"></a>means or distributions used in estimation.</span>
+<span id="cb27-168"><a href="#cb27-168" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-169"><a href="#cb27-169" aria-hidden="true" tabindex="-1"></a>The g-formula writes the mean outcome under a treatment regime as:</span>
+<span id="cb27-170"><a href="#cb27-170" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-171"><a href="#cb27-171" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb27-172"><a href="#cb27-172" aria-hidden="true" tabindex="-1"></a>\mathbb{E}<span class="co">[</span><span class="ot">Y(\bar a)</span><span class="co">]</span> = \sum_{\bar l} \mathbb{E}<span class="co">[</span><span class="ot">Y \mid \bar a, \bar l</span><span class="co">]</span></span>
+<span id="cb27-173"><a href="#cb27-173" aria-hidden="true" tabindex="-1"></a>\prod_{t=0}^{K} f(l_t \mid \bar a_{t-1}, \bar l_{t-1}),</span>
+<span id="cb27-174"><a href="#cb27-174" aria-hidden="true" tabindex="-1"></a>$$ {#eq-g-methods-1}</span>
+<span id="cb27-175"><a href="#cb27-175" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-176"><a href="#cb27-176" aria-hidden="true" tabindex="-1"></a>Here $\bar a=(a_0,a_1,\ldots,a_K)$ is a treatment regime and $\bar l$ is</span>
+<span id="cb27-177"><a href="#cb27-177" aria-hidden="true" tabindex="-1"></a>the covariate history. For continuous covariates we integrate. In our</span>
+<span id="cb27-178"><a href="#cb27-178" aria-hidden="true" tabindex="-1"></a>example we first estimate the outcome mean given both treatments and</span>
+<span id="cb27-179"><a href="#cb27-179" aria-hidden="true" tabindex="-1"></a>both covariates. We average that mean over the distribution of $L_1$</span>
+<span id="cb27-180"><a href="#cb27-180" aria-hidden="true" tabindex="-1"></a>given $L_0$ and $A_0=a_0$, then average over the original distribution</span>
+<span id="cb27-181"><a href="#cb27-181" aria-hidden="true" tabindex="-1"></a>of $L_0$. The first average uses everyone who took the prescribed first</span>
+<span id="cb27-182"><a href="#cb27-182" aria-hidden="true" tabindex="-1"></a>action, including people who took a different second action.</span>
+<span id="cb27-183"><a href="#cb27-183" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-186"><a href="#cb27-186" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb27-187"><a href="#cb27-187" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: gformula</span></span>
+<span id="cb27-188"><a href="#cb27-188" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb27-189"><a href="#cb27-189" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-190"><a href="#cb27-190" aria-hidden="true" tabindex="-1"></a><span class="co"># Step 1: Fit models for each time-varying variable</span></span>
+<span id="cb27-191"><a href="#cb27-191" aria-hidden="true" tabindex="-1"></a><span class="co"># Model L1 | L0, A0</span></span>
+<span id="cb27-192"><a href="#cb27-192" aria-hidden="true" tabindex="-1"></a>mod_L1 <span class="ot">&lt;-</span> <span class="fu">lm</span>(L1 <span class="sc">~</span> L0 <span class="sc">+</span> A0, <span class="at">data =</span> df)</span>
+<span id="cb27-193"><a href="#cb27-193" aria-hidden="true" tabindex="-1"></a><span class="co"># Model Y | L0, A0, L1, A1</span></span>
+<span id="cb27-194"><a href="#cb27-194" aria-hidden="true" tabindex="-1"></a>mod_Y  <span class="ot">&lt;-</span> <span class="fu">lm</span>(Y  <span class="sc">~</span> L0 <span class="sc">+</span> A0 <span class="sc">+</span> L1 <span class="sc">+</span> A1, <span class="at">data =</span> df)</span>
+<span id="cb27-195"><a href="#cb27-195" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-196"><a href="#cb27-196" aria-hidden="true" tabindex="-1"></a><span class="co"># Step 2: Simulate counterfactual outcomes under each treatment regime</span></span>
+<span id="cb27-197"><a href="#cb27-197" aria-hidden="true" tabindex="-1"></a><span class="co"># Regime 1: always treat (A0=1, A1=1)</span></span>
+<span id="cb27-198"><a href="#cb27-198" aria-hidden="true" tabindex="-1"></a><span class="co"># Regime 2: never treat (A0=0, A1=0)</span></span>
 <span id="cb27-199"><a href="#cb27-199" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-200"><a href="#cb27-200" aria-hidden="true" tabindex="-1"></a><span class="co"># Step 2: Simulate counterfactual outcomes under each treatment regime</span></span>
-<span id="cb27-201"><a href="#cb27-201" aria-hidden="true" tabindex="-1"></a><span class="co"># Regime 1: always treat (A0=1, A1=1)</span></span>
-<span id="cb27-202"><a href="#cb27-202" aria-hidden="true" tabindex="-1"></a><span class="co"># Regime 2: never treat (A0=0, A1=0)</span></span>
-<span id="cb27-203"><a href="#cb27-203" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-204"><a href="#cb27-204" aria-hidden="true" tabindex="-1"></a><span class="co"># With the treatments and baseline fixed, the fitted outcome mean is</span></span>
-<span id="cb27-205"><a href="#cb27-205" aria-hidden="true" tabindex="-1"></a><span class="co"># affine in L1. Substituting the fitted conditional mean of L1 is exact.</span></span>
-<span id="cb27-206"><a href="#cb27-206" aria-hidden="true" tabindex="-1"></a><span class="co"># This remains true with an L1:A1 interaction or a binary L1.</span></span>
-<span id="cb27-207"><a href="#cb27-207" aria-hidden="true" tabindex="-1"></a><span class="co"># Curvature in L1 changes the calculation. For example, a term c*L1^2</span></span>
-<span id="cb27-208"><a href="#cb27-208" aria-hidden="true" tabindex="-1"></a><span class="co"># adds c times the conditional variance to the mean-substitution result.</span></span>
-<span id="cb27-209"><a href="#cb27-209" aria-hidden="true" tabindex="-1"></a><span class="co"># We simulate here to illustrate integration. With binary L1 we can</span></span>
-<span id="cb27-210"><a href="#cb27-210" aria-hidden="true" tabindex="-1"></a><span class="co"># instead average the two outcome predictions using their probabilities.</span></span>
-<span id="cb27-211"><a href="#cb27-211" aria-hidden="true" tabindex="-1"></a>g_compute <span class="ot">&lt;-</span> <span class="cf">function</span>(a0, a1) {</span>
-<span id="cb27-212"><a href="#cb27-212" aria-hidden="true" tabindex="-1"></a>  L1_sim <span class="ot">&lt;-</span> <span class="fu">predict</span>(mod_L1, <span class="at">newdata =</span> <span class="fu">transform</span>(df, <span class="at">A0 =</span> a0)) <span class="sc">+</span></span>
-<span id="cb27-213"><a href="#cb27-213" aria-hidden="true" tabindex="-1"></a>            <span class="fu">rnorm</span>(n, <span class="dv">0</span>, <span class="fu">sigma</span>(mod_L1))   <span class="co"># simulate from L1 | L0, A0=a0</span></span>
-<span id="cb27-214"><a href="#cb27-214" aria-hidden="true" tabindex="-1"></a>  Y_sim  <span class="ot">&lt;-</span> <span class="fu">predict</span>(mod_Y, <span class="at">newdata =</span> <span class="fu">transform</span>(df, <span class="at">A0 =</span> a0, <span class="at">L1 =</span> L1_sim, <span class="at">A1 =</span> a1))</span>
-<span id="cb27-215"><a href="#cb27-215" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mean</span>(Y_sim)</span>
-<span id="cb27-216"><a href="#cb27-216" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb27-217"><a href="#cb27-217" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-218"><a href="#cb27-218" aria-hidden="true" tabindex="-1"></a><span class="co"># Monte Carlo: simulate many times to average over L1 distribution</span></span>
-<span id="cb27-219"><a href="#cb27-219" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">99</span>)</span>
-<span id="cb27-220"><a href="#cb27-220" aria-hidden="true" tabindex="-1"></a>B <span class="ot">&lt;-</span> <span class="dv">100</span></span>
-<span id="cb27-221"><a href="#cb27-221" aria-hidden="true" tabindex="-1"></a>E_Y11 <span class="ot">&lt;-</span> <span class="fu">mean</span>(<span class="fu">replicate</span>(B, <span class="fu">g_compute</span>(<span class="dv">1</span>, <span class="dv">1</span>)))</span>
-<span id="cb27-222"><a href="#cb27-222" aria-hidden="true" tabindex="-1"></a>E_Y00 <span class="ot">&lt;-</span> <span class="fu">mean</span>(<span class="fu">replicate</span>(B, <span class="fu">g_compute</span>(<span class="dv">0</span>, <span class="dv">0</span>)))</span>
-<span id="cb27-223"><a href="#cb27-223" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-224"><a href="#cb27-224" aria-hidden="true" tabindex="-1"></a>g_effect <span class="ot">&lt;-</span> E_Y11 <span class="sc">-</span> E_Y00</span>
-<span id="cb27-225"><a href="#cb27-225" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"G-formula estimate (always treat vs never treat): %.3f</span><span class="sc">\n</span><span class="st">"</span>, g_effect))</span>
-<span id="cb27-226"><a href="#cb27-226" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">"True total effect: 1.5</span><span class="sc">\n</span><span class="st">"</span>)</span>
-<span id="cb27-227"><a href="#cb27-227" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb27-228"><a href="#cb27-228" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-229"><a href="#cb27-229" aria-hidden="true" tabindex="-1"></a>The g-formula gives 1.548 against a true 1.5, where the two regressions gave</span>
-<span id="cb27-230"><a href="#cb27-230" aria-hidden="true" tabindex="-1"></a>1.813 and 1.048.</span>
-<span id="cb27-231"><a href="#cb27-231" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-232"><a href="#cb27-232" aria-hidden="true" tabindex="-1"></a>We average over $L_1$ under each intervention. With the linear models</span>
-<span id="cb27-233"><a href="#cb27-233" aria-hidden="true" tabindex="-1"></a>above, substituting the fitted conditional mean of $L_1$ gives 1.549</span>
-<span id="cb27-234"><a href="#cb27-234" aria-hidden="true" tabindex="-1"></a>without simulation. The difference from 1.548 reflects Monte Carlo</span>
-<span id="cb27-235"><a href="#cb27-235" aria-hidden="true" tabindex="-1"></a>variation. Holding each unit's observed $L_1$ fixed would remove the</span>
-<span id="cb27-236"><a href="#cb27-236" aria-hidden="true" tabindex="-1"></a>path from $A_0$ through $L_1$.</span>
-<span id="cb27-237"><a href="#cb27-237" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-238"><a href="#cb27-238" aria-hidden="true" tabindex="-1"></a><span class="fu">### What if we wanted the effect of treating only at t=0?</span></span>
-<span id="cb27-239"><a href="#cb27-239" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-240"><a href="#cb27-240" aria-hidden="true" tabindex="-1"></a>The g-formula can handle other regimes too. For example, treat only at</span>
-<span id="cb27-241"><a href="#cb27-241" aria-hidden="true" tabindex="-1"></a>$t=0$:</span>
-<span id="cb27-242"><a href="#cb27-242" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-245"><a href="#cb27-245" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb27-246"><a href="#cb27-246" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: gformula-partial</span></span>
-<span id="cb27-247"><a href="#cb27-247" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
-<span id="cb27-248"><a href="#cb27-248" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-249"><a href="#cb27-249" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">99</span>)</span>
-<span id="cb27-250"><a href="#cb27-250" aria-hidden="true" tabindex="-1"></a>E_Y10 <span class="ot">&lt;-</span> <span class="fu">mean</span>(<span class="fu">replicate</span>(B, <span class="fu">g_compute</span>(<span class="dv">1</span>, <span class="dv">0</span>)))</span>
-<span id="cb27-251"><a href="#cb27-251" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"Effect of treating only at t=0:  %.3f  (true = 1.0)</span><span class="sc">\n</span><span class="st">"</span>,</span>
-<span id="cb27-252"><a href="#cb27-252" aria-hidden="true" tabindex="-1"></a>            E_Y10 <span class="sc">-</span> E_Y00))</span>
-<span id="cb27-253"><a href="#cb27-253" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb27-254"><a href="#cb27-254" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-255"><a href="#cb27-255" aria-hidden="true" tabindex="-1"></a>This recovers the true effect of 1.0 from treating only at $t = 0$ — the</span>
-<span id="cb27-256"><a href="#cb27-256" aria-hidden="true" tabindex="-1"></a>direct effect of $A_0$ (0.5) plus its indirect effect through $L_1$ (0.5).</span>
-<span id="cb27-257"><a href="#cb27-257" aria-hidden="true" tabindex="-1"></a>Note this differs from $A_0$'s *direct* effect alone (0.5): the regime</span>
-<span id="cb27-258"><a href="#cb27-258" aria-hidden="true" tabindex="-1"></a>$(1,0)$ lets $A_0$ act through the mediator $L_1$.</span>
+<span id="cb27-200"><a href="#cb27-200" aria-hidden="true" tabindex="-1"></a><span class="co"># With the treatments and baseline fixed, the fitted outcome mean is</span></span>
+<span id="cb27-201"><a href="#cb27-201" aria-hidden="true" tabindex="-1"></a><span class="co"># affine in L1. Substituting the fitted conditional mean of L1 is exact.</span></span>
+<span id="cb27-202"><a href="#cb27-202" aria-hidden="true" tabindex="-1"></a><span class="co"># This remains true with an L1:A1 interaction or a binary L1.</span></span>
+<span id="cb27-203"><a href="#cb27-203" aria-hidden="true" tabindex="-1"></a><span class="co"># Curvature in L1 changes the calculation. For example, a term c*L1^2</span></span>
+<span id="cb27-204"><a href="#cb27-204" aria-hidden="true" tabindex="-1"></a><span class="co"># adds c times the conditional variance to the mean-substitution result.</span></span>
+<span id="cb27-205"><a href="#cb27-205" aria-hidden="true" tabindex="-1"></a><span class="co"># We simulate here to illustrate integration. With binary L1 we can</span></span>
+<span id="cb27-206"><a href="#cb27-206" aria-hidden="true" tabindex="-1"></a><span class="co"># instead average the two outcome predictions using their probabilities.</span></span>
+<span id="cb27-207"><a href="#cb27-207" aria-hidden="true" tabindex="-1"></a>g_compute <span class="ot">&lt;-</span> <span class="cf">function</span>(a0, a1) {</span>
+<span id="cb27-208"><a href="#cb27-208" aria-hidden="true" tabindex="-1"></a>  L1_sim <span class="ot">&lt;-</span> <span class="fu">predict</span>(mod_L1, <span class="at">newdata =</span> <span class="fu">transform</span>(df, <span class="at">A0 =</span> a0)) <span class="sc">+</span></span>
+<span id="cb27-209"><a href="#cb27-209" aria-hidden="true" tabindex="-1"></a>            <span class="fu">rnorm</span>(n, <span class="dv">0</span>, <span class="fu">sigma</span>(mod_L1))   <span class="co"># simulate from L1 | L0, A0=a0</span></span>
+<span id="cb27-210"><a href="#cb27-210" aria-hidden="true" tabindex="-1"></a>  Y_sim  <span class="ot">&lt;-</span> <span class="fu">predict</span>(mod_Y, <span class="at">newdata =</span> <span class="fu">transform</span>(df, <span class="at">A0 =</span> a0, <span class="at">L1 =</span> L1_sim, <span class="at">A1 =</span> a1))</span>
+<span id="cb27-211"><a href="#cb27-211" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mean</span>(Y_sim)</span>
+<span id="cb27-212"><a href="#cb27-212" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb27-213"><a href="#cb27-213" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-214"><a href="#cb27-214" aria-hidden="true" tabindex="-1"></a><span class="co"># Monte Carlo: simulate many times to average over L1 distribution</span></span>
+<span id="cb27-215"><a href="#cb27-215" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">99</span>)</span>
+<span id="cb27-216"><a href="#cb27-216" aria-hidden="true" tabindex="-1"></a>B <span class="ot">&lt;-</span> <span class="dv">100</span></span>
+<span id="cb27-217"><a href="#cb27-217" aria-hidden="true" tabindex="-1"></a>E_Y11 <span class="ot">&lt;-</span> <span class="fu">mean</span>(<span class="fu">replicate</span>(B, <span class="fu">g_compute</span>(<span class="dv">1</span>, <span class="dv">1</span>)))</span>
+<span id="cb27-218"><a href="#cb27-218" aria-hidden="true" tabindex="-1"></a>E_Y00 <span class="ot">&lt;-</span> <span class="fu">mean</span>(<span class="fu">replicate</span>(B, <span class="fu">g_compute</span>(<span class="dv">0</span>, <span class="dv">0</span>)))</span>
+<span id="cb27-219"><a href="#cb27-219" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-220"><a href="#cb27-220" aria-hidden="true" tabindex="-1"></a>g_effect <span class="ot">&lt;-</span> E_Y11 <span class="sc">-</span> E_Y00</span>
+<span id="cb27-221"><a href="#cb27-221" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"G-formula estimate (always treat vs never treat): %.3f</span><span class="sc">\n</span><span class="st">"</span>, g_effect))</span>
+<span id="cb27-222"><a href="#cb27-222" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">"True total effect: 1.5</span><span class="sc">\n</span><span class="st">"</span>)</span>
+<span id="cb27-223"><a href="#cb27-223" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb27-224"><a href="#cb27-224" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-225"><a href="#cb27-225" aria-hidden="true" tabindex="-1"></a>The g-formula gives 1.548 against a true 1.5, where the two regressions gave</span>
+<span id="cb27-226"><a href="#cb27-226" aria-hidden="true" tabindex="-1"></a>1.813 and 1.048.</span>
+<span id="cb27-227"><a href="#cb27-227" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-228"><a href="#cb27-228" aria-hidden="true" tabindex="-1"></a>We average over $L_1$ under each intervention. With the linear models</span>
+<span id="cb27-229"><a href="#cb27-229" aria-hidden="true" tabindex="-1"></a>above, substituting the fitted conditional mean of $L_1$ gives 1.549</span>
+<span id="cb27-230"><a href="#cb27-230" aria-hidden="true" tabindex="-1"></a>without simulation. The difference from 1.548 reflects Monte Carlo</span>
+<span id="cb27-231"><a href="#cb27-231" aria-hidden="true" tabindex="-1"></a>variation. Holding each unit's observed $L_1$ fixed would remove the</span>
+<span id="cb27-232"><a href="#cb27-232" aria-hidden="true" tabindex="-1"></a>path from $A_0$ through $L_1$.</span>
+<span id="cb27-233"><a href="#cb27-233" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-234"><a href="#cb27-234" aria-hidden="true" tabindex="-1"></a><span class="fu">### What if we wanted the effect of treating only at t=0?</span></span>
+<span id="cb27-235"><a href="#cb27-235" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-236"><a href="#cb27-236" aria-hidden="true" tabindex="-1"></a>The g-formula can handle other regimes too. For example, treat only at</span>
+<span id="cb27-237"><a href="#cb27-237" aria-hidden="true" tabindex="-1"></a>$t=0$:</span>
+<span id="cb27-238"><a href="#cb27-238" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-241"><a href="#cb27-241" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb27-242"><a href="#cb27-242" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: gformula-partial</span></span>
+<span id="cb27-243"><a href="#cb27-243" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb27-244"><a href="#cb27-244" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-245"><a href="#cb27-245" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">99</span>)</span>
+<span id="cb27-246"><a href="#cb27-246" aria-hidden="true" tabindex="-1"></a>E_Y10 <span class="ot">&lt;-</span> <span class="fu">mean</span>(<span class="fu">replicate</span>(B, <span class="fu">g_compute</span>(<span class="dv">1</span>, <span class="dv">0</span>)))</span>
+<span id="cb27-247"><a href="#cb27-247" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"Effect of treating only at t=0:  %.3f  (true = 1.0)</span><span class="sc">\n</span><span class="st">"</span>,</span>
+<span id="cb27-248"><a href="#cb27-248" aria-hidden="true" tabindex="-1"></a>            E_Y10 <span class="sc">-</span> E_Y00))</span>
+<span id="cb27-249"><a href="#cb27-249" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb27-250"><a href="#cb27-250" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-251"><a href="#cb27-251" aria-hidden="true" tabindex="-1"></a>This recovers the true effect of 1.0 from treating only at $t = 0$ — the</span>
+<span id="cb27-252"><a href="#cb27-252" aria-hidden="true" tabindex="-1"></a>direct effect of $A_0$ (0.5) plus its indirect effect through $L_1$ (0.5).</span>
+<span id="cb27-253"><a href="#cb27-253" aria-hidden="true" tabindex="-1"></a>Note this differs from $A_0$'s *direct* effect alone (0.5): the regime</span>
+<span id="cb27-254"><a href="#cb27-254" aria-hidden="true" tabindex="-1"></a>$(1,0)$ lets $A_0$ act through the mediator $L_1$.</span>
+<span id="cb27-255"><a href="#cb27-255" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-256"><a href="#cb27-256" aria-hidden="true" tabindex="-1"></a><span class="fu">## IPTW for time-varying treatments</span></span>
+<span id="cb27-257"><a href="#cb27-257" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-258"><a href="#cb27-258" aria-hidden="true" tabindex="-1"></a>The weighting scheme is that of Robins, Hernán and Brumback <span class="co">[</span><span class="ot">-@robins-hernan-brumback-2000-msm</span><span class="co">]</span>; on the variance implications of estimated weights see Rotnitzky and Robins <span class="co">[</span><span class="ot">-@rotnitzky-robins-2005-ipw</span><span class="co">]</span>.</span>
 <span id="cb27-259"><a href="#cb27-259" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-260"><a href="#cb27-260" aria-hidden="true" tabindex="-1"></a><span class="fu">## IPTW for time-varying treatments</span></span>
-<span id="cb27-261"><a href="#cb27-261" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-262"><a href="#cb27-262" aria-hidden="true" tabindex="-1"></a>The weighting scheme is that of Robins, Hernán and Brumback <span class="co">[</span><span class="ot">-@robins-hernan-brumback-2000-msm</span><span class="co">]</span>; on the variance implications of estimated weights see Rotnitzky and Robins <span class="co">[</span><span class="ot">-@rotnitzky-robins-2005-ipw</span><span class="co">]</span>.</span>
-<span id="cb27-263"><a href="#cb27-263" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-264"><a href="#cb27-264" aria-hidden="true" tabindex="-1"></a>IPTW reweights observations by the inverse probability of their observed</span>
-<span id="cb27-265"><a href="#cb27-265" aria-hidden="true" tabindex="-1"></a>treatment history. The stabilized weight is:</span>
+<span id="cb27-260"><a href="#cb27-260" aria-hidden="true" tabindex="-1"></a>IPTW reweights observations by the inverse probability of their observed</span>
+<span id="cb27-261"><a href="#cb27-261" aria-hidden="true" tabindex="-1"></a>treatment history. The stabilized weight is:</span>
+<span id="cb27-262"><a href="#cb27-262" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-263"><a href="#cb27-263" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb27-264"><a href="#cb27-264" aria-hidden="true" tabindex="-1"></a>SW_i = \prod_{t=0}^{K} \frac{f(A_t \mid \bar A_{t-1})}{f(A_t \mid \bar A_{t-1}, \bar L_{t})}.</span>
+<span id="cb27-265"><a href="#cb27-265" aria-hidden="true" tabindex="-1"></a>$$ {#eq-g-methods-2}</span>
 <span id="cb27-266"><a href="#cb27-266" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-267"><a href="#cb27-267" aria-hidden="true" tabindex="-1"></a>$$</span>
-<span id="cb27-268"><a href="#cb27-268" aria-hidden="true" tabindex="-1"></a>SW_i = \prod_{t=0}^{K} \frac{f(A_t \mid \bar A_{t-1})}{f(A_t \mid \bar A_{t-1}, \bar L_{t})}.</span>
-<span id="cb27-269"><a href="#cb27-269" aria-hidden="true" tabindex="-1"></a>$$ {#eq-g-methods-2}</span>
-<span id="cb27-270"><a href="#cb27-270" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-271"><a href="#cb27-271" aria-hidden="true" tabindex="-1"></a>The numerator uses treatment history only. The denominator also conditions</span>
-<span id="cb27-272"><a href="#cb27-272" aria-hidden="true" tabindex="-1"></a>on the covariate history up to and including $L_t$ --- the covariates</span>
-<span id="cb27-273"><a href="#cb27-273" aria-hidden="true" tabindex="-1"></a>measured just before $A_t$. (Skipping $L_t$ would leave the $L_t \to A_t$</span>
-<span id="cb27-274"><a href="#cb27-274" aria-hidden="true" tabindex="-1"></a>confounding intact in the pseudo-population.) With the true probabilities</span>
-<span id="cb27-275"><a href="#cb27-275" aria-hidden="true" tabindex="-1"></a>and overlap, the stabilized weights have mean one. The unstabilized weights</span>
-<span id="cb27-276"><a href="#cb27-276" aria-hidden="true" tabindex="-1"></a>have mean four here, one unit for each treatment history. With finite second</span>
-<span id="cb27-277"><a href="#cb27-277" aria-hidden="true" tabindex="-1"></a>moments, stabilization weakly reduces the variance on these original scales.</span>
-<span id="cb27-278"><a href="#cb27-278" aria-hidden="true" tabindex="-1"></a>If we rescale both sets to mean one, either can have the smaller variance.</span>
-<span id="cb27-279"><a href="#cb27-279" aria-hidden="true" tabindex="-1"></a>The variance of the weights alone does not tell us the precision of a</span>
-<span id="cb27-280"><a href="#cb27-280" aria-hidden="true" tabindex="-1"></a>particular treatment contrast.</span>
-<span id="cb27-281"><a href="#cb27-281" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-284"><a href="#cb27-284" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb27-285"><a href="#cb27-285" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: iptw</span></span>
-<span id="cb27-286"><a href="#cb27-286" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
-<span id="cb27-287"><a href="#cb27-287" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-288"><a href="#cb27-288" aria-hidden="true" tabindex="-1"></a><span class="co"># Estimate the propensity-score components at each time</span></span>
-<span id="cb27-289"><a href="#cb27-289" aria-hidden="true" tabindex="-1"></a><span class="co"># Numerator: P(A0) and P(A1 | A0)</span></span>
-<span id="cb27-290"><a href="#cb27-290" aria-hidden="true" tabindex="-1"></a>n0_fit <span class="ot">&lt;-</span> <span class="fu">glm</span>(A0 <span class="sc">~</span> <span class="dv">1</span>, <span class="at">data =</span> df, <span class="at">family =</span> binomial)</span>
-<span id="cb27-291"><a href="#cb27-291" aria-hidden="true" tabindex="-1"></a>n1_fit <span class="ot">&lt;-</span> <span class="fu">glm</span>(A1 <span class="sc">~</span> A0, <span class="at">data =</span> df, <span class="at">family =</span> binomial)</span>
+<span id="cb27-267"><a href="#cb27-267" aria-hidden="true" tabindex="-1"></a>The numerator uses treatment history only. The denominator also conditions</span>
+<span id="cb27-268"><a href="#cb27-268" aria-hidden="true" tabindex="-1"></a>on the covariate history up to and including $L_t$ --- the covariates</span>
+<span id="cb27-269"><a href="#cb27-269" aria-hidden="true" tabindex="-1"></a>measured just before $A_t$. (Skipping $L_t$ would leave the $L_t \to A_t$</span>
+<span id="cb27-270"><a href="#cb27-270" aria-hidden="true" tabindex="-1"></a>confounding intact in the pseudo-population.) With the true probabilities</span>
+<span id="cb27-271"><a href="#cb27-271" aria-hidden="true" tabindex="-1"></a>and overlap, the stabilized weights have mean one. The unstabilized weights</span>
+<span id="cb27-272"><a href="#cb27-272" aria-hidden="true" tabindex="-1"></a>have mean four here, one unit for each treatment history. With finite second</span>
+<span id="cb27-273"><a href="#cb27-273" aria-hidden="true" tabindex="-1"></a>moments, stabilization weakly reduces the variance on these original scales.</span>
+<span id="cb27-274"><a href="#cb27-274" aria-hidden="true" tabindex="-1"></a>If we rescale both sets to mean one, either can have the smaller variance.</span>
+<span id="cb27-275"><a href="#cb27-275" aria-hidden="true" tabindex="-1"></a>The variance of the weights alone does not tell us the precision of a</span>
+<span id="cb27-276"><a href="#cb27-276" aria-hidden="true" tabindex="-1"></a>particular treatment contrast.</span>
+<span id="cb27-277"><a href="#cb27-277" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-280"><a href="#cb27-280" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb27-281"><a href="#cb27-281" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: iptw</span></span>
+<span id="cb27-282"><a href="#cb27-282" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb27-283"><a href="#cb27-283" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-284"><a href="#cb27-284" aria-hidden="true" tabindex="-1"></a><span class="co"># Estimate the propensity-score components at each time</span></span>
+<span id="cb27-285"><a href="#cb27-285" aria-hidden="true" tabindex="-1"></a><span class="co"># Numerator: P(A0) and P(A1 | A0)</span></span>
+<span id="cb27-286"><a href="#cb27-286" aria-hidden="true" tabindex="-1"></a>n0_fit <span class="ot">&lt;-</span> <span class="fu">glm</span>(A0 <span class="sc">~</span> <span class="dv">1</span>, <span class="at">data =</span> df, <span class="at">family =</span> binomial)</span>
+<span id="cb27-287"><a href="#cb27-287" aria-hidden="true" tabindex="-1"></a>n1_fit <span class="ot">&lt;-</span> <span class="fu">glm</span>(A1 <span class="sc">~</span> A0, <span class="at">data =</span> df, <span class="at">family =</span> binomial)</span>
+<span id="cb27-288"><a href="#cb27-288" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-289"><a href="#cb27-289" aria-hidden="true" tabindex="-1"></a><span class="co"># Denominator: P(A0 | L0) and P(A1 | A0, L0, L1)</span></span>
+<span id="cb27-290"><a href="#cb27-290" aria-hidden="true" tabindex="-1"></a>d0_fit <span class="ot">&lt;-</span> <span class="fu">glm</span>(A0 <span class="sc">~</span> L0, <span class="at">data =</span> df, <span class="at">family =</span> binomial)</span>
+<span id="cb27-291"><a href="#cb27-291" aria-hidden="true" tabindex="-1"></a>d1_fit <span class="ot">&lt;-</span> <span class="fu">glm</span>(A1 <span class="sc">~</span> A0 <span class="sc">+</span> L0 <span class="sc">+</span> L1, <span class="at">data =</span> df, <span class="at">family =</span> binomial)</span>
 <span id="cb27-292"><a href="#cb27-292" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-293"><a href="#cb27-293" aria-hidden="true" tabindex="-1"></a><span class="co"># Denominator: P(A0 | L0) and P(A1 | A0, L0, L1)</span></span>
-<span id="cb27-294"><a href="#cb27-294" aria-hidden="true" tabindex="-1"></a>d0_fit <span class="ot">&lt;-</span> <span class="fu">glm</span>(A0 <span class="sc">~</span> L0, <span class="at">data =</span> df, <span class="at">family =</span> binomial)</span>
-<span id="cb27-295"><a href="#cb27-295" aria-hidden="true" tabindex="-1"></a>d1_fit <span class="ot">&lt;-</span> <span class="fu">glm</span>(A1 <span class="sc">~</span> A0 <span class="sc">+</span> L0 <span class="sc">+</span> L1, <span class="at">data =</span> df, <span class="at">family =</span> binomial)</span>
-<span id="cb27-296"><a href="#cb27-296" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-297"><a href="#cb27-297" aria-hidden="true" tabindex="-1"></a><span class="co"># Probability of observed A at each time</span></span>
-<span id="cb27-298"><a href="#cb27-298" aria-hidden="true" tabindex="-1"></a>p_n0 <span class="ot">&lt;-</span> <span class="fu">predict</span>(n0_fit, <span class="at">type =</span> <span class="st">"response"</span>)</span>
-<span id="cb27-299"><a href="#cb27-299" aria-hidden="true" tabindex="-1"></a>p_n1 <span class="ot">&lt;-</span> <span class="fu">predict</span>(n1_fit, <span class="at">type =</span> <span class="st">"response"</span>)</span>
-<span id="cb27-300"><a href="#cb27-300" aria-hidden="true" tabindex="-1"></a>p_d0 <span class="ot">&lt;-</span> <span class="fu">predict</span>(d0_fit, <span class="at">type =</span> <span class="st">"response"</span>)</span>
-<span id="cb27-301"><a href="#cb27-301" aria-hidden="true" tabindex="-1"></a>p_d1 <span class="ot">&lt;-</span> <span class="fu">predict</span>(d1_fit, <span class="at">type =</span> <span class="st">"response"</span>)</span>
-<span id="cb27-302"><a href="#cb27-302" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-303"><a href="#cb27-303" aria-hidden="true" tabindex="-1"></a>w_t0_num <span class="ot">&lt;-</span> <span class="fu">ifelse</span>(df<span class="sc">$</span>A0 <span class="sc">==</span> <span class="dv">1</span>, p_n0,            <span class="dv">1</span> <span class="sc">-</span> p_n0)</span>
-<span id="cb27-304"><a href="#cb27-304" aria-hidden="true" tabindex="-1"></a>w_t0_den <span class="ot">&lt;-</span> <span class="fu">ifelse</span>(df<span class="sc">$</span>A0 <span class="sc">==</span> <span class="dv">1</span>, p_d0,            <span class="dv">1</span> <span class="sc">-</span> p_d0)</span>
-<span id="cb27-305"><a href="#cb27-305" aria-hidden="true" tabindex="-1"></a>w_t1_num <span class="ot">&lt;-</span> <span class="fu">ifelse</span>(df<span class="sc">$</span>A1 <span class="sc">==</span> <span class="dv">1</span>, p_n1,            <span class="dv">1</span> <span class="sc">-</span> p_n1)</span>
-<span id="cb27-306"><a href="#cb27-306" aria-hidden="true" tabindex="-1"></a>w_t1_den <span class="ot">&lt;-</span> <span class="fu">ifelse</span>(df<span class="sc">$</span>A1 <span class="sc">==</span> <span class="dv">1</span>, p_d1,            <span class="dv">1</span> <span class="sc">-</span> p_d1)</span>
-<span id="cb27-307"><a href="#cb27-307" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-308"><a href="#cb27-308" aria-hidden="true" tabindex="-1"></a><span class="co"># Stabilized weight (product over time)</span></span>
-<span id="cb27-309"><a href="#cb27-309" aria-hidden="true" tabindex="-1"></a>sw <span class="ot">&lt;-</span> (w_t0_num <span class="sc">*</span> w_t1_num) <span class="sc">/</span> (w_t0_den <span class="sc">*</span> w_t1_den)</span>
-<span id="cb27-310"><a href="#cb27-310" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-311"><a href="#cb27-311" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"Weight summary: min=%.3f, mean=%.3f, max=%.3f</span><span class="sc">\n</span><span class="st">"</span>,</span>
-<span id="cb27-312"><a href="#cb27-312" aria-hidden="true" tabindex="-1"></a>            <span class="fu">min</span>(sw), <span class="fu">mean</span>(sw), <span class="fu">max</span>(sw)))</span>
+<span id="cb27-293"><a href="#cb27-293" aria-hidden="true" tabindex="-1"></a><span class="co"># Probability of observed A at each time</span></span>
+<span id="cb27-294"><a href="#cb27-294" aria-hidden="true" tabindex="-1"></a>p_n0 <span class="ot">&lt;-</span> <span class="fu">predict</span>(n0_fit, <span class="at">type =</span> <span class="st">"response"</span>)</span>
+<span id="cb27-295"><a href="#cb27-295" aria-hidden="true" tabindex="-1"></a>p_n1 <span class="ot">&lt;-</span> <span class="fu">predict</span>(n1_fit, <span class="at">type =</span> <span class="st">"response"</span>)</span>
+<span id="cb27-296"><a href="#cb27-296" aria-hidden="true" tabindex="-1"></a>p_d0 <span class="ot">&lt;-</span> <span class="fu">predict</span>(d0_fit, <span class="at">type =</span> <span class="st">"response"</span>)</span>
+<span id="cb27-297"><a href="#cb27-297" aria-hidden="true" tabindex="-1"></a>p_d1 <span class="ot">&lt;-</span> <span class="fu">predict</span>(d1_fit, <span class="at">type =</span> <span class="st">"response"</span>)</span>
+<span id="cb27-298"><a href="#cb27-298" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-299"><a href="#cb27-299" aria-hidden="true" tabindex="-1"></a>w_t0_num <span class="ot">&lt;-</span> <span class="fu">ifelse</span>(df<span class="sc">$</span>A0 <span class="sc">==</span> <span class="dv">1</span>, p_n0,            <span class="dv">1</span> <span class="sc">-</span> p_n0)</span>
+<span id="cb27-300"><a href="#cb27-300" aria-hidden="true" tabindex="-1"></a>w_t0_den <span class="ot">&lt;-</span> <span class="fu">ifelse</span>(df<span class="sc">$</span>A0 <span class="sc">==</span> <span class="dv">1</span>, p_d0,            <span class="dv">1</span> <span class="sc">-</span> p_d0)</span>
+<span id="cb27-301"><a href="#cb27-301" aria-hidden="true" tabindex="-1"></a>w_t1_num <span class="ot">&lt;-</span> <span class="fu">ifelse</span>(df<span class="sc">$</span>A1 <span class="sc">==</span> <span class="dv">1</span>, p_n1,            <span class="dv">1</span> <span class="sc">-</span> p_n1)</span>
+<span id="cb27-302"><a href="#cb27-302" aria-hidden="true" tabindex="-1"></a>w_t1_den <span class="ot">&lt;-</span> <span class="fu">ifelse</span>(df<span class="sc">$</span>A1 <span class="sc">==</span> <span class="dv">1</span>, p_d1,            <span class="dv">1</span> <span class="sc">-</span> p_d1)</span>
+<span id="cb27-303"><a href="#cb27-303" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-304"><a href="#cb27-304" aria-hidden="true" tabindex="-1"></a><span class="co"># Stabilized weight (product over time)</span></span>
+<span id="cb27-305"><a href="#cb27-305" aria-hidden="true" tabindex="-1"></a>sw <span class="ot">&lt;-</span> (w_t0_num <span class="sc">*</span> w_t1_num) <span class="sc">/</span> (w_t0_den <span class="sc">*</span> w_t1_den)</span>
+<span id="cb27-306"><a href="#cb27-306" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-307"><a href="#cb27-307" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"Weight summary: min=%.3f, mean=%.3f, max=%.3f</span><span class="sc">\n</span><span class="st">"</span>,</span>
+<span id="cb27-308"><a href="#cb27-308" aria-hidden="true" tabindex="-1"></a>            <span class="fu">min</span>(sw), <span class="fu">mean</span>(sw), <span class="fu">max</span>(sw)))</span>
+<span id="cb27-309"><a href="#cb27-309" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-310"><a href="#cb27-310" aria-hidden="true" tabindex="-1"></a><span class="co"># Cap the largest weights at the sample 99th percentile. Keep every row.</span></span>
+<span id="cb27-311"><a href="#cb27-311" aria-hidden="true" tabindex="-1"></a>sw_trimmed <span class="ot">&lt;-</span> <span class="fu">pmin</span>(sw, <span class="fu">quantile</span>(sw, <span class="fl">0.99</span>))</span>
+<span id="cb27-312"><a href="#cb27-312" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb27-313"><a href="#cb27-313" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-314"><a href="#cb27-314" aria-hidden="true" tabindex="-1"></a><span class="co"># Cap the largest weights at the sample 99th percentile. Keep every row.</span></span>
-<span id="cb27-315"><a href="#cb27-315" aria-hidden="true" tabindex="-1"></a>sw_trimmed <span class="ot">&lt;-</span> <span class="fu">pmin</span>(sw, <span class="fu">quantile</span>(sw, <span class="fl">0.99</span>))</span>
-<span id="cb27-316"><a href="#cb27-316" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb27-317"><a href="#cb27-317" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-318"><a href="#cb27-318" aria-hidden="true" tabindex="-1"></a>The weights run from 0.267 to 14.792 with a mean of 0.999. A mean</span>
-<span id="cb27-319"><a href="#cb27-319" aria-hidden="true" tabindex="-1"></a>close to one is consistent with the calculation above. It cannot verify</span>
-<span id="cb27-320"><a href="#cb27-320" aria-hidden="true" tabindex="-1"></a>the treatment models. We cap 50 weights at about 3.417. How much those</span>
-<span id="cb27-321"><a href="#cb27-321" aria-hidden="true" tabindex="-1"></a>rows contribute to the variance of a contrast also depends on their</span>
-<span id="cb27-322"><a href="#cb27-322" aria-hidden="true" tabindex="-1"></a>outcome residuals and treatment histories.</span>
-<span id="cb27-323"><a href="#cb27-323" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-324"><a href="#cb27-324" aria-hidden="true" tabindex="-1"></a><span class="fu">## Marginal structural models</span></span>
-<span id="cb27-325"><a href="#cb27-325" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-326"><a href="#cb27-326" aria-hidden="true" tabindex="-1"></a>With the stabilized weights, the marginal structural model is a weighted</span>
-<span id="cb27-327"><a href="#cb27-327" aria-hidden="true" tabindex="-1"></a>regression of $Y$ on treatment history:</span>
-<span id="cb27-328"><a href="#cb27-328" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-331"><a href="#cb27-331" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb27-332"><a href="#cb27-332" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: msm</span></span>
-<span id="cb27-333"><a href="#cb27-333" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
-<span id="cb27-334"><a href="#cb27-334" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-335"><a href="#cb27-335" aria-hidden="true" tabindex="-1"></a><span class="co"># Fit separate main effects for early and late treatment.</span></span>
-<span id="cb27-336"><a href="#cb27-336" aria-hidden="true" tabindex="-1"></a><span class="co"># Use self-documenting column names so the trimmed vs untrimmed weights</span></span>
-<span id="cb27-337"><a href="#cb27-337" aria-hidden="true" tabindex="-1"></a><span class="co"># are never confused in the survey design formulas below.</span></span>
-<span id="cb27-338"><a href="#cb27-338" aria-hidden="true" tabindex="-1"></a>df<span class="sc">$</span>sw_trimmed <span class="ot">&lt;-</span> sw_trimmed</span>
-<span id="cb27-339"><a href="#cb27-339" aria-hidden="true" tabindex="-1"></a>design <span class="ot">&lt;-</span> <span class="fu">svydesign</span>(<span class="at">ids =</span> <span class="sc">~</span><span class="dv">1</span>, <span class="at">weights =</span> <span class="sc">~</span>sw_trimmed, <span class="at">data =</span> df)</span>
-<span id="cb27-340"><a href="#cb27-340" aria-hidden="true" tabindex="-1"></a>msm_fit <span class="ot">&lt;-</span> <span class="fu">svyglm</span>(Y <span class="sc">~</span> A0 <span class="sc">+</span> A1, <span class="at">design =</span> design)</span>
-<span id="cb27-341"><a href="#cb27-341" aria-hidden="true" tabindex="-1"></a><span class="co"># svyglm treats the estimated weights and cutoff as given.</span></span>
-<span id="cb27-342"><a href="#cb27-342" aria-hidden="true" tabindex="-1"></a><span class="co"># To study sampling variation, resample rows, refit all four treatment</span></span>
-<span id="cb27-343"><a href="#cb27-343" aria-hidden="true" tabindex="-1"></a><span class="co"># models, recompute the cutoff and refit the weighted regression.</span></span>
-<span id="cb27-344"><a href="#cb27-344" aria-hidden="true" tabindex="-1"></a><span class="co"># This procedure retains any change in the target due to capping.</span></span>
-<span id="cb27-345"><a href="#cb27-345" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-346"><a href="#cb27-346" aria-hidden="true" tabindex="-1"></a><span class="fu">tidy</span>(msm_fit) <span class="sc">|&gt;</span> knitr<span class="sc">::</span><span class="fu">kable</span>(<span class="at">digits =</span> <span class="dv">3</span>,</span>
-<span id="cb27-347"><a href="#cb27-347" aria-hidden="true" tabindex="-1"></a>                              <span class="at">caption =</span> <span class="st">"MSM coefficients with stabilized weights"</span>)</span>
-<span id="cb27-348"><a href="#cb27-348" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-349"><a href="#cb27-349" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"</span><span class="sc">\n</span><span class="st">MSM total effect (always vs never): %.3f  (true = 1.5)</span><span class="sc">\n</span><span class="st">"</span>,</span>
-<span id="cb27-350"><a href="#cb27-350" aria-hidden="true" tabindex="-1"></a>            <span class="fu">coef</span>(msm_fit)[<span class="st">"A0"</span>] <span class="sc">+</span> <span class="fu">coef</span>(msm_fit)[<span class="st">"A1"</span>]))</span>
-<span id="cb27-351"><a href="#cb27-351" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-352"><a href="#cb27-352" aria-hidden="true" tabindex="-1"></a><span class="co"># For comparison: the untrimmed weights</span></span>
-<span id="cb27-353"><a href="#cb27-353" aria-hidden="true" tabindex="-1"></a>df<span class="sc">$</span>sw_untrimmed <span class="ot">&lt;-</span> sw</span>
-<span id="cb27-354"><a href="#cb27-354" aria-hidden="true" tabindex="-1"></a>msm_untrimmed <span class="ot">&lt;-</span> <span class="fu">svyglm</span>(Y <span class="sc">~</span> A0 <span class="sc">+</span> A1,</span>
-<span id="cb27-355"><a href="#cb27-355" aria-hidden="true" tabindex="-1"></a>                        <span class="at">design =</span> <span class="fu">svydesign</span>(<span class="at">ids =</span> <span class="sc">~</span><span class="dv">1</span>, <span class="at">weights =</span> <span class="sc">~</span>sw_untrimmed, <span class="at">data =</span> df))</span>
-<span id="cb27-356"><a href="#cb27-356" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"Untrimmed MSM total effect: %.3f</span><span class="sc">\n</span><span class="st">"</span>,</span>
-<span id="cb27-357"><a href="#cb27-357" aria-hidden="true" tabindex="-1"></a>            <span class="fu">coef</span>(msm_untrimmed)[<span class="st">"A0"</span>] <span class="sc">+</span> <span class="fu">coef</span>(msm_untrimmed)[<span class="st">"A1"</span>]))</span>
-<span id="cb27-358"><a href="#cb27-358" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb27-359"><a href="#cb27-359" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-360"><a href="#cb27-360" aria-hidden="true" tabindex="-1"></a>In this sample the capped fit gives 1.108 for $A_0$ and 0.545 for $A_1$.</span>
-<span id="cb27-361"><a href="#cb27-361" aria-hidden="true" tabindex="-1"></a>Under the interventions the corresponding coefficients are 1 and 0.5.</span>
-<span id="cb27-362"><a href="#cb27-362" aria-hidden="true" tabindex="-1"></a>Setting $A_0$ to one raises $L_1$ by one. With $A_1$ fixed, the path</span>
-<span id="cb27-363"><a href="#cb27-363" aria-hidden="true" tabindex="-1"></a>through $L_1$ adds 0.5 to the direct effect of 0.5. The earlier outcome</span>
-<span id="cb27-364"><a href="#cb27-364" aria-hidden="true" tabindex="-1"></a>regression held $L_1$ fixed and estimated a direct effect of 0.545.</span>
-<span id="cb27-365"><a href="#cb27-365" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-366"><a href="#cb27-366" aria-hidden="true" tabindex="-1"></a>With true assignment probabilities and overlap, uncapped stabilized weights</span>
-<span id="cb27-367"><a href="#cb27-367" aria-hidden="true" tabindex="-1"></a>make current treatment independent of covariate history given past treatment</span>
-<span id="cb27-368"><a href="#cb27-368" aria-hidden="true" tabindex="-1"></a>in the weighted population. The estimated always-versus-never contrast is</span>
-<span id="cb27-369"><a href="#cb27-369" aria-hidden="true" tabindex="-1"></a>1.560 with uncapped weights and 1.652 after capping. The truth is 1.5.</span>
-<span id="cb27-370"><a href="#cb27-370" aria-hidden="true" tabindex="-1"></a>The increase of 0.092 describes this draw.</span>
-<span id="cb27-371"><a href="#cb27-371" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-372"><a href="#cb27-372" aria-hidden="true" tabindex="-1"></a>To see why the cap can change the population target, fix a history $h$.</span>
-<span id="cb27-373"><a href="#cb27-373" aria-hidden="true" tabindex="-1"></a>Let $e_h$ be the probability of that history given the baseline and covariate</span>
-<span id="cb27-374"><a href="#cb27-374" aria-hidden="true" tabindex="-1"></a>shock in this simulation, and let $q_h$ be its marginal probability.</span>
-<span id="cb27-375"><a href="#cb27-375" aria-hidden="true" tabindex="-1"></a>At cutoff $c$ the weighted mass factor is</span>
+<span id="cb27-314"><a href="#cb27-314" aria-hidden="true" tabindex="-1"></a>The weights run from 0.267 to 14.792 with a mean of 0.999. A mean</span>
+<span id="cb27-315"><a href="#cb27-315" aria-hidden="true" tabindex="-1"></a>close to one is consistent with the calculation above. It cannot verify</span>
+<span id="cb27-316"><a href="#cb27-316" aria-hidden="true" tabindex="-1"></a>the treatment models. We cap 50 weights at about 3.417. How much those</span>
+<span id="cb27-317"><a href="#cb27-317" aria-hidden="true" tabindex="-1"></a>rows contribute to the variance of a contrast also depends on their</span>
+<span id="cb27-318"><a href="#cb27-318" aria-hidden="true" tabindex="-1"></a>outcome residuals and treatment histories.</span>
+<span id="cb27-319"><a href="#cb27-319" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-320"><a href="#cb27-320" aria-hidden="true" tabindex="-1"></a><span class="fu">## Marginal structural models</span></span>
+<span id="cb27-321"><a href="#cb27-321" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-322"><a href="#cb27-322" aria-hidden="true" tabindex="-1"></a>With the stabilized weights, the marginal structural model is a weighted</span>
+<span id="cb27-323"><a href="#cb27-323" aria-hidden="true" tabindex="-1"></a>regression of $Y$ on treatment history:</span>
+<span id="cb27-324"><a href="#cb27-324" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-327"><a href="#cb27-327" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb27-328"><a href="#cb27-328" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: msm</span></span>
+<span id="cb27-329"><a href="#cb27-329" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb27-330"><a href="#cb27-330" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-331"><a href="#cb27-331" aria-hidden="true" tabindex="-1"></a><span class="co"># Fit separate main effects for early and late treatment.</span></span>
+<span id="cb27-332"><a href="#cb27-332" aria-hidden="true" tabindex="-1"></a><span class="co"># Use self-documenting column names so the trimmed vs untrimmed weights</span></span>
+<span id="cb27-333"><a href="#cb27-333" aria-hidden="true" tabindex="-1"></a><span class="co"># are never confused in the survey design formulas below.</span></span>
+<span id="cb27-334"><a href="#cb27-334" aria-hidden="true" tabindex="-1"></a>df<span class="sc">$</span>sw_trimmed <span class="ot">&lt;-</span> sw_trimmed</span>
+<span id="cb27-335"><a href="#cb27-335" aria-hidden="true" tabindex="-1"></a>design <span class="ot">&lt;-</span> <span class="fu">svydesign</span>(<span class="at">ids =</span> <span class="sc">~</span><span class="dv">1</span>, <span class="at">weights =</span> <span class="sc">~</span>sw_trimmed, <span class="at">data =</span> df)</span>
+<span id="cb27-336"><a href="#cb27-336" aria-hidden="true" tabindex="-1"></a>msm_fit <span class="ot">&lt;-</span> <span class="fu">svyglm</span>(Y <span class="sc">~</span> A0 <span class="sc">+</span> A1, <span class="at">design =</span> design)</span>
+<span id="cb27-337"><a href="#cb27-337" aria-hidden="true" tabindex="-1"></a><span class="co"># svyglm treats the estimated weights and cutoff as given.</span></span>
+<span id="cb27-338"><a href="#cb27-338" aria-hidden="true" tabindex="-1"></a><span class="co"># To study sampling variation, resample rows, refit all four treatment</span></span>
+<span id="cb27-339"><a href="#cb27-339" aria-hidden="true" tabindex="-1"></a><span class="co"># models, recompute the cutoff and refit the weighted regression.</span></span>
+<span id="cb27-340"><a href="#cb27-340" aria-hidden="true" tabindex="-1"></a><span class="co"># This procedure retains any change in the target due to capping.</span></span>
+<span id="cb27-341"><a href="#cb27-341" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-342"><a href="#cb27-342" aria-hidden="true" tabindex="-1"></a><span class="fu">tidy</span>(msm_fit) <span class="sc">|&gt;</span> knitr<span class="sc">::</span><span class="fu">kable</span>(<span class="at">digits =</span> <span class="dv">3</span>,</span>
+<span id="cb27-343"><a href="#cb27-343" aria-hidden="true" tabindex="-1"></a>                              <span class="at">caption =</span> <span class="st">"MSM coefficients with stabilized weights"</span>)</span>
+<span id="cb27-344"><a href="#cb27-344" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-345"><a href="#cb27-345" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"</span><span class="sc">\n</span><span class="st">MSM total effect (always vs never): %.3f  (true = 1.5)</span><span class="sc">\n</span><span class="st">"</span>,</span>
+<span id="cb27-346"><a href="#cb27-346" aria-hidden="true" tabindex="-1"></a>            <span class="fu">coef</span>(msm_fit)[<span class="st">"A0"</span>] <span class="sc">+</span> <span class="fu">coef</span>(msm_fit)[<span class="st">"A1"</span>]))</span>
+<span id="cb27-347"><a href="#cb27-347" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-348"><a href="#cb27-348" aria-hidden="true" tabindex="-1"></a><span class="co"># For comparison: the untrimmed weights</span></span>
+<span id="cb27-349"><a href="#cb27-349" aria-hidden="true" tabindex="-1"></a>df<span class="sc">$</span>sw_untrimmed <span class="ot">&lt;-</span> sw</span>
+<span id="cb27-350"><a href="#cb27-350" aria-hidden="true" tabindex="-1"></a>msm_untrimmed <span class="ot">&lt;-</span> <span class="fu">svyglm</span>(Y <span class="sc">~</span> A0 <span class="sc">+</span> A1,</span>
+<span id="cb27-351"><a href="#cb27-351" aria-hidden="true" tabindex="-1"></a>                        <span class="at">design =</span> <span class="fu">svydesign</span>(<span class="at">ids =</span> <span class="sc">~</span><span class="dv">1</span>, <span class="at">weights =</span> <span class="sc">~</span>sw_untrimmed, <span class="at">data =</span> df))</span>
+<span id="cb27-352"><a href="#cb27-352" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"Untrimmed MSM total effect: %.3f</span><span class="sc">\n</span><span class="st">"</span>,</span>
+<span id="cb27-353"><a href="#cb27-353" aria-hidden="true" tabindex="-1"></a>            <span class="fu">coef</span>(msm_untrimmed)[<span class="st">"A0"</span>] <span class="sc">+</span> <span class="fu">coef</span>(msm_untrimmed)[<span class="st">"A1"</span>]))</span>
+<span id="cb27-354"><a href="#cb27-354" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb27-355"><a href="#cb27-355" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-356"><a href="#cb27-356" aria-hidden="true" tabindex="-1"></a>In this sample the capped fit gives 1.108 for $A_0$ and 0.545 for $A_1$.</span>
+<span id="cb27-357"><a href="#cb27-357" aria-hidden="true" tabindex="-1"></a>Under the interventions the corresponding coefficients are 1 and 0.5.</span>
+<span id="cb27-358"><a href="#cb27-358" aria-hidden="true" tabindex="-1"></a>Setting $A_0$ to one raises $L_1$ by one. With $A_1$ fixed, the path</span>
+<span id="cb27-359"><a href="#cb27-359" aria-hidden="true" tabindex="-1"></a>through $L_1$ adds 0.5 to the direct effect of 0.5. The earlier outcome</span>
+<span id="cb27-360"><a href="#cb27-360" aria-hidden="true" tabindex="-1"></a>regression held $L_1$ fixed and estimated a direct effect of 0.545.</span>
+<span id="cb27-361"><a href="#cb27-361" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-362"><a href="#cb27-362" aria-hidden="true" tabindex="-1"></a>With true assignment probabilities and overlap, uncapped stabilized weights</span>
+<span id="cb27-363"><a href="#cb27-363" aria-hidden="true" tabindex="-1"></a>make current treatment independent of covariate history given past treatment</span>
+<span id="cb27-364"><a href="#cb27-364" aria-hidden="true" tabindex="-1"></a>in the weighted population. The estimated always-versus-never contrast is</span>
+<span id="cb27-365"><a href="#cb27-365" aria-hidden="true" tabindex="-1"></a>1.560 with uncapped weights and 1.652 after capping. The truth is 1.5.</span>
+<span id="cb27-366"><a href="#cb27-366" aria-hidden="true" tabindex="-1"></a>The increase of 0.092 describes this draw.</span>
+<span id="cb27-367"><a href="#cb27-367" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-368"><a href="#cb27-368" aria-hidden="true" tabindex="-1"></a>To see why the cap can change the population target, fix a history $h$.</span>
+<span id="cb27-369"><a href="#cb27-369" aria-hidden="true" tabindex="-1"></a>Let $e_h$ be the probability of that history given the baseline and covariate</span>
+<span id="cb27-370"><a href="#cb27-370" aria-hidden="true" tabindex="-1"></a>shock in this simulation, and let $q_h$ be its marginal probability.</span>
+<span id="cb27-371"><a href="#cb27-371" aria-hidden="true" tabindex="-1"></a>At cutoff $c$ the weighted mass factor is</span>
+<span id="cb27-372"><a href="#cb27-372" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-373"><a href="#cb27-373" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb27-374"><a href="#cb27-374" aria-hidden="true" tabindex="-1"></a>e_h\min(q_h/e_h,c)=q_h\min(1,c e_h/q_h).</span>
+<span id="cb27-375"><a href="#cb27-375" aria-hidden="true" tabindex="-1"></a>$$</span>
 <span id="cb27-376"><a href="#cb27-376" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-377"><a href="#cb27-377" aria-hidden="true" tabindex="-1"></a>$$</span>
-<span id="cb27-378"><a href="#cb27-378" aria-hidden="true" tabindex="-1"></a>e_h\min(q_h/e_h,c)=q_h\min(1,c e_h/q_h).</span>
-<span id="cb27-379"><a href="#cb27-379" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb27-377"><a href="#cb27-377" aria-hidden="true" tabindex="-1"></a>The extra factor gives less weight to covariate histories for which the treatment sequence is unlikely. In our example the higher the baseline covariate, the more likely we are to get treated both times. The covariate shock also increases the probability of the second treatment. Both variables increase the outcome. So capping increases the always-treated mean. Similarly it decreases the never-treated mean. The additive regression puts another restriction on the means.</span>
+<span id="cb27-378"><a href="#cb27-378" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-379"><a href="#cb27-379" aria-hidden="true" tabindex="-1"></a>We can also compare the weighted mean for those treated twice with that for those never treated. This way we estimate the four means separately without assuming additive effects of the two treatments.</span>
 <span id="cb27-380"><a href="#cb27-380" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-381"><a href="#cb27-381" aria-hidden="true" tabindex="-1"></a>The extra factor downweights covariate histories where the prescribed</span>
-<span id="cb27-382"><a href="#cb27-382" aria-hidden="true" tabindex="-1"></a>treatment sequence was unlikely. For always treating, both assignment</span>
-<span id="cb27-383"><a href="#cb27-383" aria-hidden="true" tabindex="-1"></a>probabilities increase with the baseline covariate, and the second also</span>
-<span id="cb27-384"><a href="#cb27-384" aria-hidden="true" tabindex="-1"></a>increases with the covariate shock. Both variables raise the outcome.</span>
-<span id="cb27-385"><a href="#cb27-385" aria-hidden="true" tabindex="-1"></a>Capping therefore raises the always-treated mean. For never treating</span>
-<span id="cb27-386"><a href="#cb27-386" aria-hidden="true" tabindex="-1"></a>the same argument reverses the direction. The additive regression</span>
-<span id="cb27-387"><a href="#cb27-387" aria-hidden="true" tabindex="-1"></a>imposes a further restriction on these means.</span>
-<span id="cb27-388"><a href="#cb27-388" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-389"><a href="#cb27-389" aria-hidden="true" tabindex="-1"></a>How much of the result depends on fitting separate main effects for early and late treatment? We can also compare the weighted mean for participants treated twice with the weighted mean for participants never treated. This comparison leaves the four treatment-history means unrestricted.</span>
-<span id="cb27-390"><a href="#cb27-390" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-391"><a href="#cb27-391" aria-hidden="true" tabindex="-1"></a><span class="in">```{r msm-history-contrast}</span></span>
-<span id="cb27-392"><a href="#cb27-392" aria-hidden="true" tabindex="-1"></a>history_contrast <span class="ot">&lt;-</span> <span class="cf">function</span>(w, fit) {</span>
-<span id="cb27-393"><a href="#cb27-393" aria-hidden="true" tabindex="-1"></a>  always <span class="ot">&lt;-</span> df<span class="sc">$</span>A0 <span class="sc">==</span> <span class="dv">1</span> <span class="sc">&amp;</span> df<span class="sc">$</span>A1 <span class="sc">==</span> <span class="dv">1</span></span>
-<span id="cb27-394"><a href="#cb27-394" aria-hidden="true" tabindex="-1"></a>  never <span class="ot">&lt;-</span> df<span class="sc">$</span>A0 <span class="sc">==</span> <span class="dv">0</span> <span class="sc">&amp;</span> df<span class="sc">$</span>A1 <span class="sc">==</span> <span class="dv">0</span></span>
-<span id="cb27-395"><a href="#cb27-395" aria-hidden="true" tabindex="-1"></a>  direct <span class="ot">&lt;-</span> <span class="fu">weighted.mean</span>(df<span class="sc">$</span>Y[always], w[always]) <span class="sc">-</span></span>
-<span id="cb27-396"><a href="#cb27-396" aria-hidden="true" tabindex="-1"></a>    <span class="fu">weighted.mean</span>(df<span class="sc">$</span>Y[never], w[never])</span>
-<span id="cb27-397"><a href="#cb27-397" aria-hidden="true" tabindex="-1"></a>  additive <span class="ot">&lt;-</span> <span class="fu">sum</span>(<span class="fu">coef</span>(fit)[<span class="fu">c</span>(<span class="st">"A0"</span>, <span class="st">"A1"</span>)])</span>
-<span id="cb27-398"><a href="#cb27-398" aria-hidden="true" tabindex="-1"></a>  <span class="fu">c</span>(<span class="at">Additive =</span> additive, <span class="at">Unrestricted =</span> direct, <span class="at">Difference =</span> additive <span class="sc">-</span> direct)</span>
-<span id="cb27-399"><a href="#cb27-399" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb27-400"><a href="#cb27-400" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(<span class="fu">rbind</span>(<span class="at">Uncapped =</span> <span class="fu">history_contrast</span>(sw, msm_untrimmed),</span>
-<span id="cb27-401"><a href="#cb27-401" aria-hidden="true" tabindex="-1"></a>                   <span class="at">Capped =</span> <span class="fu">history_contrast</span>(sw_trimmed, msm_fit)), <span class="at">digits =</span> <span class="dv">4</span>)</span>
-<span id="cb27-402"><a href="#cb27-402" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb27-403"><a href="#cb27-403" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-404"><a href="#cb27-404" aria-hidden="true" tabindex="-1"></a>Let $m_{ab}$ and $w_{ab}$ be the weighted mean outcome and total weight in history $(a,b)$. The additive fit and the unrestricted comparison agree when the interaction $m_{11}-m_{10}-m_{01}+m_{00}$ is zero. They also agree when the always-treated and never-treated groups have equal total weight. In this sample the additive restriction raises the contrast by about 0.007 with either set of weights. Capping has the larger influence on the reported contrast.</span>
-<span id="cb27-405"><a href="#cb27-405" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-406"><a href="#cb27-406" aria-hidden="true" tabindex="-1"></a><span class="fu">## Longitudinal TMLE</span></span>
-<span id="cb27-407"><a href="#cb27-407" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-408"><a href="#cb27-408" aria-hidden="true" tabindex="-1"></a>Longitudinal TMLE is van der Laan and Gruber <span class="co">[</span><span class="ot">-@vanderlaan-gruber-2012-ltmle</span><span class="co">]</span>; the <span class="in">`ltmle`</span> implementation used here is documented in Petersen et al. <span class="co">[</span><span class="ot">-@petersen-2014-ltmle</span><span class="co">]</span>.</span>
-<span id="cb27-409"><a href="#cb27-409" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-410"><a href="#cb27-410" aria-hidden="true" tabindex="-1"></a>The <span class="in">`ltmle`</span> package implements longitudinal TMLE. It combines outcome models</span>
-<span id="cb27-411"><a href="#cb27-411" aria-hidden="true" tabindex="-1"></a>and treatment models; <span class="in">`summary()`</span> reports the TMLE estimate by default (the</span>
-<span id="cb27-412"><a href="#cb27-412" aria-hidden="true" tabindex="-1"></a>IPTW estimate is available via <span class="in">`summary(fit, estimator = "iptw")`</span>, and</span>
-<span id="cb27-413"><a href="#cb27-413" aria-hidden="true" tabindex="-1"></a>g-computation by calling <span class="in">`ltmle()`</span> with <span class="in">`gcomp = TRUE`</span>).</span>
+<span id="cb27-381"><a href="#cb27-381" aria-hidden="true" tabindex="-1"></a><span class="in">```{r msm-history-contrast}</span></span>
+<span id="cb27-382"><a href="#cb27-382" aria-hidden="true" tabindex="-1"></a>history_contrast <span class="ot">&lt;-</span> <span class="cf">function</span>(w, fit) {</span>
+<span id="cb27-383"><a href="#cb27-383" aria-hidden="true" tabindex="-1"></a>  always <span class="ot">&lt;-</span> df<span class="sc">$</span>A0 <span class="sc">==</span> <span class="dv">1</span> <span class="sc">&amp;</span> df<span class="sc">$</span>A1 <span class="sc">==</span> <span class="dv">1</span></span>
+<span id="cb27-384"><a href="#cb27-384" aria-hidden="true" tabindex="-1"></a>  never <span class="ot">&lt;-</span> df<span class="sc">$</span>A0 <span class="sc">==</span> <span class="dv">0</span> <span class="sc">&amp;</span> df<span class="sc">$</span>A1 <span class="sc">==</span> <span class="dv">0</span></span>
+<span id="cb27-385"><a href="#cb27-385" aria-hidden="true" tabindex="-1"></a>  direct <span class="ot">&lt;-</span> <span class="fu">weighted.mean</span>(df<span class="sc">$</span>Y[always], w[always]) <span class="sc">-</span></span>
+<span id="cb27-386"><a href="#cb27-386" aria-hidden="true" tabindex="-1"></a>    <span class="fu">weighted.mean</span>(df<span class="sc">$</span>Y[never], w[never])</span>
+<span id="cb27-387"><a href="#cb27-387" aria-hidden="true" tabindex="-1"></a>  additive <span class="ot">&lt;-</span> <span class="fu">sum</span>(<span class="fu">coef</span>(fit)[<span class="fu">c</span>(<span class="st">"A0"</span>, <span class="st">"A1"</span>)])</span>
+<span id="cb27-388"><a href="#cb27-388" aria-hidden="true" tabindex="-1"></a>  <span class="fu">c</span>(<span class="at">Additive =</span> additive, <span class="at">Unrestricted =</span> direct, <span class="at">Difference =</span> additive <span class="sc">-</span> direct)</span>
+<span id="cb27-389"><a href="#cb27-389" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb27-390"><a href="#cb27-390" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(<span class="fu">rbind</span>(<span class="at">Uncapped =</span> <span class="fu">history_contrast</span>(sw, msm_untrimmed),</span>
+<span id="cb27-391"><a href="#cb27-391" aria-hidden="true" tabindex="-1"></a>                   <span class="at">Capped =</span> <span class="fu">history_contrast</span>(sw_trimmed, msm_fit)), <span class="at">digits =</span> <span class="dv">4</span>)</span>
+<span id="cb27-392"><a href="#cb27-392" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb27-393"><a href="#cb27-393" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-394"><a href="#cb27-394" aria-hidden="true" tabindex="-1"></a>Let $m_{ab}$ and $w_{ab}$ be the weighted mean outcome and total weight in history $(a,b)$. The additive fit and the unrestricted comparison agree when the interaction $m_{11}-m_{10}-m_{01}+m_{00}$ is zero. They also agree when the always-treated and never-treated groups have equal total weight. In this sample the additive restriction raises the contrast by about 0.007 with either set of weights. Capping has the larger influence on the reported contrast.</span>
+<span id="cb27-395"><a href="#cb27-395" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-396"><a href="#cb27-396" aria-hidden="true" tabindex="-1"></a><span class="fu">## Longitudinal TMLE</span></span>
+<span id="cb27-397"><a href="#cb27-397" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-398"><a href="#cb27-398" aria-hidden="true" tabindex="-1"></a>Longitudinal TMLE is van der Laan and Gruber <span class="co">[</span><span class="ot">-@vanderlaan-gruber-2012-ltmle</span><span class="co">]</span>; the <span class="in">`ltmle`</span> implementation used here is documented in Petersen et al. <span class="co">[</span><span class="ot">-@petersen-2014-ltmle</span><span class="co">]</span>.</span>
+<span id="cb27-399"><a href="#cb27-399" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-400"><a href="#cb27-400" aria-hidden="true" tabindex="-1"></a>The <span class="in">`ltmle`</span> package implements longitudinal TMLE. It combines outcome models</span>
+<span id="cb27-401"><a href="#cb27-401" aria-hidden="true" tabindex="-1"></a>and treatment models; <span class="in">`summary()`</span> reports the TMLE estimate by default (the</span>
+<span id="cb27-402"><a href="#cb27-402" aria-hidden="true" tabindex="-1"></a>IPTW estimate is available via <span class="in">`summary(fit, estimator = "iptw")`</span>, and</span>
+<span id="cb27-403"><a href="#cb27-403" aria-hidden="true" tabindex="-1"></a>g-computation by calling <span class="in">`ltmle()`</span> with <span class="in">`gcomp = TRUE`</span>).</span>
+<span id="cb27-404"><a href="#cb27-404" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-407"><a href="#cb27-407" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb27-408"><a href="#cb27-408" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: ltmle</span></span>
+<span id="cb27-409"><a href="#cb27-409" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb27-410"><a href="#cb27-410" aria-hidden="true" tabindex="-1"></a><span class="co">#| warning: false</span></span>
+<span id="cb27-411"><a href="#cb27-411" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-412"><a href="#cb27-412" aria-hidden="true" tabindex="-1"></a><span class="co"># ltmle expects a specific column order: covariates, treatments, outcome</span></span>
+<span id="cb27-413"><a href="#cb27-413" aria-hidden="true" tabindex="-1"></a>ltmle_data <span class="ot">&lt;-</span> df[, <span class="fu">c</span>(<span class="st">"L0"</span>, <span class="st">"A0"</span>, <span class="st">"L1"</span>, <span class="st">"A1"</span>, <span class="st">"Y"</span>)]</span>
 <span id="cb27-414"><a href="#cb27-414" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-417"><a href="#cb27-417" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb27-418"><a href="#cb27-418" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: ltmle</span></span>
-<span id="cb27-419"><a href="#cb27-419" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
-<span id="cb27-420"><a href="#cb27-420" aria-hidden="true" tabindex="-1"></a><span class="co">#| warning: false</span></span>
-<span id="cb27-421"><a href="#cb27-421" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-422"><a href="#cb27-422" aria-hidden="true" tabindex="-1"></a><span class="co"># ltmle expects a specific column order: covariates, treatments, outcome</span></span>
-<span id="cb27-423"><a href="#cb27-423" aria-hidden="true" tabindex="-1"></a>ltmle_data <span class="ot">&lt;-</span> df[, <span class="fu">c</span>(<span class="st">"L0"</span>, <span class="st">"A0"</span>, <span class="st">"L1"</span>, <span class="st">"A1"</span>, <span class="st">"Y"</span>)]</span>
-<span id="cb27-424"><a href="#cb27-424" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-425"><a href="#cb27-425" aria-hidden="true" tabindex="-1"></a>ltmle_fit <span class="ot">&lt;-</span> <span class="fu">ltmle</span>(</span>
-<span id="cb27-426"><a href="#cb27-426" aria-hidden="true" tabindex="-1"></a>  <span class="at">data    =</span> ltmle_data,</span>
-<span id="cb27-427"><a href="#cb27-427" aria-hidden="true" tabindex="-1"></a>  <span class="at">Anodes  =</span> <span class="fu">c</span>(<span class="st">"A0"</span>, <span class="st">"A1"</span>),</span>
-<span id="cb27-428"><a href="#cb27-428" aria-hidden="true" tabindex="-1"></a>  <span class="at">Lnodes  =</span> <span class="fu">c</span>(<span class="st">"L0"</span>, <span class="st">"L1"</span>),</span>
-<span id="cb27-429"><a href="#cb27-429" aria-hidden="true" tabindex="-1"></a>  <span class="at">Ynodes  =</span> <span class="st">"Y"</span>,</span>
-<span id="cb27-430"><a href="#cb27-430" aria-hidden="true" tabindex="-1"></a>  <span class="at">abar    =</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="dv">1</span>),       <span class="co"># the regime: always treated</span></span>
-<span id="cb27-431"><a href="#cb27-431" aria-hidden="true" tabindex="-1"></a>  <span class="at">estimate.time =</span> <span class="cn">FALSE</span></span>
-<span id="cb27-432"><a href="#cb27-432" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb27-433"><a href="#cb27-433" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-434"><a href="#cb27-434" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(ltmle_fit)</span>
-<span id="cb27-435"><a href="#cb27-435" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb27-436"><a href="#cb27-436" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-437"><a href="#cb27-437" aria-hidden="true" tabindex="-1"></a>Read the printed 1.5106 carefully. With a single <span class="in">`abar`</span>, <span class="in">`ltmle`</span> returns the</span>
-<span id="cb27-438"><a href="#cb27-438" aria-hidden="true" tabindex="-1"></a>counterfactual **mean** $E<span class="co">[</span><span class="ot">Y(1,1)</span><span class="co">]</span>$, not a treatment effect. It sits next to a</span>
-<span id="cb27-439"><a href="#cb27-439" aria-hidden="true" tabindex="-1"></a>true total effect of 1.5 and looks like a correctly recovered effect, but that</span>
-<span id="cb27-440"><a href="#cb27-440" aria-hidden="true" tabindex="-1"></a>is a coincidence of this DGP: $E<span class="co">[</span><span class="ot">Y(0,0)</span><span class="co">]</span> = 0$ here, because with both</span>
-<span id="cb27-441"><a href="#cb27-441" aria-hidden="true" tabindex="-1"></a>treatments set to zero the outcome reduces to $0.5L_1 + 0.5L_0 + \varepsilon$</span>
-<span id="cb27-442"><a href="#cb27-442" aria-hidden="true" tabindex="-1"></a>with $L_1 = 0.5L_0 + \nu$, and $L_0$ is mean zero. When the never-treated mean</span>
-<span id="cb27-443"><a href="#cb27-443" aria-hidden="true" tabindex="-1"></a>is zero, the mean under treatment and the effect are the same number. Change</span>
-<span id="cb27-444"><a href="#cb27-444" aria-hidden="true" tabindex="-1"></a>the intercept of the outcome model and they would not be.</span>
-<span id="cb27-445"><a href="#cb27-445" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-446"><a href="#cb27-446" aria-hidden="true" tabindex="-1"></a>For the two-regime call below, the package’s IPTW option compares</span>
-<span id="cb27-447"><a href="#cb27-447" aria-hidden="true" tabindex="-1"></a>two normalized weighted means. The restriction to separate main effects in</span>
-<span id="cb27-448"><a href="#cb27-448" aria-hidden="true" tabindex="-1"></a>the preceding MSM is absent. The package bounds cumulative treatment</span>
-<span id="cb27-449"><a href="#cb27-449" aria-hidden="true" tabindex="-1"></a>probabilities below at 0.01 by default. This bound is different from the</span>
-<span id="cb27-450"><a href="#cb27-450" aria-hidden="true" tabindex="-1"></a>99th-percentile cap on stabilized weights.</span>
-<span id="cb27-451"><a href="#cb27-451" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-452"><a href="#cb27-452" aria-hidden="true" tabindex="-1"></a>To estimate a *contrast* — the always-treated vs never-treated effect —</span>
-<span id="cb27-453"><a href="#cb27-453" aria-hidden="true" tabindex="-1"></a>specify both regimes:</span>
-<span id="cb27-454"><a href="#cb27-454" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-457"><a href="#cb27-457" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb27-458"><a href="#cb27-458" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: ltmle-contrast</span></span>
-<span id="cb27-459"><a href="#cb27-459" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
-<span id="cb27-460"><a href="#cb27-460" aria-hidden="true" tabindex="-1"></a><span class="co">#| warning: false</span></span>
-<span id="cb27-461"><a href="#cb27-461" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-462"><a href="#cb27-462" aria-hidden="true" tabindex="-1"></a>ltmle_contrast <span class="ot">&lt;-</span> <span class="fu">ltmle</span>(</span>
-<span id="cb27-463"><a href="#cb27-463" aria-hidden="true" tabindex="-1"></a>  <span class="at">data    =</span> ltmle_data,</span>
-<span id="cb27-464"><a href="#cb27-464" aria-hidden="true" tabindex="-1"></a>  <span class="at">Anodes  =</span> <span class="fu">c</span>(<span class="st">"A0"</span>, <span class="st">"A1"</span>),</span>
-<span id="cb27-465"><a href="#cb27-465" aria-hidden="true" tabindex="-1"></a>  <span class="at">Lnodes  =</span> <span class="fu">c</span>(<span class="st">"L0"</span>, <span class="st">"L1"</span>),</span>
-<span id="cb27-466"><a href="#cb27-466" aria-hidden="true" tabindex="-1"></a>  <span class="at">Ynodes  =</span> <span class="st">"Y"</span>,</span>
-<span id="cb27-467"><a href="#cb27-467" aria-hidden="true" tabindex="-1"></a>  <span class="at">abar    =</span> <span class="fu">list</span>(<span class="at">treatment =</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="dv">1</span>), <span class="at">control =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">0</span>)),</span>
-<span id="cb27-468"><a href="#cb27-468" aria-hidden="true" tabindex="-1"></a>  <span class="at">estimate.time =</span> <span class="cn">FALSE</span></span>
-<span id="cb27-469"><a href="#cb27-469" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb27-470"><a href="#cb27-470" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-471"><a href="#cb27-471" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(ltmle_contrast)</span>
-<span id="cb27-472"><a href="#cb27-472" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb27-473"><a href="#cb27-473" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-474"><a href="#cb27-474" aria-hidden="true" tabindex="-1"></a>The treated mean is 1.5106 and the control mean is $-0.0263$. Their</span>
-<span id="cb27-475"><a href="#cb27-475" aria-hidden="true" tabindex="-1"></a>difference is 1.5369. We estimate both means on the same people. The</span>
-<span id="cb27-476"><a href="#cb27-476" aria-hidden="true" tabindex="-1"></a>standard error of the difference is 0.0476 and the 95% interval is</span>
-<span id="cb27-477"><a href="#cb27-477" aria-hidden="true" tabindex="-1"></a>$<span class="co">[</span><span class="ot">1.444,1.630</span><span class="co">]</span>$, which covers 1.5.</span>
-<span id="cb27-478"><a href="#cb27-478" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-479"><a href="#cb27-479" aria-hidden="true" tabindex="-1"></a>To see where the standard error comes from, fix a regimen $(a,a)$.</span>
-<span id="cb27-480"><a href="#cb27-480" aria-hidden="true" tabindex="-1"></a>Write $p_a$ for the fitted probability of taking the first action,</span>
-<span id="cb27-481"><a href="#cb27-481" aria-hidden="true" tabindex="-1"></a>$g_a$ for the product of the two fitted action probabilities, and apply</span>
-<span id="cb27-482"><a href="#cb27-482" aria-hidden="true" tabindex="-1"></a>the lower bound to each cumulative probability. Let $Q_a$ denote the</span>
-<span id="cb27-483"><a href="#cb27-483" aria-hidden="true" tabindex="-1"></a>updated outcome prediction and $B_a$ the updated regression of that</span>
-<span id="cb27-484"><a href="#cb27-484" aria-hidden="true" tabindex="-1"></a>prediction on the earlier history. We evaluate both under the regimen.</span>
-<span id="cb27-485"><a href="#cb27-485" aria-hidden="true" tabindex="-1"></a>On the original outcome scale the influence row is</span>
-<span id="cb27-486"><a href="#cb27-486" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-487"><a href="#cb27-487" aria-hidden="true" tabindex="-1"></a>$$</span>
-<span id="cb27-488"><a href="#cb27-488" aria-hidden="true" tabindex="-1"></a>\begin{aligned}</span>
-<span id="cb27-489"><a href="#cb27-489" aria-hidden="true" tabindex="-1"></a>D_a={}&amp;B_a-\bar B_a+</span>
-<span id="cb27-490"><a href="#cb27-490" aria-hidden="true" tabindex="-1"></a> \frac{1<span class="sc">\{</span>A_0=a<span class="sc">\}</span>}{p_a}(Q_a-B_a)<span class="sc">\\</span></span>
-<span id="cb27-491"><a href="#cb27-491" aria-hidden="true" tabindex="-1"></a> &amp;+\frac{1<span class="sc">\{</span>A_0=A_1=a<span class="sc">\}</span>}{g_a}(Y-Q_a).</span>
-<span id="cb27-492"><a href="#cb27-492" aria-hidden="true" tabindex="-1"></a>\end{aligned}</span>
-<span id="cb27-493"><a href="#cb27-493" aria-hidden="true" tabindex="-1"></a>$$</span>
-<span id="cb27-494"><a href="#cb27-494" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-495"><a href="#cb27-495" aria-hidden="true" tabindex="-1"></a>The updates make the two weighted residual averages close to zero.</span>
-<span id="cb27-496"><a href="#cb27-496" aria-hidden="true" tabindex="-1"></a>We use the sample standard deviation of $D_1-D_0$ divided by $\sqrt n$.</span>
-<span id="cb27-497"><a href="#cb27-497" aria-hidden="true" tabindex="-1"></a>Ignoring the covariance would give 0.0499 here. The 0.01 bound changed</span>
-<span id="cb27-498"><a href="#cb27-498" aria-hidden="true" tabindex="-1"></a>none of the denominators used in the two updates in this sample.</span>
-<span id="cb27-499"><a href="#cb27-499" aria-hidden="true" tabindex="-1"></a>Of the 10,000 predicted final cumulative probabilities, 47 fell below</span>
-<span id="cb27-500"><a href="#cb27-500" aria-hidden="true" tabindex="-1"></a>0.01. None of those predictions was used for a person who followed</span>
-<span id="cb27-501"><a href="#cb27-501" aria-hidden="true" tabindex="-1"></a>the corresponding regimen.</span>
+<span id="cb27-415"><a href="#cb27-415" aria-hidden="true" tabindex="-1"></a>ltmle_fit <span class="ot">&lt;-</span> <span class="fu">ltmle</span>(</span>
+<span id="cb27-416"><a href="#cb27-416" aria-hidden="true" tabindex="-1"></a>  <span class="at">data    =</span> ltmle_data,</span>
+<span id="cb27-417"><a href="#cb27-417" aria-hidden="true" tabindex="-1"></a>  <span class="at">Anodes  =</span> <span class="fu">c</span>(<span class="st">"A0"</span>, <span class="st">"A1"</span>),</span>
+<span id="cb27-418"><a href="#cb27-418" aria-hidden="true" tabindex="-1"></a>  <span class="at">Lnodes  =</span> <span class="fu">c</span>(<span class="st">"L0"</span>, <span class="st">"L1"</span>),</span>
+<span id="cb27-419"><a href="#cb27-419" aria-hidden="true" tabindex="-1"></a>  <span class="at">Ynodes  =</span> <span class="st">"Y"</span>,</span>
+<span id="cb27-420"><a href="#cb27-420" aria-hidden="true" tabindex="-1"></a>  <span class="at">abar    =</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="dv">1</span>),       <span class="co"># the regime: always treated</span></span>
+<span id="cb27-421"><a href="#cb27-421" aria-hidden="true" tabindex="-1"></a>  <span class="at">estimate.time =</span> <span class="cn">FALSE</span></span>
+<span id="cb27-422"><a href="#cb27-422" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb27-423"><a href="#cb27-423" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-424"><a href="#cb27-424" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(ltmle_fit)</span>
+<span id="cb27-425"><a href="#cb27-425" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb27-426"><a href="#cb27-426" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-427"><a href="#cb27-427" aria-hidden="true" tabindex="-1"></a>Read the printed 1.5106 carefully. With a single <span class="in">`abar`</span>, <span class="in">`ltmle`</span> returns the</span>
+<span id="cb27-428"><a href="#cb27-428" aria-hidden="true" tabindex="-1"></a>counterfactual **mean** $E<span class="co">[</span><span class="ot">Y(1,1)</span><span class="co">]</span>$, not a treatment effect. It sits next to a</span>
+<span id="cb27-429"><a href="#cb27-429" aria-hidden="true" tabindex="-1"></a>true total effect of 1.5 and looks like a correctly recovered effect, but that</span>
+<span id="cb27-430"><a href="#cb27-430" aria-hidden="true" tabindex="-1"></a>is a coincidence of this DGP: $E<span class="co">[</span><span class="ot">Y(0,0)</span><span class="co">]</span> = 0$ here, because with both</span>
+<span id="cb27-431"><a href="#cb27-431" aria-hidden="true" tabindex="-1"></a>treatments set to zero the outcome reduces to $0.5L_1 + 0.5L_0 + \varepsilon$</span>
+<span id="cb27-432"><a href="#cb27-432" aria-hidden="true" tabindex="-1"></a>with $L_1 = 0.5L_0 + \nu$, and $L_0$ is mean zero. When the never-treated mean</span>
+<span id="cb27-433"><a href="#cb27-433" aria-hidden="true" tabindex="-1"></a>is zero, the mean under treatment and the effect are the same number. Change</span>
+<span id="cb27-434"><a href="#cb27-434" aria-hidden="true" tabindex="-1"></a>the intercept of the outcome model and they would not be.</span>
+<span id="cb27-435"><a href="#cb27-435" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-436"><a href="#cb27-436" aria-hidden="true" tabindex="-1"></a>With the two regimes below the IPTW option gives us the difference of two normalized weighted means. We don’t have the additive restriction of the MSM. By default the package sets a lower bound of 0.01 on cumulative treatment probabilities. Above we capped the stabilized weights at the 99th percentile.</span>
+<span id="cb27-437"><a href="#cb27-437" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-438"><a href="#cb27-438" aria-hidden="true" tabindex="-1"></a>To estimate a *contrast* — the always-treated vs never-treated effect —</span>
+<span id="cb27-439"><a href="#cb27-439" aria-hidden="true" tabindex="-1"></a>specify both regimes:</span>
+<span id="cb27-440"><a href="#cb27-440" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-443"><a href="#cb27-443" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb27-444"><a href="#cb27-444" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: ltmle-contrast</span></span>
+<span id="cb27-445"><a href="#cb27-445" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb27-446"><a href="#cb27-446" aria-hidden="true" tabindex="-1"></a><span class="co">#| warning: false</span></span>
+<span id="cb27-447"><a href="#cb27-447" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-448"><a href="#cb27-448" aria-hidden="true" tabindex="-1"></a>ltmle_contrast <span class="ot">&lt;-</span> <span class="fu">ltmle</span>(</span>
+<span id="cb27-449"><a href="#cb27-449" aria-hidden="true" tabindex="-1"></a>  <span class="at">data    =</span> ltmle_data,</span>
+<span id="cb27-450"><a href="#cb27-450" aria-hidden="true" tabindex="-1"></a>  <span class="at">Anodes  =</span> <span class="fu">c</span>(<span class="st">"A0"</span>, <span class="st">"A1"</span>),</span>
+<span id="cb27-451"><a href="#cb27-451" aria-hidden="true" tabindex="-1"></a>  <span class="at">Lnodes  =</span> <span class="fu">c</span>(<span class="st">"L0"</span>, <span class="st">"L1"</span>),</span>
+<span id="cb27-452"><a href="#cb27-452" aria-hidden="true" tabindex="-1"></a>  <span class="at">Ynodes  =</span> <span class="st">"Y"</span>,</span>
+<span id="cb27-453"><a href="#cb27-453" aria-hidden="true" tabindex="-1"></a>  <span class="at">abar    =</span> <span class="fu">list</span>(<span class="at">treatment =</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="dv">1</span>), <span class="at">control =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">0</span>)),</span>
+<span id="cb27-454"><a href="#cb27-454" aria-hidden="true" tabindex="-1"></a>  <span class="at">estimate.time =</span> <span class="cn">FALSE</span></span>
+<span id="cb27-455"><a href="#cb27-455" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb27-456"><a href="#cb27-456" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-457"><a href="#cb27-457" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(ltmle_contrast)</span>
+<span id="cb27-458"><a href="#cb27-458" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb27-459"><a href="#cb27-459" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-460"><a href="#cb27-460" aria-hidden="true" tabindex="-1"></a>The treated mean is 1.5106 and the control mean is $-0.0263$. Their</span>
+<span id="cb27-461"><a href="#cb27-461" aria-hidden="true" tabindex="-1"></a>difference is 1.5369. We estimate both means on the same people. The</span>
+<span id="cb27-462"><a href="#cb27-462" aria-hidden="true" tabindex="-1"></a>standard error of the difference is 0.0476 and the 95% interval is</span>
+<span id="cb27-463"><a href="#cb27-463" aria-hidden="true" tabindex="-1"></a>$<span class="co">[</span><span class="ot">1.444,1.630</span><span class="co">]</span>$, which covers 1.5.</span>
+<span id="cb27-464"><a href="#cb27-464" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-465"><a href="#cb27-465" aria-hidden="true" tabindex="-1"></a>To see where the standard error comes from, fix a regimen $(a,a)$.</span>
+<span id="cb27-466"><a href="#cb27-466" aria-hidden="true" tabindex="-1"></a>Write $p_a$ for the fitted probability of taking the first action,</span>
+<span id="cb27-467"><a href="#cb27-467" aria-hidden="true" tabindex="-1"></a>$g_a$ for the product of the two fitted action probabilities, and apply</span>
+<span id="cb27-468"><a href="#cb27-468" aria-hidden="true" tabindex="-1"></a>the lower bound to each cumulative probability. Let $Q_a$ denote the</span>
+<span id="cb27-469"><a href="#cb27-469" aria-hidden="true" tabindex="-1"></a>updated outcome prediction and $B_a$ the updated regression of that</span>
+<span id="cb27-470"><a href="#cb27-470" aria-hidden="true" tabindex="-1"></a>prediction on the earlier history. We evaluate both under the regimen.</span>
+<span id="cb27-471"><a href="#cb27-471" aria-hidden="true" tabindex="-1"></a>On the original outcome scale the influence row is</span>
+<span id="cb27-472"><a href="#cb27-472" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-473"><a href="#cb27-473" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb27-474"><a href="#cb27-474" aria-hidden="true" tabindex="-1"></a>\begin{aligned}</span>
+<span id="cb27-475"><a href="#cb27-475" aria-hidden="true" tabindex="-1"></a>D_a={}&amp;B_a-\bar B_a+</span>
+<span id="cb27-476"><a href="#cb27-476" aria-hidden="true" tabindex="-1"></a> \frac{1<span class="sc">\{</span>A_0=a<span class="sc">\}</span>}{p_a}(Q_a-B_a)<span class="sc">\\</span></span>
+<span id="cb27-477"><a href="#cb27-477" aria-hidden="true" tabindex="-1"></a> &amp;+\frac{1<span class="sc">\{</span>A_0=A_1=a<span class="sc">\}</span>}{g_a}(Y-Q_a).</span>
+<span id="cb27-478"><a href="#cb27-478" aria-hidden="true" tabindex="-1"></a>\end{aligned}</span>
+<span id="cb27-479"><a href="#cb27-479" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb27-480"><a href="#cb27-480" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-481"><a href="#cb27-481" aria-hidden="true" tabindex="-1"></a>The updates make the two weighted residual averages close to zero.</span>
+<span id="cb27-482"><a href="#cb27-482" aria-hidden="true" tabindex="-1"></a>We use the sample standard deviation of $D_1-D_0$ divided by $\sqrt n$.</span>
+<span id="cb27-483"><a href="#cb27-483" aria-hidden="true" tabindex="-1"></a>Ignoring the covariance would give 0.0499 here. The 0.01 bound changed</span>
+<span id="cb27-484"><a href="#cb27-484" aria-hidden="true" tabindex="-1"></a>none of the denominators used in the two updates in this sample.</span>
+<span id="cb27-485"><a href="#cb27-485" aria-hidden="true" tabindex="-1"></a>Of the 10,000 predicted final cumulative probabilities, 47 fell below</span>
+<span id="cb27-486"><a href="#cb27-486" aria-hidden="true" tabindex="-1"></a>0.01. None of those predictions was used for a person who followed</span>
+<span id="cb27-487"><a href="#cb27-487" aria-hidden="true" tabindex="-1"></a>the corresponding regimen.</span>
+<span id="cb27-488"><a href="#cb27-488" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-489"><a href="#cb27-489" aria-hidden="true" tabindex="-1"></a>Why check the bound? Write $\tilde p_a$ and $\tilde g_a$ for the first</span>
+<span id="cb27-490"><a href="#cb27-490" aria-hidden="true" tabindex="-1"></a>and final cumulative probabilities after bounding. The second action</span>
+<span id="cb27-491"><a href="#cb27-491" aria-hidden="true" tabindex="-1"></a>probability implicit in these weights is $\tilde g_a/\tilde p_a$.</span>
+<span id="cb27-492"><a href="#cb27-492" aria-hidden="true" tabindex="-1"></a>Suppose the true action probabilities are 0.5 and 0.01. Their product</span>
+<span id="cb27-493"><a href="#cb27-493" aria-hidden="true" tabindex="-1"></a>is 0.005. Raising it to 0.01 gives an effective second probability of</span>
+<span id="cb27-494"><a href="#cb27-494" aria-hidden="true" tabindex="-1"></a>$0.01/0.5=0.02$. Even if we fit both treatment models correctly, the</span>
+<span id="cb27-495"><a href="#cb27-495" aria-hidden="true" tabindex="-1"></a>last residual now receives half its intended weight. If the final</span>
+<span id="cb27-496"><a href="#cb27-496" aria-hidden="true" tabindex="-1"></a>outcome regression is wrong, the weighted residual may no longer</span>
+<span id="cb27-497"><a href="#cb27-497" aria-hidden="true" tabindex="-1"></a>cancel its error.</span>
+<span id="cb27-498"><a href="#cb27-498" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-499"><a href="#cb27-499" aria-hidden="true" tabindex="-1"></a>The control mean is −0.0263 on the original outcome scale, with SE 0.0302 and a 95% interval of $<span class="co">[</span><span class="ot">-0.085,0.033</span><span class="co">]</span>$. Testing an original-scale mean of zero gives $z=-0.87$ and $p\simeq0.38$. The package’s very small arm p-value tests zero on its internally rescaled outcome. This scale issue concerns the arm mean. Subtracting the two means cancels the shift in origin.</span>
+<span id="cb27-500"><a href="#cb27-500" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-501"><a href="#cb27-501" aria-hidden="true" tabindex="-1"></a>IPTW gives us 1.553, the same as the unrestricted comparison with uncapped weights. For the same sample we get 1.548 by the g-formula, 1.652 from the capped MSM, 1.560 from the uncapped MSM and 1.537 from longitudinal TMLE. The two regressions we started with gave us 1.813 and 1.048. The true effect is 1.5.</span>
 <span id="cb27-502"><a href="#cb27-502" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-503"><a href="#cb27-503" aria-hidden="true" tabindex="-1"></a>Why check the bound? Write $\tilde p_a$ and $\tilde g_a$ for the first</span>
-<span id="cb27-504"><a href="#cb27-504" aria-hidden="true" tabindex="-1"></a>and final cumulative probabilities after bounding. The second action</span>
-<span id="cb27-505"><a href="#cb27-505" aria-hidden="true" tabindex="-1"></a>probability implicit in these weights is $\tilde g_a/\tilde p_a$.</span>
-<span id="cb27-506"><a href="#cb27-506" aria-hidden="true" tabindex="-1"></a>Suppose the true action probabilities are 0.5 and 0.01. Their product</span>
-<span id="cb27-507"><a href="#cb27-507" aria-hidden="true" tabindex="-1"></a>is 0.005. Raising it to 0.01 gives an effective second probability of</span>
-<span id="cb27-508"><a href="#cb27-508" aria-hidden="true" tabindex="-1"></a>$0.01/0.5=0.02$. Even if we fit both treatment models correctly, the</span>
-<span id="cb27-509"><a href="#cb27-509" aria-hidden="true" tabindex="-1"></a>last residual now receives half its intended weight. If the final</span>
-<span id="cb27-510"><a href="#cb27-510" aria-hidden="true" tabindex="-1"></a>outcome regression is wrong, the weighted residual may no longer</span>
-<span id="cb27-511"><a href="#cb27-511" aria-hidden="true" tabindex="-1"></a>cancel its error.</span>
+<span id="cb27-503"><a href="#cb27-503" aria-hidden="true" tabindex="-1"></a><span class="fu">## Choosing among the approaches</span></span>
+<span id="cb27-504"><a href="#cb27-504" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-505"><a href="#cb27-505" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Estimator <span class="pp">|</span> Strengths <span class="pp">|</span> Weaknesses <span class="pp">|</span></span>
+<span id="cb27-506"><a href="#cb27-506" aria-hidden="true" tabindex="-1"></a><span class="pp">|---|---|---|</span></span>
+<span id="cb27-507"><a href="#cb27-507" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **G-formula** <span class="pp">|</span> Handles arbitrary regimes; transparent <span class="pp">|</span> Sensitive to model misspecification on $L_t$ and $Y$ <span class="pp">|</span></span>
+<span id="cb27-508"><a href="#cb27-508" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **IPTW + MSM** <span class="pp">|</span> Uses a treatment model and a model for regime means <span class="pp">|</span> Extreme weights can inflate variance. Capping can change the target. <span class="pp">|</span></span>
+<span id="cb27-509"><a href="#cb27-509" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **LTMLE** <span class="pp">|</span> Can remain consistent under alternative sets of correct nuisance models <span class="pp">|</span> Efficiency and interval coverage require stronger conditions. <span class="pp">|</span></span>
+<span id="cb27-510"><a href="#cb27-510" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-511"><a href="#cb27-511" aria-hidden="true" tabindex="-1"></a>In practice:</span>
 <span id="cb27-512"><a href="#cb27-512" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-513"><a href="#cb27-513" aria-hidden="true" tabindex="-1"></a>The control mean is −0.0263 on the original outcome scale, with SE 0.0302 and a 95% interval of $<span class="co">[</span><span class="ot">-0.085,0.033</span><span class="co">]</span>$. Testing an original-scale mean of zero gives $z=-0.87$ and $p\simeq0.38$. The package’s very small arm p-value tests zero on its internally rescaled outcome. This scale issue concerns the arm mean. Subtracting the two means cancels the shift in origin.</span>
-<span id="cb27-514"><a href="#cb27-514" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-515"><a href="#cb27-515" aria-hidden="true" tabindex="-1"></a>The g-formula gives 1.548, the capped MSM 1.652, the uncapped MSM 1.560</span>
-<span id="cb27-516"><a href="#cb27-516" aria-hidden="true" tabindex="-1"></a>and longitudinal TMLE 1.537. The two earlier regressions gave 1.813 and</span>
-<span id="cb27-517"><a href="#cb27-517" aria-hidden="true" tabindex="-1"></a>1.048. These are estimates from one sample. The true contrast is 1.5.</span>
-<span id="cb27-518"><a href="#cb27-518" aria-hidden="true" tabindex="-1"></a>The package’s IPTW comparison gives 1.553, in agreement with the</span>
-<span id="cb27-519"><a href="#cb27-519" aria-hidden="true" tabindex="-1"></a>unrestricted uncapped comparison above.</span>
-<span id="cb27-520"><a href="#cb27-520" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-521"><a href="#cb27-521" aria-hidden="true" tabindex="-1"></a><span class="fu">## Choosing among the approaches</span></span>
-<span id="cb27-522"><a href="#cb27-522" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-523"><a href="#cb27-523" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Estimator <span class="pp">|</span> Strengths <span class="pp">|</span> Weaknesses <span class="pp">|</span></span>
-<span id="cb27-524"><a href="#cb27-524" aria-hidden="true" tabindex="-1"></a><span class="pp">|---|---|---|</span></span>
-<span id="cb27-525"><a href="#cb27-525" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **G-formula** <span class="pp">|</span> Handles arbitrary regimes; transparent <span class="pp">|</span> Sensitive to model misspecification on $L_t$ and $Y$ <span class="pp">|</span></span>
-<span id="cb27-526"><a href="#cb27-526" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **IPTW + MSM** <span class="pp">|</span> Uses a treatment model and a model for regime means <span class="pp">|</span> Extreme weights can inflate variance. Capping can change the target. <span class="pp">|</span></span>
-<span id="cb27-527"><a href="#cb27-527" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **LTMLE** <span class="pp">|</span> Can remain consistent under alternative sets of correct nuisance models <span class="pp">|</span> Efficiency and interval coverage require stronger conditions. <span class="pp">|</span></span>
-<span id="cb27-528"><a href="#cb27-528" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-529"><a href="#cb27-529" aria-hidden="true" tabindex="-1"></a>In practice:</span>
+<span id="cb27-513"><a href="#cb27-513" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Use the g-formula when the covariate and outcome models are credible.</span>
+<span id="cb27-514"><a href="#cb27-514" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Use IPTW + MSM when the treatment-history model is more credible.</span>
+<span id="cb27-515"><a href="#cb27-515" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>For longitudinal TMLE, check the probabilities used in the weights</span>
+<span id="cb27-516"><a href="#cb27-516" aria-hidden="true" tabindex="-1"></a>  and the targeting residuals. At each decision the population argument</span>
+<span id="cb27-517"><a href="#cb27-517" aria-hidden="true" tabindex="-1"></a>  requires a correct outcome regression or a correct treatment probability</span>
+<span id="cb27-518"><a href="#cb27-518" aria-hidden="true" tabindex="-1"></a>  as used in the weights. Bounding the cumulative probabilities can change</span>
+<span id="cb27-519"><a href="#cb27-519" aria-hidden="true" tabindex="-1"></a>  that condition. Valid intervals also require control of the errors from</span>
+<span id="cb27-520"><a href="#cb27-520" aria-hidden="true" tabindex="-1"></a>  fitting and updating the regressions and estimating the weights.</span>
+<span id="cb27-521"><a href="#cb27-521" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-522"><a href="#cb27-522" aria-hidden="true" tabindex="-1"></a><span class="fu">## When to reach for these methods</span></span>
+<span id="cb27-523"><a href="#cb27-523" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-524"><a href="#cb27-524" aria-hidden="true" tabindex="-1"></a>Use g-methods when:</span>
+<span id="cb27-525"><a href="#cb27-525" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-526"><a href="#cb27-526" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>There is a time-varying confounder $L_t$ that is affected by past</span>
+<span id="cb27-527"><a href="#cb27-527" aria-hidden="true" tabindex="-1"></a>   treatment $A_{t-1}$ and itself affects subsequent treatment $A_t$.</span>
+<span id="cb27-528"><a href="#cb27-528" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>The research question concerns a *sustained* or *dynamic* treatment</span>
+<span id="cb27-529"><a href="#cb27-529" aria-hidden="true" tabindex="-1"></a>   regime, not a single decision at a single time.</span>
 <span id="cb27-530"><a href="#cb27-530" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-531"><a href="#cb27-531" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Use the g-formula when the covariate and outcome models are credible.</span>
-<span id="cb27-532"><a href="#cb27-532" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Use IPTW + MSM when the treatment-history model is more credible.</span>
-<span id="cb27-533"><a href="#cb27-533" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>For longitudinal TMLE, check the probabilities used in the weights</span>
-<span id="cb27-534"><a href="#cb27-534" aria-hidden="true" tabindex="-1"></a>  and the targeting residuals. At each decision the population argument</span>
-<span id="cb27-535"><a href="#cb27-535" aria-hidden="true" tabindex="-1"></a>  requires a correct outcome regression or a correct treatment probability</span>
-<span id="cb27-536"><a href="#cb27-536" aria-hidden="true" tabindex="-1"></a>  as used in the weights. Bounding the cumulative probabilities can change</span>
-<span id="cb27-537"><a href="#cb27-537" aria-hidden="true" tabindex="-1"></a>  that condition. Valid intervals also require control of the errors from</span>
-<span id="cb27-538"><a href="#cb27-538" aria-hidden="true" tabindex="-1"></a>  fitting and updating the regressions and estimating the weights.</span>
-<span id="cb27-539"><a href="#cb27-539" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-540"><a href="#cb27-540" aria-hidden="true" tabindex="-1"></a><span class="fu">## When to reach for these methods</span></span>
-<span id="cb27-541"><a href="#cb27-541" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-542"><a href="#cb27-542" aria-hidden="true" tabindex="-1"></a>Use g-methods when:</span>
-<span id="cb27-543"><a href="#cb27-543" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-544"><a href="#cb27-544" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>There is a time-varying confounder $L_t$ that is affected by past</span>
-<span id="cb27-545"><a href="#cb27-545" aria-hidden="true" tabindex="-1"></a>   treatment $A_{t-1}$ and itself affects subsequent treatment $A_t$.</span>
-<span id="cb27-546"><a href="#cb27-546" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>The research question concerns a *sustained* or *dynamic* treatment</span>
-<span id="cb27-547"><a href="#cb27-547" aria-hidden="true" tabindex="-1"></a>   regime, not a single decision at a single time.</span>
-<span id="cb27-548"><a href="#cb27-548" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-549"><a href="#cb27-549" aria-hidden="true" tabindex="-1"></a>This includes many clinical follow-up studies and longitudinal studies of</span>
-<span id="cb27-550"><a href="#cb27-550" aria-hidden="true" tabindex="-1"></a>education or labor-market policies.</span>
-<span id="cb27-551"><a href="#cb27-551" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-552"><a href="#cb27-552" aria-hidden="true" tabindex="-1"></a>For a one-shot treatment, the methods from the <span class="co">[</span><span class="ot">Estimation</span><span class="co">](estimation.qmd)</span></span>
-<span id="cb27-553"><a href="#cb27-553" aria-hidden="true" tabindex="-1"></a>and <span class="co">[</span><span class="ot">Nonparametric Causal Methods</span><span class="co">](nonparametric.qmd)</span> chapters are</span>
-<span id="cb27-554"><a href="#cb27-554" aria-hidden="true" tabindex="-1"></a>sufficient. The added complexity of g-methods is only justified when the</span>
-<span id="cb27-555"><a href="#cb27-555" aria-hidden="true" tabindex="-1"></a>time-varying confounder problem is present.</span>
-<span id="cb27-556"><a href="#cb27-556" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-557"><a href="#cb27-557" aria-hidden="true" tabindex="-1"></a><span class="fu">## Summary</span></span>
-<span id="cb27-558"><a href="#cb27-558" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-559"><a href="#cb27-559" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Conditioning on a treatment-affected confounder in a single outcome</span>
-<span id="cb27-560"><a href="#cb27-560" aria-hidden="true" tabindex="-1"></a>  regression can remove part of the effect we want to estimate.</span>
-<span id="cb27-561"><a href="#cb27-561" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>G-formula simulates outcomes under treatment regimes.</span>
-<span id="cb27-562"><a href="#cb27-562" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>IPTW + MSM reweights the population and then fits a weighted treatment</span>
-<span id="cb27-563"><a href="#cb27-563" aria-hidden="true" tabindex="-1"></a>  history model.</span>
-<span id="cb27-564"><a href="#cb27-564" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>LTMLE combines the outcome and treatment-model approaches.</span>
-<span id="cb27-565"><a href="#cb27-565" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Disagreement across estimators is useful information, not just a nuisance.</span>
+<span id="cb27-531"><a href="#cb27-531" aria-hidden="true" tabindex="-1"></a>This includes many clinical follow-up studies and longitudinal studies of</span>
+<span id="cb27-532"><a href="#cb27-532" aria-hidden="true" tabindex="-1"></a>education or labor-market policies.</span>
+<span id="cb27-533"><a href="#cb27-533" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-534"><a href="#cb27-534" aria-hidden="true" tabindex="-1"></a>For a one-shot treatment, the methods from the <span class="co">[</span><span class="ot">Estimation</span><span class="co">](estimation.qmd)</span></span>
+<span id="cb27-535"><a href="#cb27-535" aria-hidden="true" tabindex="-1"></a>and <span class="co">[</span><span class="ot">Nonparametric Causal Methods</span><span class="co">](nonparametric.qmd)</span> chapters are</span>
+<span id="cb27-536"><a href="#cb27-536" aria-hidden="true" tabindex="-1"></a>sufficient. The added complexity of g-methods is only justified when the</span>
+<span id="cb27-537"><a href="#cb27-537" aria-hidden="true" tabindex="-1"></a>time-varying confounder problem is present.</span>
+<span id="cb27-538"><a href="#cb27-538" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-539"><a href="#cb27-539" aria-hidden="true" tabindex="-1"></a><span class="fu">## Summary</span></span>
+<span id="cb27-540"><a href="#cb27-540" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-541"><a href="#cb27-541" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Conditioning on a treatment-affected confounder in a single outcome</span>
+<span id="cb27-542"><a href="#cb27-542" aria-hidden="true" tabindex="-1"></a>  regression can remove part of the effect we want to estimate.</span>
+<span id="cb27-543"><a href="#cb27-543" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>G-formula simulates outcomes under treatment regimes.</span>
+<span id="cb27-544"><a href="#cb27-544" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>IPTW + MSM reweights the population and then fits a weighted treatment</span>
+<span id="cb27-545"><a href="#cb27-545" aria-hidden="true" tabindex="-1"></a>  history model.</span>
+<span id="cb27-546"><a href="#cb27-546" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>LTMLE combines the outcome and treatment-model approaches.</span>
+<span id="cb27-547"><a href="#cb27-547" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Disagreement across estimators is useful information, not just a nuisance.</span>
 </code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
 </div></div></div></div></div>
 </div> <!-- /content -->

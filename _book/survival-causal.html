@@ -465,7 +465,7 @@ window.Quarto = {
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/tagteam/riskRegression">riskRegression</a></span><span class="op">)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
-<p>When the outcome is time-to-event, such as death, readmission, job exit, or machine failure, ordinary regression is not enough. Some observations are censored. We know the event had not happened by the end of follow-up, but we do not know the event time. Dropping those observations or treating the observed follow-up time as the event time creates bias.</p>
+<p>Suppose we are interested in the length of time between two hospital admissions. At the end of the study some patients haven’t been readmitted. For these patients we only know that the time to readmission is longer than the time we followed them. In other words, the observations are censored. If we use the follow-up time as the time to readmission or just leave these patients out we can get a biased estimate. We have the same problem with time to death, job exit and machine failure.</p>
 <p>I cover:</p>
 <ol type="1">
 <li>Cox proportional hazards models with covariate adjustment.</li>
@@ -528,7 +528,7 @@ S(t \mid X) = \exp\!\bigl(-(\lambda_0 t)^k e^{\eta}\bigr), \qquad
 </div>
 </div>
 </div>
-<p>The KM curve is descriptive. It is not enough for causal inference here because treatment is related to baseline covariates.</p>
+<p>The KM curves are descriptive. Since treatment depends on the baseline covariates here, we can’t interpret the difference as a causal effect.</p>
 </section><section id="cox-proportional-hazards-with-adjustment" class="level2" data-number="19.4"><h2 data-number="19.4" class="anchored" data-anchor-id="cox-proportional-hazards-with-adjustment">
 <span class="header-section-number">19.4</span> Cox proportional hazards with adjustment</h2>
 <p>We fit a Cox model with treatment, age and sex in the linear predictor <span class="math inline">\(\eta_i\)</span>. The hazard at time <span class="math inline">\(t\)</span> is <span class="math inline">\(h_0(t)\exp(\eta_i)\)</span>. With one failure at a time, the partial likelihood contribution for person <span class="math inline">\(i\)</span> is</p>
@@ -638,10 +638,10 @@ S(t \mid X) = \exp\!\bigl(-(\lambda_0 t)^k e^{\eta}\bigr), \qquad
 <pre><code>Difference:                0.203 years</code></pre>
 </div>
 </div>
-<p>The unadjusted five-year restricted means are 4.351 years in the treated group and 4.147 in the control group. The difference is 0.203 years. Averaging over each group’s own age and sex distribution in the generating model gives a population difference of 0.195 years. Using the same baseline population for both treatments gives 0.271 years. Age and sex both contribute to the gap. Sampling variation also affects the observed difference.</p>
+<p>The unadjusted five-year restricted means are 4.351 years for the treated and 4.147 for the controls. The difference before rounding is 0.203 years. Using each group’s own age and sex distribution in the simulation model we get a population difference of 0.195 years. Using the same baseline population twice we get 0.271. Both age and sex contribute to the difference. We also have sampling variation.</p>
 <section id="adjusted-rmst-via-ipw" class="level3" data-number="19.5.1"><h3 data-number="19.5.1" class="anchored" data-anchor-id="adjusted-rmst-via-ipw">
 <span class="header-section-number">19.5.1</span> Adjusted RMST via IPW</h3>
-<p>We fit a propensity model for treatment given age and sex, form inverse-probability weights, and cap them at their pooled 99th percentile. We then integrate each weighted Kaplan–Meier curve to year 5.</p>
+<p>We estimate the probability of treatment given age and sex. We cap the resulting inverse-probability weights at the 99th percentile for the two groups together and take the area under each weighted Kaplan–Meier curve up to year 5.</p>
 <div class="cell">
 <details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="co"># Propensity score</span></span>
 <span><span class="va">ps_fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/glm.html">glm</a></span><span class="op">(</span><span class="va">trt</span> <span class="op">~</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span>, data <span class="op">=</span> <span class="va">df</span>, family <span class="op">=</span> <span class="va">binomial</span><span class="op">)</span></span>
@@ -660,12 +660,12 @@ trt=1     461 1494    897   4.40    0.0317   7.73    6.94    8.85
     * restricted mean with upper limit =  5 </code></pre>
 </div>
 </div>
-<p>With capped weights the five-year restricted means are 4.397 years under treatment and 4.122 under control. The difference is 0.275 years, close to the population difference of 0.271. Using the uncapped weights gives 0.278 years. The printed weighted totals of 1,494 and 1,499 describe the pseudo-population. The actual treatment and control groups contain 461 and 1,039 people.</p>
+<p>Notice we only have 461 people in the treatment group and 1,039 in the control group. The 1,494 and 1,499 we see in the output are sums of weights. With the capped weights we get 4.397 and 4.122 years for the five-year restricted means, respectively. The difference is 0.275 years, very close to the population difference of 0.271. If we leave the weights alone we get 0.278.</p>
 <p>Why can the cap change the answer? Let <span class="math inline">\(p_a\)</span> be the probability of receiving arm <span class="math inline">\(a\)</span> given age and sex. With a cap <span class="math inline">\(c\)</span>, the fraction of the original population mass retained at each profile is</p>
 <p><span class="math display">\[
 p_a\min(1/p_a,c)=\min(1,cp_a).
 \]</span></p>
-<p>We normalize these fractions within each arm. In the unrounded model, the pooled population 99th percentile is about 4.9543. Integration gives a five-year gain of 0.26891 years at this cap and 0.27093 years without it. The cap reduces the contribution of low-risk profiles in the treated arm and high-risk profiles in the control arm.</p>
+<p>Normalize the fractions separately for treated and control. Working with the unrounded model we get about 4.9543 for the pooled population 99th percentile. In the treated group capping there gives less weight to low-risk profiles. In the controls it gives less to high-risk profiles. Integrating up to five years gives us a gain of 0.26891 years with the cap and 0.27093 without it.</p>
 </section></section><section id="inverse-probability-of-censoring-weighting-ipcw" class="level2" data-number="19.6"><h2 data-number="19.6" class="anchored" data-anchor-id="inverse-probability-of-censoring-weighting-ipcw">
 <span class="header-section-number">19.6</span> Inverse Probability of Censoring Weighting (IPCW)</h2>
 <p>If censoring is informative, for example if sicker patients drop out earlier, treating censoring as random is biased. IPCW weights observations by the inverse probability of remaining uncensored, conditional on covariates. The weights belong to a target. For the risk by a horizon <span class="math inline">\(\tau\)</span>, write <span class="math inline">\(\tilde T_i\)</span> for the observed time, <span class="math inline">\(\delta_i\)</span> for the event indicator and <span class="math inline">\(G(t\mid X)=P(C&gt;t\mid X)\)</span> for censoring survival. Include treatment in <span class="math inline">\(X\)</span> when it predicts censoring. Assume conditional independent censoring. Since events win ties, an observed event by <span class="math inline">\(\tau\)</span> receives weight <span class="math inline">\(1/G(\tilde T_i^-\mid X_i)\)</span>, where <span class="math inline">\(G(t^-\mid X)=P(C\ge t\mid X)\)</span>. The code counts survivors with <span class="math inline">\(\tilde T_i&gt;\tau\)</span> and gives them weight <span class="math inline">\(1/G(\tau\mid X_i)\)</span>. It gives zero weight to people censored at or before <span class="math inline">\(\tau\)</span>. This choice requires <span class="math inline">\(G(\tau\mid X)&gt;0\)</span>. We use <span class="math inline">\(\tau=5\)</span>. Nobody exits at exactly five years in the CSV.</p>
@@ -831,10 +831,10 @@ p_a\min(1/p_a,c)=\min(1,cp_a).
 <strong>AIPTW</strong> — augmented IPTW (doubly robust); usually the best default, though not unconditionally. It earns that status when the nuisance models are flexible and cross-fitted, treatment and censoring probabilities stay away from zero, and the censoring assumption holds conditional on treatment and covariates. Where positivity is thin it can be less stable than a simpler estimator.</li>
 </ul>
 <p>All three agree, and all three are close to the truth: <span class="math inline">\(-0.106\)</span>, <span class="math inline">\(-0.095\)</span> and <span class="math inline">\(-0.099\)</span> against a true risk difference of <span class="math inline">\(-0.108\)</span>. Treatment cuts the five-year risk of the event by about ten percentage points. The g-formula has the smallest standard error, 0.018 against 0.027 for the other two, because it leans entirely on the Cox model, which is correctly specified here. That is an efficiency gain that comes from an assumption, and AIPTW’s wider interval is the price of not needing it.</p>
-<p>Agreement across these estimates is reassuring. Disagreement is a warning about model specification.</p>
+<p>We get some reassurance if the three estimates are close. Otherwise we need to check the model specifications.</p>
 </section><section id="hazard-ratio-vs-rmst-which-to-report" class="level2" data-number="19.8"><h2 data-number="19.8" class="anchored" data-anchor-id="hazard-ratio-vs-rmst-which-to-report">
 <span class="header-section-number">19.8</span> Hazard ratio vs RMST: which to report?</h2>
-<p>For causal reporting, RMST is often easier to defend than the hazard ratio:</p>
+<p>In practice it’s often easier to justify the RMST difference as a causal effect than the hazard ratio.</p>
 <table class="caption-top table">
 <colgroup>
 <col style="width: 33%">
@@ -1390,435 +1390,420 @@ Uno, Hajime, Brian Claggett, Lu Tian, Eisuke Inoue, Paul Gallo, Toshio Miyata, D
 <span id="cb21-32"><a href="#cb21-32" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(riskRegression)</span>
 <span id="cb21-33"><a href="#cb21-33" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb21-34"><a href="#cb21-34" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-35"><a href="#cb21-35" aria-hidden="true" tabindex="-1"></a>When the outcome is time-to-event, such as death, readmission, job exit, or</span>
-<span id="cb21-36"><a href="#cb21-36" aria-hidden="true" tabindex="-1"></a>machine failure, ordinary regression is not enough. Some observations are</span>
-<span id="cb21-37"><a href="#cb21-37" aria-hidden="true" tabindex="-1"></a>censored. We know the event had not happened by the end of follow-up, but we</span>
-<span id="cb21-38"><a href="#cb21-38" aria-hidden="true" tabindex="-1"></a>do not know the event time. Dropping those observations or treating the</span>
-<span id="cb21-39"><a href="#cb21-39" aria-hidden="true" tabindex="-1"></a>observed follow-up time as the event time creates bias.</span>
-<span id="cb21-40"><a href="#cb21-40" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-41"><a href="#cb21-41" aria-hidden="true" tabindex="-1"></a>I cover:</span>
-<span id="cb21-42"><a href="#cb21-42" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-43"><a href="#cb21-43" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>Cox proportional hazards models with covariate adjustment.</span>
-<span id="cb21-44"><a href="#cb21-44" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>Inverse probability of censoring weighting (IPCW).</span>
-<span id="cb21-45"><a href="#cb21-45" aria-hidden="true" tabindex="-1"></a><span class="ss">3. </span>Restricted mean survival time (RMST) differences <span class="co">[</span><span class="ot">@uno-2014-rmst</span><span class="co">]</span>.</span>
-<span id="cb21-46"><a href="#cb21-46" aria-hidden="true" tabindex="-1"></a><span class="ss">4. </span>Doubly robust survival estimators in <span class="in">`riskRegression`</span>.</span>
-<span id="cb21-47"><a href="#cb21-47" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-48"><a href="#cb21-48" aria-hidden="true" tabindex="-1"></a><span class="fu">## The challenge of censored outcomes</span></span>
+<span id="cb21-35"><a href="#cb21-35" aria-hidden="true" tabindex="-1"></a>Suppose we are interested in the length of time between two hospital admissions. At the end of the study some patients haven’t been readmitted. For these patients we only know that the time to readmission is longer than the time we followed them. In other words, the observations are censored. If we use the follow-up time as the time to readmission or just leave these patients out we can get a biased estimate. We have the same problem with time to death, job exit and machine failure.</span>
+<span id="cb21-36"><a href="#cb21-36" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-37"><a href="#cb21-37" aria-hidden="true" tabindex="-1"></a>I cover:</span>
+<span id="cb21-38"><a href="#cb21-38" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-39"><a href="#cb21-39" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>Cox proportional hazards models with covariate adjustment.</span>
+<span id="cb21-40"><a href="#cb21-40" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>Inverse probability of censoring weighting (IPCW).</span>
+<span id="cb21-41"><a href="#cb21-41" aria-hidden="true" tabindex="-1"></a><span class="ss">3. </span>Restricted mean survival time (RMST) differences <span class="co">[</span><span class="ot">@uno-2014-rmst</span><span class="co">]</span>.</span>
+<span id="cb21-42"><a href="#cb21-42" aria-hidden="true" tabindex="-1"></a><span class="ss">4. </span>Doubly robust survival estimators in <span class="in">`riskRegression`</span>.</span>
+<span id="cb21-43"><a href="#cb21-43" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-44"><a href="#cb21-44" aria-hidden="true" tabindex="-1"></a><span class="fu">## The challenge of censored outcomes</span></span>
+<span id="cb21-45"><a href="#cb21-45" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-46"><a href="#cb21-46" aria-hidden="true" tabindex="-1"></a>Censoring means we observe $\min(T_i, C_i)$ and $\delta_i = \mathbb{1}<span class="sc">\{</span>T_i \le C_i<span class="sc">\}</span>$,</span>
+<span id="cb21-47"><a href="#cb21-47" aria-hidden="true" tabindex="-1"></a>where $T_i$ is the event time and $C_i$ is the censoring time. The</span>
+<span id="cb21-48"><a href="#cb21-48" aria-hidden="true" tabindex="-1"></a>main quantity of interest is the survival function</span>
 <span id="cb21-49"><a href="#cb21-49" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-50"><a href="#cb21-50" aria-hidden="true" tabindex="-1"></a>Censoring means we observe $\min(T_i, C_i)$ and $\delta_i = \mathbb{1}<span class="sc">\{</span>T_i \le C_i<span class="sc">\}</span>$,</span>
-<span id="cb21-51"><a href="#cb21-51" aria-hidden="true" tabindex="-1"></a>where $T_i$ is the event time and $C_i$ is the censoring time. The</span>
-<span id="cb21-52"><a href="#cb21-52" aria-hidden="true" tabindex="-1"></a>main quantity of interest is the survival function</span>
+<span id="cb21-50"><a href="#cb21-50" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb21-51"><a href="#cb21-51" aria-hidden="true" tabindex="-1"></a>S(t) = P(T &gt; t)</span>
+<span id="cb21-52"><a href="#cb21-52" aria-hidden="true" tabindex="-1"></a>$$ {#eq-survival-causal-1}</span>
 <span id="cb21-53"><a href="#cb21-53" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-54"><a href="#cb21-54" aria-hidden="true" tabindex="-1"></a>$$</span>
-<span id="cb21-55"><a href="#cb21-55" aria-hidden="true" tabindex="-1"></a>S(t) = P(T &gt; t)</span>
-<span id="cb21-56"><a href="#cb21-56" aria-hidden="true" tabindex="-1"></a>$$ {#eq-survival-causal-1}</span>
-<span id="cb21-57"><a href="#cb21-57" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-58"><a href="#cb21-58" aria-hidden="true" tabindex="-1"></a>the probability of surviving past time $t$. Treatment effects are usually</span>
-<span id="cb21-59"><a href="#cb21-59" aria-hidden="true" tabindex="-1"></a>reported as:</span>
-<span id="cb21-60"><a href="#cb21-60" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-61"><a href="#cb21-61" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Hazard ratio (HR)**: $HR = h_1(t) / h_0(t)$ (the ratio of hazards</span>
-<span id="cb21-62"><a href="#cb21-62" aria-hidden="true" tabindex="-1"></a>  under treatment vs control). Easy to estimate but hard to interpret</span>
-<span id="cb21-63"><a href="#cb21-63" aria-hidden="true" tabindex="-1"></a>  causally <span class="co">[</span><span class="ot">@hernan-2010-hazards</span><span class="co">]</span>.</span>
-<span id="cb21-64"><a href="#cb21-64" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Restricted mean survival difference (RMST)**: $\int_0^\tau <span class="co">[</span><span class="ot">S_1(t) - S_0(t)</span><span class="co">]</span> dt$</span>
-<span id="cb21-65"><a href="#cb21-65" aria-hidden="true" tabindex="-1"></a>  — the difference in mean survival up to time $\tau$. Causally</span>
-<span id="cb21-66"><a href="#cb21-66" aria-hidden="true" tabindex="-1"></a>  interpretable as a "years gained" quantity.</span>
-<span id="cb21-67"><a href="#cb21-67" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Survival probability difference**: $S_1(t) - S_0(t)$ at a specified</span>
-<span id="cb21-68"><a href="#cb21-68" aria-hidden="true" tabindex="-1"></a>  time. Reports a direct probability difference.</span>
-<span id="cb21-69"><a href="#cb21-69" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-70"><a href="#cb21-70" aria-hidden="true" tabindex="-1"></a><span class="fu">## Setup: simulated survival data</span></span>
-<span id="cb21-71"><a href="#cb21-71" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-72"><a href="#cb21-72" aria-hidden="true" tabindex="-1"></a>The data are simulated once and shared with the Julia companion, so both books</span>
-<span id="cb21-73"><a href="#cb21-73" aria-hidden="true" tabindex="-1"></a>report the same numbers. The generator is <span class="in">`data/gen_survival.R`</span>.</span>
-<span id="cb21-74"><a href="#cb21-74" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-75"><a href="#cb21-75" aria-hidden="true" tabindex="-1"></a>We draw $n = 1500$ people with $\text{age} \sim N(60, 10^2)$ and</span>
-<span id="cb21-76"><a href="#cb21-76" aria-hidden="true" tabindex="-1"></a>$\text{sex} \sim \text{Bernoulli}(0.5)$. Treatment is</span>
-<span id="cb21-77"><a href="#cb21-77" aria-hidden="true" tabindex="-1"></a>$\text{trt} \sim \text{Bernoulli}(\Lambda(-1.0 + 0.03(\text{age}-60) + 0.4\,\text{sex}))$,</span>
-<span id="cb21-78"><a href="#cb21-78" aria-hidden="true" tabindex="-1"></a>so older people and one sex are more likely to be treated. Event times follow a</span>
-<span id="cb21-79"><a href="#cb21-79" aria-hidden="true" tabindex="-1"></a>Weibull proportional-hazards model with shape $k=1.4$ and inverse time scale</span>
-<span id="cb21-80"><a href="#cb21-80" aria-hidden="true" tabindex="-1"></a>$\lambda_0=0.11$ per year (baseline scale $1/\lambda_0$ years),</span>
-<span id="cb21-81"><a href="#cb21-81" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-82"><a href="#cb21-82" aria-hidden="true" tabindex="-1"></a>$$</span>
-<span id="cb21-83"><a href="#cb21-83" aria-hidden="true" tabindex="-1"></a>S(t \mid X) = \exp<span class="sc">\!</span>\bigl(-(\lambda_0 t)^k e^{\eta}\bigr), \qquad</span>
-<span id="cb21-84"><a href="#cb21-84" aria-hidden="true" tabindex="-1"></a>\eta = -0.4\,\text{trt} + 0.03(\text{age}-60) + 0.3\,\text{sex},</span>
-<span id="cb21-85"><a href="#cb21-85" aria-hidden="true" tabindex="-1"></a>$$ {#eq-survival-causal-4}</span>
-<span id="cb21-86"><a href="#cb21-86" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-87"><a href="#cb21-87" aria-hidden="true" tabindex="-1"></a>so the true log hazard ratio for treatment is $-0.4$ and the true hazard ratio</span>
-<span id="cb21-88"><a href="#cb21-88" aria-hidden="true" tabindex="-1"></a>is $e^{-0.4} = 0.670$. Censoring is exponential dropout with mean 40 years,</span>
-<span id="cb21-89"><a href="#cb21-89" aria-hidden="true" tabindex="-1"></a>capped by administrative end of follow-up at 12 years, and we observe</span>
-<span id="cb21-90"><a href="#cb21-90" aria-hidden="true" tabindex="-1"></a>$\min(T, C)$ with an event indicator.</span>
-<span id="cb21-91"><a href="#cb21-91" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-92"><a href="#cb21-92" aria-hidden="true" tabindex="-1"></a>Because the model is fully specified, the other estimands follow by</span>
-<span id="cb21-93"><a href="#cb21-93" aria-hidden="true" tabindex="-1"></a>integration. Over the population distribution of age and sex, the true</span>
-<span id="cb21-94"><a href="#cb21-94" aria-hidden="true" tabindex="-1"></a>five-year risk is 0.295 under treatment and 0.403 under control, a **risk</span>
-<span id="cb21-95"><a href="#cb21-95" aria-hidden="true" tabindex="-1"></a>difference of $-0.108$**, and the true restricted mean survival to five years</span>
-<span id="cb21-96"><a href="#cb21-96" aria-hidden="true" tabindex="-1"></a>is 4.341 years under treatment against 4.070 under control, an **RMST</span>
-<span id="cb21-97"><a href="#cb21-97" aria-hidden="true" tabindex="-1"></a>difference of 0.271 years**. Note that treatment is confounded in the direction</span>
-<span id="cb21-98"><a href="#cb21-98" aria-hidden="true" tabindex="-1"></a>that hides its benefit: age raises both the chance of treatment and the hazard,</span>
-<span id="cb21-99"><a href="#cb21-99" aria-hidden="true" tabindex="-1"></a>so the treated are sicker at baseline.</span>
-<span id="cb21-100"><a href="#cb21-100" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-103"><a href="#cb21-103" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb21-104"><a href="#cb21-104" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: dgp</span></span>
-<span id="cb21-105"><a href="#cb21-105" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
-<span id="cb21-106"><a href="#cb21-106" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-107"><a href="#cb21-107" aria-hidden="true" tabindex="-1"></a>df <span class="ot">&lt;-</span> <span class="fu">read_csv</span>(<span class="st">"data/survival_sim.csv"</span>, <span class="at">show_col_types =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb21-108"><a href="#cb21-108" aria-hidden="true" tabindex="-1"></a>n <span class="ot">&lt;-</span> <span class="fu">nrow</span>(df)</span>
-<span id="cb21-109"><a href="#cb21-109" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"n = %d, events = %d (%.1f%%), censored = %d</span><span class="sc">\n</span><span class="st">"</span>,</span>
-<span id="cb21-110"><a href="#cb21-110" aria-hidden="true" tabindex="-1"></a>            n, <span class="fu">sum</span>(df<span class="sc">$</span>event), <span class="dv">100</span> <span class="sc">*</span> <span class="fu">mean</span>(df<span class="sc">$</span>event), <span class="fu">sum</span>(<span class="dv">1</span> <span class="sc">-</span> df<span class="sc">$</span>event)))</span>
-<span id="cb21-111"><a href="#cb21-111" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb21-54"><a href="#cb21-54" aria-hidden="true" tabindex="-1"></a>the probability of surviving past time $t$. Treatment effects are usually</span>
+<span id="cb21-55"><a href="#cb21-55" aria-hidden="true" tabindex="-1"></a>reported as:</span>
+<span id="cb21-56"><a href="#cb21-56" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-57"><a href="#cb21-57" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Hazard ratio (HR)**: $HR = h_1(t) / h_0(t)$ (the ratio of hazards</span>
+<span id="cb21-58"><a href="#cb21-58" aria-hidden="true" tabindex="-1"></a>  under treatment vs control). Easy to estimate but hard to interpret</span>
+<span id="cb21-59"><a href="#cb21-59" aria-hidden="true" tabindex="-1"></a>  causally <span class="co">[</span><span class="ot">@hernan-2010-hazards</span><span class="co">]</span>.</span>
+<span id="cb21-60"><a href="#cb21-60" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Restricted mean survival difference (RMST)**: $\int_0^\tau <span class="co">[</span><span class="ot">S_1(t) - S_0(t)</span><span class="co">]</span> dt$</span>
+<span id="cb21-61"><a href="#cb21-61" aria-hidden="true" tabindex="-1"></a>  — the difference in mean survival up to time $\tau$. Causally</span>
+<span id="cb21-62"><a href="#cb21-62" aria-hidden="true" tabindex="-1"></a>  interpretable as a "years gained" quantity.</span>
+<span id="cb21-63"><a href="#cb21-63" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Survival probability difference**: $S_1(t) - S_0(t)$ at a specified</span>
+<span id="cb21-64"><a href="#cb21-64" aria-hidden="true" tabindex="-1"></a>  time. Reports a direct probability difference.</span>
+<span id="cb21-65"><a href="#cb21-65" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-66"><a href="#cb21-66" aria-hidden="true" tabindex="-1"></a><span class="fu">## Setup: simulated survival data</span></span>
+<span id="cb21-67"><a href="#cb21-67" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-68"><a href="#cb21-68" aria-hidden="true" tabindex="-1"></a>The data are simulated once and shared with the Julia companion, so both books</span>
+<span id="cb21-69"><a href="#cb21-69" aria-hidden="true" tabindex="-1"></a>report the same numbers. The generator is <span class="in">`data/gen_survival.R`</span>.</span>
+<span id="cb21-70"><a href="#cb21-70" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-71"><a href="#cb21-71" aria-hidden="true" tabindex="-1"></a>We draw $n = 1500$ people with $\text{age} \sim N(60, 10^2)$ and</span>
+<span id="cb21-72"><a href="#cb21-72" aria-hidden="true" tabindex="-1"></a>$\text{sex} \sim \text{Bernoulli}(0.5)$. Treatment is</span>
+<span id="cb21-73"><a href="#cb21-73" aria-hidden="true" tabindex="-1"></a>$\text{trt} \sim \text{Bernoulli}(\Lambda(-1.0 + 0.03(\text{age}-60) + 0.4\,\text{sex}))$,</span>
+<span id="cb21-74"><a href="#cb21-74" aria-hidden="true" tabindex="-1"></a>so older people and one sex are more likely to be treated. Event times follow a</span>
+<span id="cb21-75"><a href="#cb21-75" aria-hidden="true" tabindex="-1"></a>Weibull proportional-hazards model with shape $k=1.4$ and inverse time scale</span>
+<span id="cb21-76"><a href="#cb21-76" aria-hidden="true" tabindex="-1"></a>$\lambda_0=0.11$ per year (baseline scale $1/\lambda_0$ years),</span>
+<span id="cb21-77"><a href="#cb21-77" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-78"><a href="#cb21-78" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb21-79"><a href="#cb21-79" aria-hidden="true" tabindex="-1"></a>S(t \mid X) = \exp<span class="sc">\!</span>\bigl(-(\lambda_0 t)^k e^{\eta}\bigr), \qquad</span>
+<span id="cb21-80"><a href="#cb21-80" aria-hidden="true" tabindex="-1"></a>\eta = -0.4\,\text{trt} + 0.03(\text{age}-60) + 0.3\,\text{sex},</span>
+<span id="cb21-81"><a href="#cb21-81" aria-hidden="true" tabindex="-1"></a>$$ {#eq-survival-causal-4}</span>
+<span id="cb21-82"><a href="#cb21-82" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-83"><a href="#cb21-83" aria-hidden="true" tabindex="-1"></a>so the true log hazard ratio for treatment is $-0.4$ and the true hazard ratio</span>
+<span id="cb21-84"><a href="#cb21-84" aria-hidden="true" tabindex="-1"></a>is $e^{-0.4} = 0.670$. Censoring is exponential dropout with mean 40 years,</span>
+<span id="cb21-85"><a href="#cb21-85" aria-hidden="true" tabindex="-1"></a>capped by administrative end of follow-up at 12 years, and we observe</span>
+<span id="cb21-86"><a href="#cb21-86" aria-hidden="true" tabindex="-1"></a>$\min(T, C)$ with an event indicator.</span>
+<span id="cb21-87"><a href="#cb21-87" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-88"><a href="#cb21-88" aria-hidden="true" tabindex="-1"></a>Because the model is fully specified, the other estimands follow by</span>
+<span id="cb21-89"><a href="#cb21-89" aria-hidden="true" tabindex="-1"></a>integration. Over the population distribution of age and sex, the true</span>
+<span id="cb21-90"><a href="#cb21-90" aria-hidden="true" tabindex="-1"></a>five-year risk is 0.295 under treatment and 0.403 under control, a **risk</span>
+<span id="cb21-91"><a href="#cb21-91" aria-hidden="true" tabindex="-1"></a>difference of $-0.108$**, and the true restricted mean survival to five years</span>
+<span id="cb21-92"><a href="#cb21-92" aria-hidden="true" tabindex="-1"></a>is 4.341 years under treatment against 4.070 under control, an **RMST</span>
+<span id="cb21-93"><a href="#cb21-93" aria-hidden="true" tabindex="-1"></a>difference of 0.271 years**. Note that treatment is confounded in the direction</span>
+<span id="cb21-94"><a href="#cb21-94" aria-hidden="true" tabindex="-1"></a>that hides its benefit: age raises both the chance of treatment and the hazard,</span>
+<span id="cb21-95"><a href="#cb21-95" aria-hidden="true" tabindex="-1"></a>so the treated are sicker at baseline.</span>
+<span id="cb21-96"><a href="#cb21-96" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-99"><a href="#cb21-99" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb21-100"><a href="#cb21-100" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: dgp</span></span>
+<span id="cb21-101"><a href="#cb21-101" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb21-102"><a href="#cb21-102" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-103"><a href="#cb21-103" aria-hidden="true" tabindex="-1"></a>df <span class="ot">&lt;-</span> <span class="fu">read_csv</span>(<span class="st">"data/survival_sim.csv"</span>, <span class="at">show_col_types =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb21-104"><a href="#cb21-104" aria-hidden="true" tabindex="-1"></a>n <span class="ot">&lt;-</span> <span class="fu">nrow</span>(df)</span>
+<span id="cb21-105"><a href="#cb21-105" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"n = %d, events = %d (%.1f%%), censored = %d</span><span class="sc">\n</span><span class="st">"</span>,</span>
+<span id="cb21-106"><a href="#cb21-106" aria-hidden="true" tabindex="-1"></a>            n, <span class="fu">sum</span>(df<span class="sc">$</span>event), <span class="dv">100</span> <span class="sc">*</span> <span class="fu">mean</span>(df<span class="sc">$</span>event), <span class="fu">sum</span>(<span class="dv">1</span> <span class="sc">-</span> df<span class="sc">$</span>event)))</span>
+<span id="cb21-107"><a href="#cb21-107" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb21-108"><a href="#cb21-108" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-109"><a href="#cb21-109" aria-hidden="true" tabindex="-1"></a>Of the 1,500 people, 1,010 have an observed event (67.3%) and 490 are censored.</span>
+<span id="cb21-110"><a href="#cb21-110" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-111"><a href="#cb21-111" aria-hidden="true" tabindex="-1"></a><span class="fu">## Kaplan-Meier survival curves</span></span>
 <span id="cb21-112"><a href="#cb21-112" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-113"><a href="#cb21-113" aria-hidden="true" tabindex="-1"></a>Of the 1,500 people, 1,010 have an observed event (67.3%) and 490 are censored.</span>
-<span id="cb21-114"><a href="#cb21-114" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-115"><a href="#cb21-115" aria-hidden="true" tabindex="-1"></a><span class="fu">## Kaplan-Meier survival curves</span></span>
-<span id="cb21-116"><a href="#cb21-116" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-117"><a href="#cb21-117" aria-hidden="true" tabindex="-1"></a>At each distinct event time $u$, let $r_u$ count everyone still under</span>
-<span id="cb21-118"><a href="#cb21-118" aria-hidden="true" tabindex="-1"></a>observation just before $u$ and let $d_u$ count the events there. We estimate</span>
+<span id="cb21-113"><a href="#cb21-113" aria-hidden="true" tabindex="-1"></a>At each distinct event time $u$, let $r_u$ count everyone still under</span>
+<span id="cb21-114"><a href="#cb21-114" aria-hidden="true" tabindex="-1"></a>observation just before $u$ and let $d_u$ count the events there. We estimate</span>
+<span id="cb21-115"><a href="#cb21-115" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-116"><a href="#cb21-116" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb21-117"><a href="#cb21-117" aria-hidden="true" tabindex="-1"></a>\widehat S(t)=\prod_{u\le t}\left(1-\frac{d_u}{r_u}\right).</span>
+<span id="cb21-118"><a href="#cb21-118" aria-hidden="true" tabindex="-1"></a>$$</span>
 <span id="cb21-119"><a href="#cb21-119" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-120"><a href="#cb21-120" aria-hidden="true" tabindex="-1"></a>$$</span>
-<span id="cb21-121"><a href="#cb21-121" aria-hidden="true" tabindex="-1"></a>\widehat S(t)=\prod_{u\le t}\left(1-\frac{d_u}{r_u}\right).</span>
-<span id="cb21-122"><a href="#cb21-122" aria-hidden="true" tabindex="-1"></a>$$</span>
-<span id="cb21-123"><a href="#cb21-123" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-124"><a href="#cb21-124" aria-hidden="true" tabindex="-1"></a>We count tied events together. A person who withdraws at $u$ remains in</span>
-<span id="cb21-125"><a href="#cb21-125" aria-hidden="true" tabindex="-1"></a>$r_u$ and leaves before the next risk set. With weights we use sums of</span>
-<span id="cb21-126"><a href="#cb21-126" aria-hidden="true" tabindex="-1"></a>weights for both counts. In this simulation dropout is independent of the</span>
-<span id="cb21-127"><a href="#cb21-127" aria-hidden="true" tabindex="-1"></a>event time, treatment and covariates. This independence also holds within</span>
-<span id="cb21-128"><a href="#cb21-128" aria-hidden="true" tabindex="-1"></a>each arm after treatment weighting. In other settings, independence given</span>
-<span id="cb21-129"><a href="#cb21-129" aria-hidden="true" tabindex="-1"></a>covariates alone need not justify pooling the risk sets.</span>
-<span id="cb21-130"><a href="#cb21-130" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-133"><a href="#cb21-133" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb21-134"><a href="#cb21-134" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: km</span></span>
-<span id="cb21-135"><a href="#cb21-135" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
-<span id="cb21-136"><a href="#cb21-136" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-cap: "Kaplan-Meier survival curves by treatment arm. Treatment shifts the survival curve upward, but the gap reflects both the causal effect AND any baseline imbalance in age/sex."</span></span>
-<span id="cb21-137"><a href="#cb21-137" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-width: 8</span></span>
-<span id="cb21-138"><a href="#cb21-138" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-height: 5</span></span>
-<span id="cb21-139"><a href="#cb21-139" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-140"><a href="#cb21-140" aria-hidden="true" tabindex="-1"></a>km_fit <span class="ot">&lt;-</span> <span class="fu">survfit</span>(<span class="fu">Surv</span>(time, event) <span class="sc">~</span> trt, <span class="at">data =</span> df)</span>
-<span id="cb21-141"><a href="#cb21-141" aria-hidden="true" tabindex="-1"></a><span class="fu">ggsurvplot</span>(km_fit, <span class="at">data =</span> df,</span>
-<span id="cb21-142"><a href="#cb21-142" aria-hidden="true" tabindex="-1"></a>           <span class="at">pval =</span> <span class="cn">TRUE</span>,</span>
-<span id="cb21-143"><a href="#cb21-143" aria-hidden="true" tabindex="-1"></a>           <span class="at">risk.table =</span> <span class="cn">TRUE</span>,</span>
-<span id="cb21-144"><a href="#cb21-144" aria-hidden="true" tabindex="-1"></a>           <span class="at">xlab =</span> <span class="st">"Time (years)"</span>,</span>
-<span id="cb21-145"><a href="#cb21-145" aria-hidden="true" tabindex="-1"></a>           <span class="at">legend.labs =</span> <span class="fu">c</span>(<span class="st">"Control"</span>, <span class="st">"Treatment"</span>))</span>
-<span id="cb21-146"><a href="#cb21-146" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb21-120"><a href="#cb21-120" aria-hidden="true" tabindex="-1"></a>We count tied events together. A person who withdraws at $u$ remains in</span>
+<span id="cb21-121"><a href="#cb21-121" aria-hidden="true" tabindex="-1"></a>$r_u$ and leaves before the next risk set. With weights we use sums of</span>
+<span id="cb21-122"><a href="#cb21-122" aria-hidden="true" tabindex="-1"></a>weights for both counts. In this simulation dropout is independent of the</span>
+<span id="cb21-123"><a href="#cb21-123" aria-hidden="true" tabindex="-1"></a>event time, treatment and covariates. This independence also holds within</span>
+<span id="cb21-124"><a href="#cb21-124" aria-hidden="true" tabindex="-1"></a>each arm after treatment weighting. In other settings, independence given</span>
+<span id="cb21-125"><a href="#cb21-125" aria-hidden="true" tabindex="-1"></a>covariates alone need not justify pooling the risk sets.</span>
+<span id="cb21-126"><a href="#cb21-126" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-129"><a href="#cb21-129" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb21-130"><a href="#cb21-130" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: km</span></span>
+<span id="cb21-131"><a href="#cb21-131" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb21-132"><a href="#cb21-132" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-cap: "Kaplan-Meier survival curves by treatment arm. Treatment shifts the survival curve upward, but the gap reflects both the causal effect AND any baseline imbalance in age/sex."</span></span>
+<span id="cb21-133"><a href="#cb21-133" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-width: 8</span></span>
+<span id="cb21-134"><a href="#cb21-134" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-height: 5</span></span>
+<span id="cb21-135"><a href="#cb21-135" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-136"><a href="#cb21-136" aria-hidden="true" tabindex="-1"></a>km_fit <span class="ot">&lt;-</span> <span class="fu">survfit</span>(<span class="fu">Surv</span>(time, event) <span class="sc">~</span> trt, <span class="at">data =</span> df)</span>
+<span id="cb21-137"><a href="#cb21-137" aria-hidden="true" tabindex="-1"></a><span class="fu">ggsurvplot</span>(km_fit, <span class="at">data =</span> df,</span>
+<span id="cb21-138"><a href="#cb21-138" aria-hidden="true" tabindex="-1"></a>           <span class="at">pval =</span> <span class="cn">TRUE</span>,</span>
+<span id="cb21-139"><a href="#cb21-139" aria-hidden="true" tabindex="-1"></a>           <span class="at">risk.table =</span> <span class="cn">TRUE</span>,</span>
+<span id="cb21-140"><a href="#cb21-140" aria-hidden="true" tabindex="-1"></a>           <span class="at">xlab =</span> <span class="st">"Time (years)"</span>,</span>
+<span id="cb21-141"><a href="#cb21-141" aria-hidden="true" tabindex="-1"></a>           <span class="at">legend.labs =</span> <span class="fu">c</span>(<span class="st">"Control"</span>, <span class="st">"Treatment"</span>))</span>
+<span id="cb21-142"><a href="#cb21-142" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb21-143"><a href="#cb21-143" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-144"><a href="#cb21-144" aria-hidden="true" tabindex="-1"></a>The KM curves are descriptive. Since treatment depends on the baseline covariates here, we can’t interpret the difference as a causal effect.</span>
+<span id="cb21-145"><a href="#cb21-145" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-146"><a href="#cb21-146" aria-hidden="true" tabindex="-1"></a><span class="fu">## Cox proportional hazards with adjustment</span></span>
 <span id="cb21-147"><a href="#cb21-147" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-148"><a href="#cb21-148" aria-hidden="true" tabindex="-1"></a>The KM curve is descriptive. It is not enough for causal inference here</span>
-<span id="cb21-149"><a href="#cb21-149" aria-hidden="true" tabindex="-1"></a>because treatment is related to baseline covariates.</span>
-<span id="cb21-150"><a href="#cb21-150" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-151"><a href="#cb21-151" aria-hidden="true" tabindex="-1"></a><span class="fu">## Cox proportional hazards with adjustment</span></span>
-<span id="cb21-152"><a href="#cb21-152" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-153"><a href="#cb21-153" aria-hidden="true" tabindex="-1"></a>We fit a Cox model with treatment, age and sex in the linear predictor</span>
-<span id="cb21-154"><a href="#cb21-154" aria-hidden="true" tabindex="-1"></a>$\eta_i$. The hazard at time $t$ is $h_0(t)\exp(\eta_i)$. With one failure</span>
-<span id="cb21-155"><a href="#cb21-155" aria-hidden="true" tabindex="-1"></a>at a time, the partial likelihood contribution for person $i$ is</span>
-<span id="cb21-156"><a href="#cb21-156" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-157"><a href="#cb21-157" aria-hidden="true" tabindex="-1"></a>$$</span>
-<span id="cb21-158"><a href="#cb21-158" aria-hidden="true" tabindex="-1"></a>\frac{\exp(\eta_i)}{\sum_{j\in R(t)}\exp(\eta_j)}.</span>
-<span id="cb21-159"><a href="#cb21-159" aria-hidden="true" tabindex="-1"></a>$$</span>
-<span id="cb21-160"><a href="#cb21-160" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-161"><a href="#cb21-161" aria-hidden="true" tabindex="-1"></a>Here $R(t)$ includes everyone still at risk just before $t$. The common</span>
-<span id="cb21-162"><a href="#cb21-162" aria-hidden="true" tabindex="-1"></a>baseline hazard cancels. With $m$ failures at one time, write $R$ for</span>
-<span id="cb21-163"><a href="#cb21-163" aria-hidden="true" tabindex="-1"></a>the denominator and $F$ for the sum of the failing subjects' weights</span>
-<span id="cb21-164"><a href="#cb21-164" aria-hidden="true" tabindex="-1"></a>$\exp(\eta_i)$. Efron's method uses the $m$ denominators</span>
-<span id="cb21-165"><a href="#cb21-165" aria-hidden="true" tabindex="-1"></a>$R-kF/m$ for $k=0,\ldots,m-1$. Anyone withdrawing at this time stays</span>
-<span id="cb21-166"><a href="#cb21-166" aria-hidden="true" tabindex="-1"></a>in $R$ and contributes nothing to $F$.</span>
-<span id="cb21-167"><a href="#cb21-167" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-170"><a href="#cb21-170" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb21-171"><a href="#cb21-171" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: cox</span></span>
-<span id="cb21-172"><a href="#cb21-172" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
-<span id="cb21-173"><a href="#cb21-173" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-174"><a href="#cb21-174" aria-hidden="true" tabindex="-1"></a>cox_fit <span class="ot">&lt;-</span> <span class="fu">coxph</span>(<span class="fu">Surv</span>(time, event) <span class="sc">~</span> trt <span class="sc">+</span> age <span class="sc">+</span> sex, <span class="at">data =</span> df, <span class="at">ties =</span> <span class="st">"efron"</span>)</span>
-<span id="cb21-175"><a href="#cb21-175" aria-hidden="true" tabindex="-1"></a><span class="fu">tidy</span>(cox_fit, <span class="at">exp =</span> <span class="cn">TRUE</span>, <span class="at">conf.int =</span> <span class="cn">TRUE</span>) <span class="sc">|&gt;</span></span>
-<span id="cb21-176"><a href="#cb21-176" aria-hidden="true" tabindex="-1"></a>  knitr<span class="sc">::</span><span class="fu">kable</span>(<span class="at">digits =</span> <span class="dv">3</span>,</span>
-<span id="cb21-177"><a href="#cb21-177" aria-hidden="true" tabindex="-1"></a>               <span class="at">caption =</span> <span class="st">"Cox PH regression coefficients (exponentiated = hazard ratios)"</span>)</span>
-<span id="cb21-178"><a href="#cb21-178" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb21-179"><a href="#cb21-179" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-180"><a href="#cb21-180" aria-hidden="true" tabindex="-1"></a>The estimated treatment hazard ratio is 0.669 with a 95% interval of</span>
-<span id="cb21-181"><a href="#cb21-181" aria-hidden="true" tabindex="-1"></a>$<span class="co">[</span><span class="ot">0.582,0.770</span><span class="co">]</span>$. The generating model gives $e^{-0.4}=0.670$ at any positive</span>
-<span id="cb21-182"><a href="#cb21-182" aria-hidden="true" tabindex="-1"></a>time, holding age and sex fixed. The hazard ratios for one additional year</span>
-<span id="cb21-183"><a href="#cb21-183" aria-hidden="true" tabindex="-1"></a>of age and for sex coded one versus zero are 1.035 and 1.347. Their</span>
-<span id="cb21-184"><a href="#cb21-184" aria-hidden="true" tabindex="-1"></a>generating values are $e^{0.03}=1.030$ and $e^{0.3}=1.350$.</span>
-<span id="cb21-185"><a href="#cb21-185" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-186"><a href="#cb21-186" aria-hidden="true" tabindex="-1"></a>The unrounded generator satisfies proportional hazards. Rounding the</span>
-<span id="cb21-187"><a href="#cb21-187" aria-hidden="true" tabindex="-1"></a>recorded times to four decimals created four pairs of tied failures.</span>
-<span id="cb21-188"><a href="#cb21-188" aria-hidden="true" tabindex="-1"></a>The treatment hazard ratio is 0.669373 with Efron's method and 0.669366</span>
-<span id="cb21-189"><a href="#cb21-189" aria-hidden="true" tabindex="-1"></a>with Breslow's method, which uses $R$ for every denominator. Using the</span>
-<span id="cb21-190"><a href="#cb21-190" aria-hidden="true" tabindex="-1"></a>original times and ages gives 0.669368.</span>
-<span id="cb21-191"><a href="#cb21-191" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-192"><a href="#cb21-192" aria-hidden="true" tabindex="-1"></a><span class="fu">### The interpretation problem with hazard ratios</span></span>
-<span id="cb21-193"><a href="#cb21-193" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-194"><a href="#cb21-194" aria-hidden="true" tabindex="-1"></a>The fitted treatment coefficient compares instantaneous event rates at</span>
-<span id="cb21-195"><a href="#cb21-195" aria-hidden="true" tabindex="-1"></a>the same age and sex. If we average over these covariates, each profile's</span>
-<span id="cb21-196"><a href="#cb21-196" aria-hidden="true" tabindex="-1"></a>weight at time $t$ is its share among those who survived to $t$. Treatment</span>
-<span id="cb21-197"><a href="#cb21-197" aria-hidden="true" tabindex="-1"></a>can change these shares even when both arms start with the same baseline</span>
-<span id="cb21-198"><a href="#cb21-198" aria-hidden="true" tabindex="-1"></a>distribution. The marginal hazard ratio can therefore change over time.</span>
-<span id="cb21-199"><a href="#cb21-199" aria-hidden="true" tabindex="-1"></a>We also report the difference in mean survival up to a fixed horizon.</span>
+<span id="cb21-148"><a href="#cb21-148" aria-hidden="true" tabindex="-1"></a>We fit a Cox model with treatment, age and sex in the linear predictor</span>
+<span id="cb21-149"><a href="#cb21-149" aria-hidden="true" tabindex="-1"></a>$\eta_i$. The hazard at time $t$ is $h_0(t)\exp(\eta_i)$. With one failure</span>
+<span id="cb21-150"><a href="#cb21-150" aria-hidden="true" tabindex="-1"></a>at a time, the partial likelihood contribution for person $i$ is</span>
+<span id="cb21-151"><a href="#cb21-151" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-152"><a href="#cb21-152" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb21-153"><a href="#cb21-153" aria-hidden="true" tabindex="-1"></a>\frac{\exp(\eta_i)}{\sum_{j\in R(t)}\exp(\eta_j)}.</span>
+<span id="cb21-154"><a href="#cb21-154" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb21-155"><a href="#cb21-155" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-156"><a href="#cb21-156" aria-hidden="true" tabindex="-1"></a>Here $R(t)$ includes everyone still at risk just before $t$. The common</span>
+<span id="cb21-157"><a href="#cb21-157" aria-hidden="true" tabindex="-1"></a>baseline hazard cancels. With $m$ failures at one time, write $R$ for</span>
+<span id="cb21-158"><a href="#cb21-158" aria-hidden="true" tabindex="-1"></a>the denominator and $F$ for the sum of the failing subjects' weights</span>
+<span id="cb21-159"><a href="#cb21-159" aria-hidden="true" tabindex="-1"></a>$\exp(\eta_i)$. Efron's method uses the $m$ denominators</span>
+<span id="cb21-160"><a href="#cb21-160" aria-hidden="true" tabindex="-1"></a>$R-kF/m$ for $k=0,\ldots,m-1$. Anyone withdrawing at this time stays</span>
+<span id="cb21-161"><a href="#cb21-161" aria-hidden="true" tabindex="-1"></a>in $R$ and contributes nothing to $F$.</span>
+<span id="cb21-162"><a href="#cb21-162" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-165"><a href="#cb21-165" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb21-166"><a href="#cb21-166" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: cox</span></span>
+<span id="cb21-167"><a href="#cb21-167" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb21-168"><a href="#cb21-168" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-169"><a href="#cb21-169" aria-hidden="true" tabindex="-1"></a>cox_fit <span class="ot">&lt;-</span> <span class="fu">coxph</span>(<span class="fu">Surv</span>(time, event) <span class="sc">~</span> trt <span class="sc">+</span> age <span class="sc">+</span> sex, <span class="at">data =</span> df, <span class="at">ties =</span> <span class="st">"efron"</span>)</span>
+<span id="cb21-170"><a href="#cb21-170" aria-hidden="true" tabindex="-1"></a><span class="fu">tidy</span>(cox_fit, <span class="at">exp =</span> <span class="cn">TRUE</span>, <span class="at">conf.int =</span> <span class="cn">TRUE</span>) <span class="sc">|&gt;</span></span>
+<span id="cb21-171"><a href="#cb21-171" aria-hidden="true" tabindex="-1"></a>  knitr<span class="sc">::</span><span class="fu">kable</span>(<span class="at">digits =</span> <span class="dv">3</span>,</span>
+<span id="cb21-172"><a href="#cb21-172" aria-hidden="true" tabindex="-1"></a>               <span class="at">caption =</span> <span class="st">"Cox PH regression coefficients (exponentiated = hazard ratios)"</span>)</span>
+<span id="cb21-173"><a href="#cb21-173" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb21-174"><a href="#cb21-174" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-175"><a href="#cb21-175" aria-hidden="true" tabindex="-1"></a>The estimated treatment hazard ratio is 0.669 with a 95% interval of</span>
+<span id="cb21-176"><a href="#cb21-176" aria-hidden="true" tabindex="-1"></a>$<span class="co">[</span><span class="ot">0.582,0.770</span><span class="co">]</span>$. The generating model gives $e^{-0.4}=0.670$ at any positive</span>
+<span id="cb21-177"><a href="#cb21-177" aria-hidden="true" tabindex="-1"></a>time, holding age and sex fixed. The hazard ratios for one additional year</span>
+<span id="cb21-178"><a href="#cb21-178" aria-hidden="true" tabindex="-1"></a>of age and for sex coded one versus zero are 1.035 and 1.347. Their</span>
+<span id="cb21-179"><a href="#cb21-179" aria-hidden="true" tabindex="-1"></a>generating values are $e^{0.03}=1.030$ and $e^{0.3}=1.350$.</span>
+<span id="cb21-180"><a href="#cb21-180" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-181"><a href="#cb21-181" aria-hidden="true" tabindex="-1"></a>The unrounded generator satisfies proportional hazards. Rounding the</span>
+<span id="cb21-182"><a href="#cb21-182" aria-hidden="true" tabindex="-1"></a>recorded times to four decimals created four pairs of tied failures.</span>
+<span id="cb21-183"><a href="#cb21-183" aria-hidden="true" tabindex="-1"></a>The treatment hazard ratio is 0.669373 with Efron's method and 0.669366</span>
+<span id="cb21-184"><a href="#cb21-184" aria-hidden="true" tabindex="-1"></a>with Breslow's method, which uses $R$ for every denominator. Using the</span>
+<span id="cb21-185"><a href="#cb21-185" aria-hidden="true" tabindex="-1"></a>original times and ages gives 0.669368.</span>
+<span id="cb21-186"><a href="#cb21-186" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-187"><a href="#cb21-187" aria-hidden="true" tabindex="-1"></a><span class="fu">### The interpretation problem with hazard ratios</span></span>
+<span id="cb21-188"><a href="#cb21-188" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-189"><a href="#cb21-189" aria-hidden="true" tabindex="-1"></a>The fitted treatment coefficient compares instantaneous event rates at</span>
+<span id="cb21-190"><a href="#cb21-190" aria-hidden="true" tabindex="-1"></a>the same age and sex. If we average over these covariates, each profile's</span>
+<span id="cb21-191"><a href="#cb21-191" aria-hidden="true" tabindex="-1"></a>weight at time $t$ is its share among those who survived to $t$. Treatment</span>
+<span id="cb21-192"><a href="#cb21-192" aria-hidden="true" tabindex="-1"></a>can change these shares even when both arms start with the same baseline</span>
+<span id="cb21-193"><a href="#cb21-193" aria-hidden="true" tabindex="-1"></a>distribution. The marginal hazard ratio can therefore change over time.</span>
+<span id="cb21-194"><a href="#cb21-194" aria-hidden="true" tabindex="-1"></a>We also report the difference in mean survival up to a fixed horizon.</span>
+<span id="cb21-195"><a href="#cb21-195" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-196"><a href="#cb21-196" aria-hidden="true" tabindex="-1"></a><span class="fu">## Restricted Mean Survival Time (RMST)</span></span>
+<span id="cb21-197"><a href="#cb21-197" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-198"><a href="#cb21-198" aria-hidden="true" tabindex="-1"></a>The **restricted mean survival time** is the expected survival time up</span>
+<span id="cb21-199"><a href="#cb21-199" aria-hidden="true" tabindex="-1"></a>to a cutoff $\tau$:</span>
 <span id="cb21-200"><a href="#cb21-200" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-201"><a href="#cb21-201" aria-hidden="true" tabindex="-1"></a><span class="fu">## Restricted Mean Survival Time (RMST)</span></span>
-<span id="cb21-202"><a href="#cb21-202" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-203"><a href="#cb21-203" aria-hidden="true" tabindex="-1"></a>The **restricted mean survival time** is the expected survival time up</span>
-<span id="cb21-204"><a href="#cb21-204" aria-hidden="true" tabindex="-1"></a>to a cutoff $\tau$:</span>
-<span id="cb21-205"><a href="#cb21-205" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-206"><a href="#cb21-206" aria-hidden="true" tabindex="-1"></a>$$</span>
-<span id="cb21-207"><a href="#cb21-207" aria-hidden="true" tabindex="-1"></a>\text{RMST}(\tau) = E<span class="co">[</span><span class="ot">\min(T, \tau)</span><span class="co">]</span> = \int_0^\tau S(t)\, dt.</span>
-<span id="cb21-208"><a href="#cb21-208" aria-hidden="true" tabindex="-1"></a>$$ {#eq-survival-causal-2}</span>
-<span id="cb21-209"><a href="#cb21-209" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-210"><a href="#cb21-210" aria-hidden="true" tabindex="-1"></a>The RMST difference is easier to interpret:</span>
+<span id="cb21-201"><a href="#cb21-201" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb21-202"><a href="#cb21-202" aria-hidden="true" tabindex="-1"></a>\text{RMST}(\tau) = E<span class="co">[</span><span class="ot">\min(T, \tau)</span><span class="co">]</span> = \int_0^\tau S(t)\, dt.</span>
+<span id="cb21-203"><a href="#cb21-203" aria-hidden="true" tabindex="-1"></a>$$ {#eq-survival-causal-2}</span>
+<span id="cb21-204"><a href="#cb21-204" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-205"><a href="#cb21-205" aria-hidden="true" tabindex="-1"></a>The RMST difference is easier to interpret:</span>
+<span id="cb21-206"><a href="#cb21-206" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-207"><a href="#cb21-207" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb21-208"><a href="#cb21-208" aria-hidden="true" tabindex="-1"></a>\Delta_{\text{RMST}}(\tau) = \text{RMST}_1(\tau) - \text{RMST}_0(\tau)</span>
+<span id="cb21-209"><a href="#cb21-209" aria-hidden="true" tabindex="-1"></a>= \int_0^\tau <span class="co">[</span><span class="ot">S_1(t) - S_0(t)</span><span class="co">]</span>\, dt.</span>
+<span id="cb21-210"><a href="#cb21-210" aria-hidden="true" tabindex="-1"></a>$$ {#eq-survival-causal-3}</span>
 <span id="cb21-211"><a href="#cb21-211" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-212"><a href="#cb21-212" aria-hidden="true" tabindex="-1"></a>$$</span>
-<span id="cb21-213"><a href="#cb21-213" aria-hidden="true" tabindex="-1"></a>\Delta_{\text{RMST}}(\tau) = \text{RMST}_1(\tau) - \text{RMST}_0(\tau)</span>
-<span id="cb21-214"><a href="#cb21-214" aria-hidden="true" tabindex="-1"></a>= \int_0^\tau <span class="co">[</span><span class="ot">S_1(t) - S_0(t)</span><span class="co">]</span>\, dt.</span>
-<span id="cb21-215"><a href="#cb21-215" aria-hidden="true" tabindex="-1"></a>$$ {#eq-survival-causal-3}</span>
-<span id="cb21-216"><a href="#cb21-216" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-217"><a href="#cb21-217" aria-hidden="true" tabindex="-1"></a>It also does not require proportional hazards.</span>
-<span id="cb21-218"><a href="#cb21-218" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-221"><a href="#cb21-221" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb21-222"><a href="#cb21-222" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: rmst</span></span>
-<span id="cb21-223"><a href="#cb21-223" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
-<span id="cb21-224"><a href="#cb21-224" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-225"><a href="#cb21-225" aria-hidden="true" tabindex="-1"></a><span class="co"># Use survRM2 via riskRegression / manually computing from KM</span></span>
-<span id="cb21-226"><a href="#cb21-226" aria-hidden="true" tabindex="-1"></a>tau <span class="ot">&lt;-</span> <span class="dv">5</span>  <span class="co"># restrict to 5 years</span></span>
-<span id="cb21-227"><a href="#cb21-227" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-228"><a href="#cb21-228" aria-hidden="true" tabindex="-1"></a><span class="co"># Manual RMST: integrate the KM curve up to tau.</span></span>
-<span id="cb21-229"><a href="#cb21-229" aria-hidden="true" tabindex="-1"></a><span class="co"># (For production use, prefer a tested implementation such as</span></span>
-<span id="cb21-230"><a href="#cb21-230" aria-hidden="true" tabindex="-1"></a><span class="co">#  survRM2::rmst2; the helper below is for transparency.)</span></span>
-<span id="cb21-231"><a href="#cb21-231" aria-hidden="true" tabindex="-1"></a><span class="co"># Start at one before any exits. Use the updated survival height</span></span>
-<span id="cb21-232"><a href="#cb21-232" aria-hidden="true" tabindex="-1"></a><span class="co"># from each recorded time until the next time or the cutoff.</span></span>
-<span id="cb21-233"><a href="#cb21-233" aria-hidden="true" tabindex="-1"></a><span class="co"># Any duplicate endpoint contributes zero width.</span></span>
-<span id="cb21-234"><a href="#cb21-234" aria-hidden="true" tabindex="-1"></a>rmst_arm <span class="ot">&lt;-</span> <span class="cf">function</span>(time, event, tau) {</span>
-<span id="cb21-235"><a href="#cb21-235" aria-hidden="true" tabindex="-1"></a>  fit  <span class="ot">&lt;-</span> <span class="fu">survfit</span>(<span class="fu">Surv</span>(time, event) <span class="sc">~</span> <span class="dv">1</span>)</span>
-<span id="cb21-236"><a href="#cb21-236" aria-hidden="true" tabindex="-1"></a>  keep <span class="ot">&lt;-</span> fit<span class="sc">$</span>time <span class="sc">&lt;=</span> tau</span>
-<span id="cb21-237"><a href="#cb21-237" aria-hidden="true" tabindex="-1"></a>  t_grid <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="dv">0</span>, fit<span class="sc">$</span>time[keep], tau)</span>
-<span id="cb21-238"><a href="#cb21-238" aria-hidden="true" tabindex="-1"></a>  <span class="co"># The final height is a placeholder dropped by head(., -1).</span></span>
-<span id="cb21-239"><a href="#cb21-239" aria-hidden="true" tabindex="-1"></a>  last_s <span class="ot">&lt;-</span> <span class="cf">if</span> (<span class="fu">any</span>(keep)) fit<span class="sc">$</span>surv[keep][<span class="fu">sum</span>(keep)] <span class="cf">else</span> <span class="dv">1</span></span>
-<span id="cb21-240"><a href="#cb21-240" aria-hidden="true" tabindex="-1"></a>  s_grid <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="dv">1</span>, fit<span class="sc">$</span>surv[keep], last_s)</span>
-<span id="cb21-241"><a href="#cb21-241" aria-hidden="true" tabindex="-1"></a>  <span class="fu">sum</span>(<span class="fu">diff</span>(t_grid) <span class="sc">*</span> <span class="fu">head</span>(s_grid, <span class="sc">-</span><span class="dv">1</span>))</span>
-<span id="cb21-242"><a href="#cb21-242" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb21-243"><a href="#cb21-243" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-244"><a href="#cb21-244" aria-hidden="true" tabindex="-1"></a>rmst_trt  <span class="ot">&lt;-</span> <span class="fu">rmst_arm</span>(df<span class="sc">$</span>time[df<span class="sc">$</span>trt <span class="sc">==</span> <span class="dv">1</span>], df<span class="sc">$</span>event[df<span class="sc">$</span>trt <span class="sc">==</span> <span class="dv">1</span>], tau)</span>
-<span id="cb21-245"><a href="#cb21-245" aria-hidden="true" tabindex="-1"></a>rmst_ctrl <span class="ot">&lt;-</span> <span class="fu">rmst_arm</span>(df<span class="sc">$</span>time[df<span class="sc">$</span>trt <span class="sc">==</span> <span class="dv">0</span>], df<span class="sc">$</span>event[df<span class="sc">$</span>trt <span class="sc">==</span> <span class="dv">0</span>], tau)</span>
+<span id="cb21-212"><a href="#cb21-212" aria-hidden="true" tabindex="-1"></a>It also does not require proportional hazards.</span>
+<span id="cb21-213"><a href="#cb21-213" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-216"><a href="#cb21-216" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb21-217"><a href="#cb21-217" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: rmst</span></span>
+<span id="cb21-218"><a href="#cb21-218" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb21-219"><a href="#cb21-219" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-220"><a href="#cb21-220" aria-hidden="true" tabindex="-1"></a><span class="co"># Use survRM2 via riskRegression / manually computing from KM</span></span>
+<span id="cb21-221"><a href="#cb21-221" aria-hidden="true" tabindex="-1"></a>tau <span class="ot">&lt;-</span> <span class="dv">5</span>  <span class="co"># restrict to 5 years</span></span>
+<span id="cb21-222"><a href="#cb21-222" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-223"><a href="#cb21-223" aria-hidden="true" tabindex="-1"></a><span class="co"># Manual RMST: integrate the KM curve up to tau.</span></span>
+<span id="cb21-224"><a href="#cb21-224" aria-hidden="true" tabindex="-1"></a><span class="co"># (For production use, prefer a tested implementation such as</span></span>
+<span id="cb21-225"><a href="#cb21-225" aria-hidden="true" tabindex="-1"></a><span class="co">#  survRM2::rmst2; the helper below is for transparency.)</span></span>
+<span id="cb21-226"><a href="#cb21-226" aria-hidden="true" tabindex="-1"></a><span class="co"># Start at one before any exits. Use the updated survival height</span></span>
+<span id="cb21-227"><a href="#cb21-227" aria-hidden="true" tabindex="-1"></a><span class="co"># from each recorded time until the next time or the cutoff.</span></span>
+<span id="cb21-228"><a href="#cb21-228" aria-hidden="true" tabindex="-1"></a><span class="co"># Any duplicate endpoint contributes zero width.</span></span>
+<span id="cb21-229"><a href="#cb21-229" aria-hidden="true" tabindex="-1"></a>rmst_arm <span class="ot">&lt;-</span> <span class="cf">function</span>(time, event, tau) {</span>
+<span id="cb21-230"><a href="#cb21-230" aria-hidden="true" tabindex="-1"></a>  fit  <span class="ot">&lt;-</span> <span class="fu">survfit</span>(<span class="fu">Surv</span>(time, event) <span class="sc">~</span> <span class="dv">1</span>)</span>
+<span id="cb21-231"><a href="#cb21-231" aria-hidden="true" tabindex="-1"></a>  keep <span class="ot">&lt;-</span> fit<span class="sc">$</span>time <span class="sc">&lt;=</span> tau</span>
+<span id="cb21-232"><a href="#cb21-232" aria-hidden="true" tabindex="-1"></a>  t_grid <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="dv">0</span>, fit<span class="sc">$</span>time[keep], tau)</span>
+<span id="cb21-233"><a href="#cb21-233" aria-hidden="true" tabindex="-1"></a>  <span class="co"># The final height is a placeholder dropped by head(., -1).</span></span>
+<span id="cb21-234"><a href="#cb21-234" aria-hidden="true" tabindex="-1"></a>  last_s <span class="ot">&lt;-</span> <span class="cf">if</span> (<span class="fu">any</span>(keep)) fit<span class="sc">$</span>surv[keep][<span class="fu">sum</span>(keep)] <span class="cf">else</span> <span class="dv">1</span></span>
+<span id="cb21-235"><a href="#cb21-235" aria-hidden="true" tabindex="-1"></a>  s_grid <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="dv">1</span>, fit<span class="sc">$</span>surv[keep], last_s)</span>
+<span id="cb21-236"><a href="#cb21-236" aria-hidden="true" tabindex="-1"></a>  <span class="fu">sum</span>(<span class="fu">diff</span>(t_grid) <span class="sc">*</span> <span class="fu">head</span>(s_grid, <span class="sc">-</span><span class="dv">1</span>))</span>
+<span id="cb21-237"><a href="#cb21-237" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb21-238"><a href="#cb21-238" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-239"><a href="#cb21-239" aria-hidden="true" tabindex="-1"></a>rmst_trt  <span class="ot">&lt;-</span> <span class="fu">rmst_arm</span>(df<span class="sc">$</span>time[df<span class="sc">$</span>trt <span class="sc">==</span> <span class="dv">1</span>], df<span class="sc">$</span>event[df<span class="sc">$</span>trt <span class="sc">==</span> <span class="dv">1</span>], tau)</span>
+<span id="cb21-240"><a href="#cb21-240" aria-hidden="true" tabindex="-1"></a>rmst_ctrl <span class="ot">&lt;-</span> <span class="fu">rmst_arm</span>(df<span class="sc">$</span>time[df<span class="sc">$</span>trt <span class="sc">==</span> <span class="dv">0</span>], df<span class="sc">$</span>event[df<span class="sc">$</span>trt <span class="sc">==</span> <span class="dv">0</span>], tau)</span>
+<span id="cb21-241"><a href="#cb21-241" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-242"><a href="#cb21-242" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"RMST(tau=5) under treatment: %.3f years</span><span class="sc">\n</span><span class="st">"</span>, rmst_trt))</span>
+<span id="cb21-243"><a href="#cb21-243" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"RMST(tau=5) under control:   %.3f years</span><span class="sc">\n</span><span class="st">"</span>, rmst_ctrl))</span>
+<span id="cb21-244"><a href="#cb21-244" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"Difference:                %.3f years</span><span class="sc">\n</span><span class="st">"</span>, rmst_trt <span class="sc">-</span> rmst_ctrl))</span>
+<span id="cb21-245"><a href="#cb21-245" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb21-246"><a href="#cb21-246" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-247"><a href="#cb21-247" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"RMST(tau=5) under treatment: %.3f years</span><span class="sc">\n</span><span class="st">"</span>, rmst_trt))</span>
-<span id="cb21-248"><a href="#cb21-248" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"RMST(tau=5) under control:   %.3f years</span><span class="sc">\n</span><span class="st">"</span>, rmst_ctrl))</span>
-<span id="cb21-249"><a href="#cb21-249" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"Difference:                %.3f years</span><span class="sc">\n</span><span class="st">"</span>, rmst_trt <span class="sc">-</span> rmst_ctrl))</span>
-<span id="cb21-250"><a href="#cb21-250" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb21-251"><a href="#cb21-251" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-252"><a href="#cb21-252" aria-hidden="true" tabindex="-1"></a>The unadjusted five-year restricted means are 4.351 years in the treated</span>
-<span id="cb21-253"><a href="#cb21-253" aria-hidden="true" tabindex="-1"></a>group and 4.147 in the control group. The difference is 0.203 years.</span>
-<span id="cb21-254"><a href="#cb21-254" aria-hidden="true" tabindex="-1"></a>Averaging over each group's own age and sex distribution in the generating</span>
-<span id="cb21-255"><a href="#cb21-255" aria-hidden="true" tabindex="-1"></a>model gives a population difference of 0.195 years. Using the same baseline</span>
-<span id="cb21-256"><a href="#cb21-256" aria-hidden="true" tabindex="-1"></a>population for both treatments gives 0.271 years. Age and sex both contribute</span>
-<span id="cb21-257"><a href="#cb21-257" aria-hidden="true" tabindex="-1"></a>to the gap. Sampling variation also affects the observed difference.</span>
+<span id="cb21-247"><a href="#cb21-247" aria-hidden="true" tabindex="-1"></a>The unadjusted five-year restricted means are 4.351 years for the treated and 4.147 for the controls. The difference before rounding is 0.203 years. Using each group’s own age and sex distribution in the simulation model we get a population difference of 0.195 years. Using the same baseline population twice we get 0.271. Both age and sex contribute to the difference. We also have sampling variation.</span>
+<span id="cb21-248"><a href="#cb21-248" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-249"><a href="#cb21-249" aria-hidden="true" tabindex="-1"></a><span class="fu">### Adjusted RMST via IPW</span></span>
+<span id="cb21-250"><a href="#cb21-250" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-251"><a href="#cb21-251" aria-hidden="true" tabindex="-1"></a>We estimate the probability of treatment given age and sex. We cap the resulting inverse-probability weights at the 99th percentile for the two groups together and take the area under each weighted Kaplan–Meier curve up to year 5.</span>
+<span id="cb21-252"><a href="#cb21-252" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-255"><a href="#cb21-255" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb21-256"><a href="#cb21-256" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: rmst-ipw</span></span>
+<span id="cb21-257"><a href="#cb21-257" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
 <span id="cb21-258"><a href="#cb21-258" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-259"><a href="#cb21-259" aria-hidden="true" tabindex="-1"></a><span class="fu">### Adjusted RMST via IPW</span></span>
-<span id="cb21-260"><a href="#cb21-260" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-261"><a href="#cb21-261" aria-hidden="true" tabindex="-1"></a>We fit a propensity model for treatment given age and sex, form inverse-probability weights, and cap them at their pooled 99th percentile. We then integrate each weighted Kaplan–Meier curve to year 5.</span>
-<span id="cb21-262"><a href="#cb21-262" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-265"><a href="#cb21-265" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb21-266"><a href="#cb21-266" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: rmst-ipw</span></span>
-<span id="cb21-267"><a href="#cb21-267" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb21-259"><a href="#cb21-259" aria-hidden="true" tabindex="-1"></a><span class="co"># Propensity score</span></span>
+<span id="cb21-260"><a href="#cb21-260" aria-hidden="true" tabindex="-1"></a>ps_fit <span class="ot">&lt;-</span> <span class="fu">glm</span>(trt <span class="sc">~</span> age <span class="sc">+</span> sex, <span class="at">data =</span> df, <span class="at">family =</span> binomial)</span>
+<span id="cb21-261"><a href="#cb21-261" aria-hidden="true" tabindex="-1"></a>df<span class="sc">$</span>ps  <span class="ot">&lt;-</span> <span class="fu">predict</span>(ps_fit, <span class="at">type =</span> <span class="st">"response"</span>)</span>
+<span id="cb21-262"><a href="#cb21-262" aria-hidden="true" tabindex="-1"></a>df<span class="sc">$</span>ipw <span class="ot">&lt;-</span> <span class="fu">ifelse</span>(df<span class="sc">$</span>trt <span class="sc">==</span> <span class="dv">1</span>, <span class="dv">1</span> <span class="sc">/</span> df<span class="sc">$</span>ps, <span class="dv">1</span> <span class="sc">/</span> (<span class="dv">1</span> <span class="sc">-</span> df<span class="sc">$</span>ps))</span>
+<span id="cb21-263"><a href="#cb21-263" aria-hidden="true" tabindex="-1"></a>df<span class="sc">$</span>ipw <span class="ot">&lt;-</span> <span class="fu">pmin</span>(df<span class="sc">$</span>ipw, <span class="fu">quantile</span>(df<span class="sc">$</span>ipw, <span class="fl">0.99</span>))  <span class="co"># trim</span></span>
+<span id="cb21-264"><a href="#cb21-264" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-265"><a href="#cb21-265" aria-hidden="true" tabindex="-1"></a>km_ipw <span class="ot">&lt;-</span> <span class="fu">survfit</span>(<span class="fu">Surv</span>(time, event) <span class="sc">~</span> trt, <span class="at">data =</span> df, <span class="at">weights =</span> ipw)</span>
+<span id="cb21-266"><a href="#cb21-266" aria-hidden="true" tabindex="-1"></a><span class="fu">print</span>(km_ipw, <span class="at">rmean =</span> tau)</span>
+<span id="cb21-267"><a href="#cb21-267" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb21-268"><a href="#cb21-268" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-269"><a href="#cb21-269" aria-hidden="true" tabindex="-1"></a><span class="co"># Propensity score</span></span>
-<span id="cb21-270"><a href="#cb21-270" aria-hidden="true" tabindex="-1"></a>ps_fit <span class="ot">&lt;-</span> <span class="fu">glm</span>(trt <span class="sc">~</span> age <span class="sc">+</span> sex, <span class="at">data =</span> df, <span class="at">family =</span> binomial)</span>
-<span id="cb21-271"><a href="#cb21-271" aria-hidden="true" tabindex="-1"></a>df<span class="sc">$</span>ps  <span class="ot">&lt;-</span> <span class="fu">predict</span>(ps_fit, <span class="at">type =</span> <span class="st">"response"</span>)</span>
-<span id="cb21-272"><a href="#cb21-272" aria-hidden="true" tabindex="-1"></a>df<span class="sc">$</span>ipw <span class="ot">&lt;-</span> <span class="fu">ifelse</span>(df<span class="sc">$</span>trt <span class="sc">==</span> <span class="dv">1</span>, <span class="dv">1</span> <span class="sc">/</span> df<span class="sc">$</span>ps, <span class="dv">1</span> <span class="sc">/</span> (<span class="dv">1</span> <span class="sc">-</span> df<span class="sc">$</span>ps))</span>
-<span id="cb21-273"><a href="#cb21-273" aria-hidden="true" tabindex="-1"></a>df<span class="sc">$</span>ipw <span class="ot">&lt;-</span> <span class="fu">pmin</span>(df<span class="sc">$</span>ipw, <span class="fu">quantile</span>(df<span class="sc">$</span>ipw, <span class="fl">0.99</span>))  <span class="co"># trim</span></span>
+<span id="cb21-269"><a href="#cb21-269" aria-hidden="true" tabindex="-1"></a>Notice we only have 461 people in the treatment group and 1,039 in the control group. The 1,494 and 1,499 we see in the output are sums of weights. With the capped weights we get 4.397 and 4.122 years for the five-year restricted means, respectively. The difference is 0.275 years, very close to the population difference of 0.271. If we leave the weights alone we get 0.278.</span>
+<span id="cb21-270"><a href="#cb21-270" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-271"><a href="#cb21-271" aria-hidden="true" tabindex="-1"></a>Why can the cap change the answer? Let $p_a$ be the probability of receiving</span>
+<span id="cb21-272"><a href="#cb21-272" aria-hidden="true" tabindex="-1"></a>arm $a$ given age and sex. With a cap $c$, the fraction of the original</span>
+<span id="cb21-273"><a href="#cb21-273" aria-hidden="true" tabindex="-1"></a>population mass retained at each profile is</span>
 <span id="cb21-274"><a href="#cb21-274" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-275"><a href="#cb21-275" aria-hidden="true" tabindex="-1"></a>km_ipw <span class="ot">&lt;-</span> <span class="fu">survfit</span>(<span class="fu">Surv</span>(time, event) <span class="sc">~</span> trt, <span class="at">data =</span> df, <span class="at">weights =</span> ipw)</span>
-<span id="cb21-276"><a href="#cb21-276" aria-hidden="true" tabindex="-1"></a><span class="fu">print</span>(km_ipw, <span class="at">rmean =</span> tau)</span>
-<span id="cb21-277"><a href="#cb21-277" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb21-275"><a href="#cb21-275" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb21-276"><a href="#cb21-276" aria-hidden="true" tabindex="-1"></a>p_a\min(1/p_a,c)=\min(1,cp_a).</span>
+<span id="cb21-277"><a href="#cb21-277" aria-hidden="true" tabindex="-1"></a>$$</span>
 <span id="cb21-278"><a href="#cb21-278" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-279"><a href="#cb21-279" aria-hidden="true" tabindex="-1"></a>With capped weights the five-year restricted means are 4.397 years under treatment and 4.122 under control. The difference is 0.275 years, close to the population difference of 0.271. Using the uncapped weights gives 0.278 years. The printed weighted totals of 1,494 and 1,499 describe the pseudo-population. The actual treatment and control groups contain 461 and 1,039 people.</span>
+<span id="cb21-279"><a href="#cb21-279" aria-hidden="true" tabindex="-1"></a>Normalize the fractions separately for treated and control. Working with the unrounded model we get about 4.9543 for the pooled population 99th percentile. In the treated group capping there gives less weight to low-risk profiles. In the controls it gives less to high-risk profiles. Integrating up to five years gives us a gain of 0.26891 years with the cap and 0.27093 without it.</span>
 <span id="cb21-280"><a href="#cb21-280" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-281"><a href="#cb21-281" aria-hidden="true" tabindex="-1"></a>Why can the cap change the answer? Let $p_a$ be the probability of receiving</span>
-<span id="cb21-282"><a href="#cb21-282" aria-hidden="true" tabindex="-1"></a>arm $a$ given age and sex. With a cap $c$, the fraction of the original</span>
-<span id="cb21-283"><a href="#cb21-283" aria-hidden="true" tabindex="-1"></a>population mass retained at each profile is</span>
-<span id="cb21-284"><a href="#cb21-284" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-285"><a href="#cb21-285" aria-hidden="true" tabindex="-1"></a>$$</span>
-<span id="cb21-286"><a href="#cb21-286" aria-hidden="true" tabindex="-1"></a>p_a\min(1/p_a,c)=\min(1,cp_a).</span>
-<span id="cb21-287"><a href="#cb21-287" aria-hidden="true" tabindex="-1"></a>$$</span>
-<span id="cb21-288"><a href="#cb21-288" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-289"><a href="#cb21-289" aria-hidden="true" tabindex="-1"></a>We normalize these fractions within each arm. In the unrounded model, the</span>
-<span id="cb21-290"><a href="#cb21-290" aria-hidden="true" tabindex="-1"></a>pooled population 99th percentile is about 4.9543. Integration gives a</span>
-<span id="cb21-291"><a href="#cb21-291" aria-hidden="true" tabindex="-1"></a>five-year gain of 0.26891 years at this cap and 0.27093 years without it.</span>
-<span id="cb21-292"><a href="#cb21-292" aria-hidden="true" tabindex="-1"></a>The cap reduces the contribution of low-risk profiles in the treated arm</span>
-<span id="cb21-293"><a href="#cb21-293" aria-hidden="true" tabindex="-1"></a>and high-risk profiles in the control arm.</span>
-<span id="cb21-294"><a href="#cb21-294" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-295"><a href="#cb21-295" aria-hidden="true" tabindex="-1"></a><span class="fu">## Inverse Probability of Censoring Weighting (IPCW)</span></span>
+<span id="cb21-281"><a href="#cb21-281" aria-hidden="true" tabindex="-1"></a><span class="fu">## Inverse Probability of Censoring Weighting (IPCW)</span></span>
+<span id="cb21-282"><a href="#cb21-282" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-283"><a href="#cb21-283" aria-hidden="true" tabindex="-1"></a>If censoring is informative, for example if sicker patients drop out earlier,</span>
+<span id="cb21-284"><a href="#cb21-284" aria-hidden="true" tabindex="-1"></a>treating censoring as random is biased. IPCW weights observations by the</span>
+<span id="cb21-285"><a href="#cb21-285" aria-hidden="true" tabindex="-1"></a>inverse probability of remaining uncensored, conditional on covariates. The</span>
+<span id="cb21-286"><a href="#cb21-286" aria-hidden="true" tabindex="-1"></a>weights belong to a target. For the risk by a horizon $\tau$, write $\tilde T_i$</span>
+<span id="cb21-287"><a href="#cb21-287" aria-hidden="true" tabindex="-1"></a>for the observed time, $\delta_i$ for the event indicator and</span>
+<span id="cb21-288"><a href="#cb21-288" aria-hidden="true" tabindex="-1"></a>$G(t\mid X)=P(C&gt;t\mid X)$ for censoring survival. Include treatment in $X$</span>
+<span id="cb21-289"><a href="#cb21-289" aria-hidden="true" tabindex="-1"></a>when it predicts censoring. Assume conditional independent censoring.</span>
+<span id="cb21-290"><a href="#cb21-290" aria-hidden="true" tabindex="-1"></a>Since events win ties, an observed event by $\tau$ receives weight</span>
+<span id="cb21-291"><a href="#cb21-291" aria-hidden="true" tabindex="-1"></a>$1/G(\tilde T_i^-\mid X_i)$, where $G(t^-\mid X)=P(C\ge t\mid X)$.</span>
+<span id="cb21-292"><a href="#cb21-292" aria-hidden="true" tabindex="-1"></a>The code counts survivors with $\tilde T_i&gt;\tau$ and gives them weight</span>
+<span id="cb21-293"><a href="#cb21-293" aria-hidden="true" tabindex="-1"></a>$1/G(\tau\mid X_i)$. It gives zero weight to people censored at or before</span>
+<span id="cb21-294"><a href="#cb21-294" aria-hidden="true" tabindex="-1"></a>$\tau$. This choice requires $G(\tau\mid X)&gt;0$. We use $\tau=5$.</span>
+<span id="cb21-295"><a href="#cb21-295" aria-hidden="true" tabindex="-1"></a>Nobody exits at exactly five years in the CSV.</span>
 <span id="cb21-296"><a href="#cb21-296" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-297"><a href="#cb21-297" aria-hidden="true" tabindex="-1"></a>If censoring is informative, for example if sicker patients drop out earlier,</span>
-<span id="cb21-298"><a href="#cb21-298" aria-hidden="true" tabindex="-1"></a>treating censoring as random is biased. IPCW weights observations by the</span>
-<span id="cb21-299"><a href="#cb21-299" aria-hidden="true" tabindex="-1"></a>inverse probability of remaining uncensored, conditional on covariates. The</span>
-<span id="cb21-300"><a href="#cb21-300" aria-hidden="true" tabindex="-1"></a>weights belong to a target. For the risk by a horizon $\tau$, write $\tilde T_i$</span>
-<span id="cb21-301"><a href="#cb21-301" aria-hidden="true" tabindex="-1"></a>for the observed time, $\delta_i$ for the event indicator and</span>
-<span id="cb21-302"><a href="#cb21-302" aria-hidden="true" tabindex="-1"></a>$G(t\mid X)=P(C&gt;t\mid X)$ for censoring survival. Include treatment in $X$</span>
-<span id="cb21-303"><a href="#cb21-303" aria-hidden="true" tabindex="-1"></a>when it predicts censoring. Assume conditional independent censoring.</span>
-<span id="cb21-304"><a href="#cb21-304" aria-hidden="true" tabindex="-1"></a>Since events win ties, an observed event by $\tau$ receives weight</span>
-<span id="cb21-305"><a href="#cb21-305" aria-hidden="true" tabindex="-1"></a>$1/G(\tilde T_i^-\mid X_i)$, where $G(t^-\mid X)=P(C\ge t\mid X)$.</span>
-<span id="cb21-306"><a href="#cb21-306" aria-hidden="true" tabindex="-1"></a>The code counts survivors with $\tilde T_i&gt;\tau$ and gives them weight</span>
-<span id="cb21-307"><a href="#cb21-307" aria-hidden="true" tabindex="-1"></a>$1/G(\tau\mid X_i)$. It gives zero weight to people censored at or before</span>
-<span id="cb21-308"><a href="#cb21-308" aria-hidden="true" tabindex="-1"></a>$\tau$. This choice requires $G(\tau\mid X)&gt;0$. We use $\tau=5$.</span>
-<span id="cb21-309"><a href="#cb21-309" aria-hidden="true" tabindex="-1"></a>Nobody exits at exactly five years in the CSV.</span>
-<span id="cb21-310"><a href="#cb21-310" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-311"><a href="#cb21-311" aria-hidden="true" tabindex="-1"></a>At the administrative cutoff we can still identify survival. A withdrawal</span>
-<span id="cb21-312"><a href="#cb21-312" aria-hidden="true" tabindex="-1"></a>at exactly $\tau$ tells us that $T&gt;\tau$ under our tie convention. Include</span>
-<span id="cb21-313"><a href="#cb21-313" aria-hidden="true" tabindex="-1"></a>these people with the other known survivors and weight all such survivors</span>
-<span id="cb21-314"><a href="#cb21-314" aria-hidden="true" tabindex="-1"></a>by $1/G(\tau^-\mid X)$. Here $G(12^-)=\exp(-12/40)&gt;0$ even though $G(12)=0$.</span>
-<span id="cb21-315"><a href="#cb21-315" aria-hidden="true" tabindex="-1"></a>Beyond year 12, the data alone cannot identify survival.</span>
-<span id="cb21-316"><a href="#cb21-316" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-319"><a href="#cb21-319" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb21-320"><a href="#cb21-320" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: ipcw</span></span>
-<span id="cb21-321"><a href="#cb21-321" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
-<span id="cb21-322"><a href="#cb21-322" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-323"><a href="#cb21-323" aria-hidden="true" tabindex="-1"></a><span class="co"># Model the censoring hazard</span></span>
-<span id="cb21-324"><a href="#cb21-324" aria-hidden="true" tabindex="-1"></a><span class="co"># Use 1 - event as the "censoring" indicator</span></span>
-<span id="cb21-325"><a href="#cb21-325" aria-hidden="true" tabindex="-1"></a>cens_fit <span class="ot">&lt;-</span> <span class="fu">coxph</span>(<span class="fu">Surv</span>(time, <span class="dv">1</span> <span class="sc">-</span> event) <span class="sc">~</span> trt <span class="sc">+</span> age <span class="sc">+</span> sex, <span class="at">data =</span> df)</span>
-<span id="cb21-326"><a href="#cb21-326" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-327"><a href="#cb21-327" aria-hidden="true" tabindex="-1"></a><span class="co"># Evaluate the Cox survival curve only at the times each subject needs.</span></span>
-<span id="cb21-328"><a href="#cb21-328" aria-hidden="true" tabindex="-1"></a>df_sub <span class="ot">&lt;-</span> df <span class="sc">|&gt;</span> <span class="fu">arrange</span>(time)</span>
-<span id="cb21-329"><a href="#cb21-329" aria-hidden="true" tabindex="-1"></a>baseline <span class="ot">&lt;-</span> <span class="fu">basehaz</span>(cens_fit, <span class="at">centered =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb21-330"><a href="#cb21-330" aria-hidden="true" tabindex="-1"></a>relative_hazard <span class="ot">&lt;-</span> <span class="fu">predict</span>(cens_fit, <span class="at">newdata =</span> df_sub, <span class="at">type =</span> <span class="st">"risk"</span>,</span>
-<span id="cb21-331"><a href="#cb21-331" aria-hidden="true" tabindex="-1"></a>                           <span class="at">reference =</span> <span class="st">"sample"</span>)</span>
-<span id="cb21-332"><a href="#cb21-332" aria-hidden="true" tabindex="-1"></a>cumhaz <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="dv">0</span>, baseline<span class="sc">$</span>hazard)</span>
+<span id="cb21-297"><a href="#cb21-297" aria-hidden="true" tabindex="-1"></a>At the administrative cutoff we can still identify survival. A withdrawal</span>
+<span id="cb21-298"><a href="#cb21-298" aria-hidden="true" tabindex="-1"></a>at exactly $\tau$ tells us that $T&gt;\tau$ under our tie convention. Include</span>
+<span id="cb21-299"><a href="#cb21-299" aria-hidden="true" tabindex="-1"></a>these people with the other known survivors and weight all such survivors</span>
+<span id="cb21-300"><a href="#cb21-300" aria-hidden="true" tabindex="-1"></a>by $1/G(\tau^-\mid X)$. Here $G(12^-)=\exp(-12/40)&gt;0$ even though $G(12)=0$.</span>
+<span id="cb21-301"><a href="#cb21-301" aria-hidden="true" tabindex="-1"></a>Beyond year 12, the data alone cannot identify survival.</span>
+<span id="cb21-302"><a href="#cb21-302" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-305"><a href="#cb21-305" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb21-306"><a href="#cb21-306" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: ipcw</span></span>
+<span id="cb21-307"><a href="#cb21-307" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb21-308"><a href="#cb21-308" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-309"><a href="#cb21-309" aria-hidden="true" tabindex="-1"></a><span class="co"># Model the censoring hazard</span></span>
+<span id="cb21-310"><a href="#cb21-310" aria-hidden="true" tabindex="-1"></a><span class="co"># Use 1 - event as the "censoring" indicator</span></span>
+<span id="cb21-311"><a href="#cb21-311" aria-hidden="true" tabindex="-1"></a>cens_fit <span class="ot">&lt;-</span> <span class="fu">coxph</span>(<span class="fu">Surv</span>(time, <span class="dv">1</span> <span class="sc">-</span> event) <span class="sc">~</span> trt <span class="sc">+</span> age <span class="sc">+</span> sex, <span class="at">data =</span> df)</span>
+<span id="cb21-312"><a href="#cb21-312" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-313"><a href="#cb21-313" aria-hidden="true" tabindex="-1"></a><span class="co"># Evaluate the Cox survival curve only at the times each subject needs.</span></span>
+<span id="cb21-314"><a href="#cb21-314" aria-hidden="true" tabindex="-1"></a>df_sub <span class="ot">&lt;-</span> df <span class="sc">|&gt;</span> <span class="fu">arrange</span>(time)</span>
+<span id="cb21-315"><a href="#cb21-315" aria-hidden="true" tabindex="-1"></a>baseline <span class="ot">&lt;-</span> <span class="fu">basehaz</span>(cens_fit, <span class="at">centered =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb21-316"><a href="#cb21-316" aria-hidden="true" tabindex="-1"></a>relative_hazard <span class="ot">&lt;-</span> <span class="fu">predict</span>(cens_fit, <span class="at">newdata =</span> df_sub, <span class="at">type =</span> <span class="st">"risk"</span>,</span>
+<span id="cb21-317"><a href="#cb21-317" aria-hidden="true" tabindex="-1"></a>                           <span class="at">reference =</span> <span class="st">"sample"</span>)</span>
+<span id="cb21-318"><a href="#cb21-318" aria-hidden="true" tabindex="-1"></a>cumhaz <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="dv">0</span>, baseline<span class="sc">$</span>hazard)</span>
+<span id="cb21-319"><a href="#cb21-319" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-320"><a href="#cb21-320" aria-hidden="true" tabindex="-1"></a><span class="co"># Events win ties. For an event at t, use the hazard strictly before t.</span></span>
+<span id="cb21-321"><a href="#cb21-321" aria-hidden="true" tabindex="-1"></a>before_event <span class="ot">&lt;-</span> <span class="fu">findInterval</span>(df_sub<span class="sc">$</span>time, baseline<span class="sc">$</span>time, <span class="at">left.open =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb21-322"><a href="#cb21-322" aria-hidden="true" tabindex="-1"></a>sc_at_t <span class="ot">&lt;-</span> <span class="fu">exp</span>(<span class="sc">-</span>cumhaz[<span class="dv">1</span> <span class="sc">+</span> before_event] <span class="sc">*</span> relative_hazard)</span>
+<span id="cb21-323"><a href="#cb21-323" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-324"><a href="#cb21-324" aria-hidden="true" tabindex="-1"></a><span class="co"># Follow-up beyond the horizon requires survival through the horizon.</span></span>
+<span id="cb21-325"><a href="#cb21-325" aria-hidden="true" tabindex="-1"></a>tau_h <span class="ot">&lt;-</span> <span class="dv">5</span></span>
+<span id="cb21-326"><a href="#cb21-326" aria-hidden="true" tabindex="-1"></a>through_tau <span class="ot">&lt;-</span> <span class="fu">findInterval</span>(tau_h, baseline<span class="sc">$</span>time)</span>
+<span id="cb21-327"><a href="#cb21-327" aria-hidden="true" tabindex="-1"></a>g_tau <span class="ot">&lt;-</span> <span class="fu">exp</span>(<span class="sc">-</span>cumhaz[<span class="dv">1</span> <span class="sc">+</span> through_tau] <span class="sc">*</span> relative_hazard)</span>
+<span id="cb21-328"><a href="#cb21-328" aria-hidden="true" tabindex="-1"></a>event_by_tau <span class="ot">&lt;-</span> df_sub<span class="sc">$</span>event <span class="sc">==</span> <span class="dv">1</span> <span class="sc">&amp;</span> df_sub<span class="sc">$</span>time <span class="sc">&lt;=</span> tau_h</span>
+<span id="cb21-329"><a href="#cb21-329" aria-hidden="true" tabindex="-1"></a>at_risk_tau  <span class="ot">&lt;-</span> df_sub<span class="sc">$</span>time <span class="sc">&gt;</span> tau_h</span>
+<span id="cb21-330"><a href="#cb21-330" aria-hidden="true" tabindex="-1"></a>df_sub<span class="sc">$</span>ipcw  <span class="ot">&lt;-</span> <span class="fu">ifelse</span>(event_by_tau, <span class="dv">1</span> <span class="sc">/</span> sc_at_t,</span>
+<span id="cb21-331"><a href="#cb21-331" aria-hidden="true" tabindex="-1"></a>                <span class="fu">ifelse</span>(at_risk_tau, <span class="dv">1</span> <span class="sc">/</span> g_tau, <span class="dv">0</span>))           <span class="co"># 0 if censored at or before tau</span></span>
+<span id="cb21-332"><a href="#cb21-332" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(df_sub<span class="sc">$</span>ipcw[df_sub<span class="sc">$</span>ipcw <span class="sc">&gt;</span> <span class="dv">0</span>])</span>
 <span id="cb21-333"><a href="#cb21-333" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-334"><a href="#cb21-334" aria-hidden="true" tabindex="-1"></a><span class="co"># Events win ties. For an event at t, use the hazard strictly before t.</span></span>
-<span id="cb21-335"><a href="#cb21-335" aria-hidden="true" tabindex="-1"></a>before_event <span class="ot">&lt;-</span> <span class="fu">findInterval</span>(df_sub<span class="sc">$</span>time, baseline<span class="sc">$</span>time, <span class="at">left.open =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb21-336"><a href="#cb21-336" aria-hidden="true" tabindex="-1"></a>sc_at_t <span class="ot">&lt;-</span> <span class="fu">exp</span>(<span class="sc">-</span>cumhaz[<span class="dv">1</span> <span class="sc">+</span> before_event] <span class="sc">*</span> relative_hazard)</span>
-<span id="cb21-337"><a href="#cb21-337" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-338"><a href="#cb21-338" aria-hidden="true" tabindex="-1"></a><span class="co"># Follow-up beyond the horizon requires survival through the horizon.</span></span>
-<span id="cb21-339"><a href="#cb21-339" aria-hidden="true" tabindex="-1"></a>tau_h <span class="ot">&lt;-</span> <span class="dv">5</span></span>
-<span id="cb21-340"><a href="#cb21-340" aria-hidden="true" tabindex="-1"></a>through_tau <span class="ot">&lt;-</span> <span class="fu">findInterval</span>(tau_h, baseline<span class="sc">$</span>time)</span>
-<span id="cb21-341"><a href="#cb21-341" aria-hidden="true" tabindex="-1"></a>g_tau <span class="ot">&lt;-</span> <span class="fu">exp</span>(<span class="sc">-</span>cumhaz[<span class="dv">1</span> <span class="sc">+</span> through_tau] <span class="sc">*</span> relative_hazard)</span>
-<span id="cb21-342"><a href="#cb21-342" aria-hidden="true" tabindex="-1"></a>event_by_tau <span class="ot">&lt;-</span> df_sub<span class="sc">$</span>event <span class="sc">==</span> <span class="dv">1</span> <span class="sc">&amp;</span> df_sub<span class="sc">$</span>time <span class="sc">&lt;=</span> tau_h</span>
-<span id="cb21-343"><a href="#cb21-343" aria-hidden="true" tabindex="-1"></a>at_risk_tau  <span class="ot">&lt;-</span> df_sub<span class="sc">$</span>time <span class="sc">&gt;</span> tau_h</span>
-<span id="cb21-344"><a href="#cb21-344" aria-hidden="true" tabindex="-1"></a>df_sub<span class="sc">$</span>ipcw  <span class="ot">&lt;-</span> <span class="fu">ifelse</span>(event_by_tau, <span class="dv">1</span> <span class="sc">/</span> sc_at_t,</span>
-<span id="cb21-345"><a href="#cb21-345" aria-hidden="true" tabindex="-1"></a>                <span class="fu">ifelse</span>(at_risk_tau, <span class="dv">1</span> <span class="sc">/</span> g_tau, <span class="dv">0</span>))           <span class="co"># 0 if censored at or before tau</span></span>
-<span id="cb21-346"><a href="#cb21-346" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(df_sub<span class="sc">$</span>ipcw[df_sub<span class="sc">$</span>ipcw <span class="sc">&gt;</span> <span class="dv">0</span>])</span>
-<span id="cb21-347"><a href="#cb21-347" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-348"><a href="#cb21-348" aria-hidden="true" tabindex="-1"></a><span class="co"># Risk by tau in each arm: IPTW (df$ipw, above) times IPCW, Hajek-normalized</span></span>
-<span id="cb21-349"><a href="#cb21-349" aria-hidden="true" tabindex="-1"></a>risk_tau <span class="ot">&lt;-</span> <span class="cf">function</span>(a) {</span>
-<span id="cb21-350"><a href="#cb21-350" aria-hidden="true" tabindex="-1"></a>  w <span class="ot">&lt;-</span> <span class="fu">with</span>(df_sub, ipw <span class="sc">*</span> ipcw <span class="sc">*</span> (trt <span class="sc">==</span> a))</span>
-<span id="cb21-351"><a href="#cb21-351" aria-hidden="true" tabindex="-1"></a>  <span class="fu">sum</span>(w <span class="sc">*</span> event_by_tau) <span class="sc">/</span> <span class="fu">sum</span>(w)</span>
-<span id="cb21-352"><a href="#cb21-352" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb21-353"><a href="#cb21-353" aria-hidden="true" tabindex="-1"></a>r1 <span class="ot">&lt;-</span> <span class="fu">risk_tau</span>(<span class="dv">1</span>); r0 <span class="ot">&lt;-</span> <span class="fu">risk_tau</span>(<span class="dv">0</span>)</span>
-<span id="cb21-354"><a href="#cb21-354" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"IPTW x IPCW risk by t = 5: treated %.3f, control %.3f, difference %.3f</span><span class="sc">\n</span><span class="st">"</span>,</span>
-<span id="cb21-355"><a href="#cb21-355" aria-hidden="true" tabindex="-1"></a>            r1, r0, r1 <span class="sc">-</span> r0))</span>
-<span id="cb21-356"><a href="#cb21-356" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb21-357"><a href="#cb21-357" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-358"><a href="#cb21-358" aria-hidden="true" tabindex="-1"></a>IPCW upweights observations that remain uncensored despite having a high</span>
-<span id="cb21-359"><a href="#cb21-359" aria-hidden="true" tabindex="-1"></a>predicted chance of censoring. The non-zero weights here run from 1.001 to 1.155</span>
-<span id="cb21-360"><a href="#cb21-360" aria-hidden="true" tabindex="-1"></a>with a mean of 1.114, which is mild. Combined with the treatment weights, they</span>
-<span id="cb21-361"><a href="#cb21-361" aria-hidden="true" tabindex="-1"></a>give a risk of an event by year 5 of 0.292 under treatment and 0.391 under</span>
-<span id="cb21-362"><a href="#cb21-362" aria-hidden="true" tabindex="-1"></a>control, a difference of $-0.099$, close to the estimates of the next section. That is expected in this simulation: censoring is</span>
-<span id="cb21-363"><a href="#cb21-363" aria-hidden="true" tabindex="-1"></a>exponential dropout with a 40-year mean plus an administrative cutoff, and</span>
-<span id="cb21-364"><a href="#cb21-364" aria-hidden="true" tabindex="-1"></a>neither depends on the covariates in a way that would make censoring strongly</span>
-<span id="cb21-365"><a href="#cb21-365" aria-hidden="true" tabindex="-1"></a>informative. The correction is available and small; in a study where sicker</span>
-<span id="cb21-366"><a href="#cb21-366" aria-hidden="true" tabindex="-1"></a>patients drop out, it would not be.</span>
-<span id="cb21-367"><a href="#cb21-367" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-368"><a href="#cb21-368" aria-hidden="true" tabindex="-1"></a><span class="fu">## Doubly-robust survival estimation</span></span>
-<span id="cb21-369"><a href="#cb21-369" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-370"><a href="#cb21-370" aria-hidden="true" tabindex="-1"></a>The <span class="in">`riskRegression`</span> package combines the outcome model, propensity score,</span>
-<span id="cb21-371"><a href="#cb21-371" aria-hidden="true" tabindex="-1"></a>and censoring model:</span>
-<span id="cb21-372"><a href="#cb21-372" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-375"><a href="#cb21-375" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb21-376"><a href="#cb21-376" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: dr-survival</span></span>
-<span id="cb21-377"><a href="#cb21-377" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
-<span id="cb21-378"><a href="#cb21-378" aria-hidden="true" tabindex="-1"></a><span class="co">#| warning: false</span></span>
-<span id="cb21-379"><a href="#cb21-379" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-380"><a href="#cb21-380" aria-hidden="true" tabindex="-1"></a><span class="co"># Average treatment effect on event risk at t = 5</span></span>
-<span id="cb21-381"><a href="#cb21-381" aria-hidden="true" tabindex="-1"></a><span class="co"># Risk difference = P(T(1) &lt;= t) - P(T(0) &lt;= t)</span></span>
-<span id="cb21-382"><a href="#cb21-382" aria-hidden="true" tabindex="-1"></a>df<span class="sc">$</span>trt_f <span class="ot">&lt;-</span> <span class="fu">factor</span>(df<span class="sc">$</span>trt)</span>
-<span id="cb21-383"><a href="#cb21-383" aria-hidden="true" tabindex="-1"></a>cox_for_ate <span class="ot">&lt;-</span> <span class="fu">coxph</span>(<span class="fu">Surv</span>(time, event) <span class="sc">~</span> trt_f <span class="sc">+</span> age <span class="sc">+</span> sex, <span class="at">data =</span> df,</span>
-<span id="cb21-384"><a href="#cb21-384" aria-hidden="true" tabindex="-1"></a>                     <span class="at">x =</span> <span class="cn">TRUE</span>, <span class="at">y =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb21-385"><a href="#cb21-385" aria-hidden="true" tabindex="-1"></a>ps_for_ate  <span class="ot">&lt;-</span> <span class="fu">glm</span>(trt_f <span class="sc">~</span> age <span class="sc">+</span> sex, <span class="at">data =</span> df, <span class="at">family =</span> binomial, <span class="at">x =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb21-386"><a href="#cb21-386" aria-hidden="true" tabindex="-1"></a><span class="co"># With right-censoring, the IPTW/AIPTW survival estimator needs a model for</span></span>
-<span id="cb21-387"><a href="#cb21-387" aria-hidden="true" tabindex="-1"></a><span class="co"># the censoring mechanism (a Cox model for time-to-censoring).</span></span>
-<span id="cb21-388"><a href="#cb21-388" aria-hidden="true" tabindex="-1"></a><span class="co"># Treatment belongs in the censoring model unless design knowledge rules it out.</span></span>
-<span id="cb21-389"><a href="#cb21-389" aria-hidden="true" tabindex="-1"></a><span class="co"># Censoring is treatment-independent in this simulation, so including trt_f</span></span>
-<span id="cb21-390"><a href="#cb21-390" aria-hidden="true" tabindex="-1"></a><span class="co"># changes little here -- but the assumption that has to hold is independent</span></span>
-<span id="cb21-391"><a href="#cb21-391" aria-hidden="true" tabindex="-1"></a><span class="co"># censoring *conditional on treatment and covariates*, plus censoring</span></span>
-<span id="cb21-392"><a href="#cb21-392" aria-hidden="true" tabindex="-1"></a><span class="co"># positivity, and the code should say so to be reusable.</span></span>
-<span id="cb21-393"><a href="#cb21-393" aria-hidden="true" tabindex="-1"></a>cens_for_ate <span class="ot">&lt;-</span> <span class="fu">coxph</span>(<span class="fu">Surv</span>(time, event <span class="sc">==</span> <span class="dv">0</span>) <span class="sc">~</span> trt_f <span class="sc">+</span> age <span class="sc">+</span> sex, <span class="at">data =</span> df,</span>
-<span id="cb21-394"><a href="#cb21-394" aria-hidden="true" tabindex="-1"></a>                      <span class="at">x =</span> <span class="cn">TRUE</span>, <span class="at">y =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb21-395"><a href="#cb21-395" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-396"><a href="#cb21-396" aria-hidden="true" tabindex="-1"></a>ate_surv <span class="ot">&lt;-</span> <span class="fu">ate</span>(</span>
-<span id="cb21-397"><a href="#cb21-397" aria-hidden="true" tabindex="-1"></a>  <span class="at">event       =</span> cox_for_ate,</span>
-<span id="cb21-398"><a href="#cb21-398" aria-hidden="true" tabindex="-1"></a>  <span class="at">treatment   =</span> ps_for_ate,</span>
-<span id="cb21-399"><a href="#cb21-399" aria-hidden="true" tabindex="-1"></a>  <span class="at">censor      =</span> cens_for_ate,</span>
-<span id="cb21-400"><a href="#cb21-400" aria-hidden="true" tabindex="-1"></a>  <span class="at">data        =</span> df,</span>
-<span id="cb21-401"><a href="#cb21-401" aria-hidden="true" tabindex="-1"></a>  <span class="at">times       =</span> <span class="dv">5</span>,</span>
-<span id="cb21-402"><a href="#cb21-402" aria-hidden="true" tabindex="-1"></a>  <span class="at">estimator   =</span> <span class="fu">c</span>(<span class="st">"Gformula"</span>, <span class="st">"IPTW"</span>, <span class="st">"AIPTW"</span>),</span>
-<span id="cb21-403"><a href="#cb21-403" aria-hidden="true" tabindex="-1"></a>  <span class="at">cause       =</span> <span class="dv">1</span>,</span>
-<span id="cb21-404"><a href="#cb21-404" aria-hidden="true" tabindex="-1"></a>  <span class="at">se          =</span> <span class="cn">TRUE</span>,</span>
-<span id="cb21-405"><a href="#cb21-405" aria-hidden="true" tabindex="-1"></a>  <span class="at">B           =</span> <span class="dv">0</span>,</span>
-<span id="cb21-406"><a href="#cb21-406" aria-hidden="true" tabindex="-1"></a>  <span class="at">verbose     =</span> <span class="cn">FALSE</span></span>
-<span id="cb21-407"><a href="#cb21-407" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb21-408"><a href="#cb21-408" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-409"><a href="#cb21-409" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(ate_surv)</span>
-<span id="cb21-410"><a href="#cb21-410" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-411"><a href="#cb21-411" aria-hidden="true" tabindex="-1"></a><span class="co"># The summary displays one estimator; put all three side by side</span></span>
-<span id="cb21-412"><a href="#cb21-412" aria-hidden="true" tabindex="-1"></a>ate_tab <span class="ot">&lt;-</span> <span class="fu">as.data.frame</span>(data.table<span class="sc">::</span><span class="fu">as.data.table</span>(ate_surv, <span class="at">type =</span> <span class="st">"diffRisk"</span>))</span>
-<span id="cb21-413"><a href="#cb21-413" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(ate_tab[, <span class="fu">c</span>(<span class="st">"estimator"</span>, <span class="st">"estimate"</span>, <span class="st">"se"</span>, <span class="st">"lower"</span>, <span class="st">"upper"</span>)],</span>
-<span id="cb21-414"><a href="#cb21-414" aria-hidden="true" tabindex="-1"></a>             <span class="at">digits =</span> <span class="dv">3</span>,</span>
-<span id="cb21-415"><a href="#cb21-415" aria-hidden="true" tabindex="-1"></a>             <span class="at">caption =</span> <span class="st">"Risk difference at t = 5 under each estimator."</span>)</span>
-<span id="cb21-416"><a href="#cb21-416" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb21-417"><a href="#cb21-417" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-418"><a href="#cb21-418" aria-hidden="true" tabindex="-1"></a>The object contains three estimators, shown side-by-side in the table:</span>
-<span id="cb21-419"><a href="#cb21-419" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-420"><a href="#cb21-420" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Gformula** — parametric g-computation using the Cox model only.</span>
-<span id="cb21-421"><a href="#cb21-421" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**IPTW** — inverse probability of treatment weighting.</span>
-<span id="cb21-422"><a href="#cb21-422" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**AIPTW** — augmented IPTW (doubly robust); usually the best default, though</span>
-<span id="cb21-423"><a href="#cb21-423" aria-hidden="true" tabindex="-1"></a>  not unconditionally. It earns that status when the nuisance models are</span>
-<span id="cb21-424"><a href="#cb21-424" aria-hidden="true" tabindex="-1"></a>  flexible and cross-fitted, treatment and censoring probabilities stay away</span>
-<span id="cb21-425"><a href="#cb21-425" aria-hidden="true" tabindex="-1"></a>  from zero, and the censoring assumption holds conditional on treatment and</span>
-<span id="cb21-426"><a href="#cb21-426" aria-hidden="true" tabindex="-1"></a>  covariates. Where positivity is thin it can be less stable than a simpler</span>
-<span id="cb21-427"><a href="#cb21-427" aria-hidden="true" tabindex="-1"></a>  estimator.</span>
-<span id="cb21-428"><a href="#cb21-428" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-429"><a href="#cb21-429" aria-hidden="true" tabindex="-1"></a>All three agree, and all three are close to the truth: $-0.106$, $-0.095$ and</span>
-<span id="cb21-430"><a href="#cb21-430" aria-hidden="true" tabindex="-1"></a>$-0.099$ against a true risk difference of $-0.108$. Treatment cuts the</span>
-<span id="cb21-431"><a href="#cb21-431" aria-hidden="true" tabindex="-1"></a>five-year risk of the event by about ten percentage points. The g-formula has</span>
-<span id="cb21-432"><a href="#cb21-432" aria-hidden="true" tabindex="-1"></a>the smallest standard error, 0.018 against 0.027 for the other two, because it</span>
-<span id="cb21-433"><a href="#cb21-433" aria-hidden="true" tabindex="-1"></a>leans entirely on the Cox model, which is correctly specified here. That is an efficiency gain that comes from an assumption, and AIPTW's wider interval is the</span>
-<span id="cb21-434"><a href="#cb21-434" aria-hidden="true" tabindex="-1"></a>price of not needing it.</span>
+<span id="cb21-334"><a href="#cb21-334" aria-hidden="true" tabindex="-1"></a><span class="co"># Risk by tau in each arm: IPTW (df$ipw, above) times IPCW, Hajek-normalized</span></span>
+<span id="cb21-335"><a href="#cb21-335" aria-hidden="true" tabindex="-1"></a>risk_tau <span class="ot">&lt;-</span> <span class="cf">function</span>(a) {</span>
+<span id="cb21-336"><a href="#cb21-336" aria-hidden="true" tabindex="-1"></a>  w <span class="ot">&lt;-</span> <span class="fu">with</span>(df_sub, ipw <span class="sc">*</span> ipcw <span class="sc">*</span> (trt <span class="sc">==</span> a))</span>
+<span id="cb21-337"><a href="#cb21-337" aria-hidden="true" tabindex="-1"></a>  <span class="fu">sum</span>(w <span class="sc">*</span> event_by_tau) <span class="sc">/</span> <span class="fu">sum</span>(w)</span>
+<span id="cb21-338"><a href="#cb21-338" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb21-339"><a href="#cb21-339" aria-hidden="true" tabindex="-1"></a>r1 <span class="ot">&lt;-</span> <span class="fu">risk_tau</span>(<span class="dv">1</span>); r0 <span class="ot">&lt;-</span> <span class="fu">risk_tau</span>(<span class="dv">0</span>)</span>
+<span id="cb21-340"><a href="#cb21-340" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"IPTW x IPCW risk by t = 5: treated %.3f, control %.3f, difference %.3f</span><span class="sc">\n</span><span class="st">"</span>,</span>
+<span id="cb21-341"><a href="#cb21-341" aria-hidden="true" tabindex="-1"></a>            r1, r0, r1 <span class="sc">-</span> r0))</span>
+<span id="cb21-342"><a href="#cb21-342" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb21-343"><a href="#cb21-343" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-344"><a href="#cb21-344" aria-hidden="true" tabindex="-1"></a>IPCW upweights observations that remain uncensored despite having a high</span>
+<span id="cb21-345"><a href="#cb21-345" aria-hidden="true" tabindex="-1"></a>predicted chance of censoring. The non-zero weights here run from 1.001 to 1.155</span>
+<span id="cb21-346"><a href="#cb21-346" aria-hidden="true" tabindex="-1"></a>with a mean of 1.114, which is mild. Combined with the treatment weights, they</span>
+<span id="cb21-347"><a href="#cb21-347" aria-hidden="true" tabindex="-1"></a>give a risk of an event by year 5 of 0.292 under treatment and 0.391 under</span>
+<span id="cb21-348"><a href="#cb21-348" aria-hidden="true" tabindex="-1"></a>control, a difference of $-0.099$, close to the estimates of the next section. That is expected in this simulation: censoring is</span>
+<span id="cb21-349"><a href="#cb21-349" aria-hidden="true" tabindex="-1"></a>exponential dropout with a 40-year mean plus an administrative cutoff, and</span>
+<span id="cb21-350"><a href="#cb21-350" aria-hidden="true" tabindex="-1"></a>neither depends on the covariates in a way that would make censoring strongly</span>
+<span id="cb21-351"><a href="#cb21-351" aria-hidden="true" tabindex="-1"></a>informative. The correction is available and small; in a study where sicker</span>
+<span id="cb21-352"><a href="#cb21-352" aria-hidden="true" tabindex="-1"></a>patients drop out, it would not be.</span>
+<span id="cb21-353"><a href="#cb21-353" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-354"><a href="#cb21-354" aria-hidden="true" tabindex="-1"></a><span class="fu">## Doubly-robust survival estimation</span></span>
+<span id="cb21-355"><a href="#cb21-355" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-356"><a href="#cb21-356" aria-hidden="true" tabindex="-1"></a>The <span class="in">`riskRegression`</span> package combines the outcome model, propensity score,</span>
+<span id="cb21-357"><a href="#cb21-357" aria-hidden="true" tabindex="-1"></a>and censoring model:</span>
+<span id="cb21-358"><a href="#cb21-358" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-361"><a href="#cb21-361" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb21-362"><a href="#cb21-362" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: dr-survival</span></span>
+<span id="cb21-363"><a href="#cb21-363" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb21-364"><a href="#cb21-364" aria-hidden="true" tabindex="-1"></a><span class="co">#| warning: false</span></span>
+<span id="cb21-365"><a href="#cb21-365" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-366"><a href="#cb21-366" aria-hidden="true" tabindex="-1"></a><span class="co"># Average treatment effect on event risk at t = 5</span></span>
+<span id="cb21-367"><a href="#cb21-367" aria-hidden="true" tabindex="-1"></a><span class="co"># Risk difference = P(T(1) &lt;= t) - P(T(0) &lt;= t)</span></span>
+<span id="cb21-368"><a href="#cb21-368" aria-hidden="true" tabindex="-1"></a>df<span class="sc">$</span>trt_f <span class="ot">&lt;-</span> <span class="fu">factor</span>(df<span class="sc">$</span>trt)</span>
+<span id="cb21-369"><a href="#cb21-369" aria-hidden="true" tabindex="-1"></a>cox_for_ate <span class="ot">&lt;-</span> <span class="fu">coxph</span>(<span class="fu">Surv</span>(time, event) <span class="sc">~</span> trt_f <span class="sc">+</span> age <span class="sc">+</span> sex, <span class="at">data =</span> df,</span>
+<span id="cb21-370"><a href="#cb21-370" aria-hidden="true" tabindex="-1"></a>                     <span class="at">x =</span> <span class="cn">TRUE</span>, <span class="at">y =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb21-371"><a href="#cb21-371" aria-hidden="true" tabindex="-1"></a>ps_for_ate  <span class="ot">&lt;-</span> <span class="fu">glm</span>(trt_f <span class="sc">~</span> age <span class="sc">+</span> sex, <span class="at">data =</span> df, <span class="at">family =</span> binomial, <span class="at">x =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb21-372"><a href="#cb21-372" aria-hidden="true" tabindex="-1"></a><span class="co"># With right-censoring, the IPTW/AIPTW survival estimator needs a model for</span></span>
+<span id="cb21-373"><a href="#cb21-373" aria-hidden="true" tabindex="-1"></a><span class="co"># the censoring mechanism (a Cox model for time-to-censoring).</span></span>
+<span id="cb21-374"><a href="#cb21-374" aria-hidden="true" tabindex="-1"></a><span class="co"># Treatment belongs in the censoring model unless design knowledge rules it out.</span></span>
+<span id="cb21-375"><a href="#cb21-375" aria-hidden="true" tabindex="-1"></a><span class="co"># Censoring is treatment-independent in this simulation, so including trt_f</span></span>
+<span id="cb21-376"><a href="#cb21-376" aria-hidden="true" tabindex="-1"></a><span class="co"># changes little here -- but the assumption that has to hold is independent</span></span>
+<span id="cb21-377"><a href="#cb21-377" aria-hidden="true" tabindex="-1"></a><span class="co"># censoring *conditional on treatment and covariates*, plus censoring</span></span>
+<span id="cb21-378"><a href="#cb21-378" aria-hidden="true" tabindex="-1"></a><span class="co"># positivity, and the code should say so to be reusable.</span></span>
+<span id="cb21-379"><a href="#cb21-379" aria-hidden="true" tabindex="-1"></a>cens_for_ate <span class="ot">&lt;-</span> <span class="fu">coxph</span>(<span class="fu">Surv</span>(time, event <span class="sc">==</span> <span class="dv">0</span>) <span class="sc">~</span> trt_f <span class="sc">+</span> age <span class="sc">+</span> sex, <span class="at">data =</span> df,</span>
+<span id="cb21-380"><a href="#cb21-380" aria-hidden="true" tabindex="-1"></a>                      <span class="at">x =</span> <span class="cn">TRUE</span>, <span class="at">y =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb21-381"><a href="#cb21-381" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-382"><a href="#cb21-382" aria-hidden="true" tabindex="-1"></a>ate_surv <span class="ot">&lt;-</span> <span class="fu">ate</span>(</span>
+<span id="cb21-383"><a href="#cb21-383" aria-hidden="true" tabindex="-1"></a>  <span class="at">event       =</span> cox_for_ate,</span>
+<span id="cb21-384"><a href="#cb21-384" aria-hidden="true" tabindex="-1"></a>  <span class="at">treatment   =</span> ps_for_ate,</span>
+<span id="cb21-385"><a href="#cb21-385" aria-hidden="true" tabindex="-1"></a>  <span class="at">censor      =</span> cens_for_ate,</span>
+<span id="cb21-386"><a href="#cb21-386" aria-hidden="true" tabindex="-1"></a>  <span class="at">data        =</span> df,</span>
+<span id="cb21-387"><a href="#cb21-387" aria-hidden="true" tabindex="-1"></a>  <span class="at">times       =</span> <span class="dv">5</span>,</span>
+<span id="cb21-388"><a href="#cb21-388" aria-hidden="true" tabindex="-1"></a>  <span class="at">estimator   =</span> <span class="fu">c</span>(<span class="st">"Gformula"</span>, <span class="st">"IPTW"</span>, <span class="st">"AIPTW"</span>),</span>
+<span id="cb21-389"><a href="#cb21-389" aria-hidden="true" tabindex="-1"></a>  <span class="at">cause       =</span> <span class="dv">1</span>,</span>
+<span id="cb21-390"><a href="#cb21-390" aria-hidden="true" tabindex="-1"></a>  <span class="at">se          =</span> <span class="cn">TRUE</span>,</span>
+<span id="cb21-391"><a href="#cb21-391" aria-hidden="true" tabindex="-1"></a>  <span class="at">B           =</span> <span class="dv">0</span>,</span>
+<span id="cb21-392"><a href="#cb21-392" aria-hidden="true" tabindex="-1"></a>  <span class="at">verbose     =</span> <span class="cn">FALSE</span></span>
+<span id="cb21-393"><a href="#cb21-393" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb21-394"><a href="#cb21-394" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-395"><a href="#cb21-395" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(ate_surv)</span>
+<span id="cb21-396"><a href="#cb21-396" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-397"><a href="#cb21-397" aria-hidden="true" tabindex="-1"></a><span class="co"># The summary displays one estimator; put all three side by side</span></span>
+<span id="cb21-398"><a href="#cb21-398" aria-hidden="true" tabindex="-1"></a>ate_tab <span class="ot">&lt;-</span> <span class="fu">as.data.frame</span>(data.table<span class="sc">::</span><span class="fu">as.data.table</span>(ate_surv, <span class="at">type =</span> <span class="st">"diffRisk"</span>))</span>
+<span id="cb21-399"><a href="#cb21-399" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(ate_tab[, <span class="fu">c</span>(<span class="st">"estimator"</span>, <span class="st">"estimate"</span>, <span class="st">"se"</span>, <span class="st">"lower"</span>, <span class="st">"upper"</span>)],</span>
+<span id="cb21-400"><a href="#cb21-400" aria-hidden="true" tabindex="-1"></a>             <span class="at">digits =</span> <span class="dv">3</span>,</span>
+<span id="cb21-401"><a href="#cb21-401" aria-hidden="true" tabindex="-1"></a>             <span class="at">caption =</span> <span class="st">"Risk difference at t = 5 under each estimator."</span>)</span>
+<span id="cb21-402"><a href="#cb21-402" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb21-403"><a href="#cb21-403" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-404"><a href="#cb21-404" aria-hidden="true" tabindex="-1"></a>The object contains three estimators, shown side-by-side in the table:</span>
+<span id="cb21-405"><a href="#cb21-405" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-406"><a href="#cb21-406" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Gformula** — parametric g-computation using the Cox model only.</span>
+<span id="cb21-407"><a href="#cb21-407" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**IPTW** — inverse probability of treatment weighting.</span>
+<span id="cb21-408"><a href="#cb21-408" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**AIPTW** — augmented IPTW (doubly robust); usually the best default, though</span>
+<span id="cb21-409"><a href="#cb21-409" aria-hidden="true" tabindex="-1"></a>  not unconditionally. It earns that status when the nuisance models are</span>
+<span id="cb21-410"><a href="#cb21-410" aria-hidden="true" tabindex="-1"></a>  flexible and cross-fitted, treatment and censoring probabilities stay away</span>
+<span id="cb21-411"><a href="#cb21-411" aria-hidden="true" tabindex="-1"></a>  from zero, and the censoring assumption holds conditional on treatment and</span>
+<span id="cb21-412"><a href="#cb21-412" aria-hidden="true" tabindex="-1"></a>  covariates. Where positivity is thin it can be less stable than a simpler</span>
+<span id="cb21-413"><a href="#cb21-413" aria-hidden="true" tabindex="-1"></a>  estimator.</span>
+<span id="cb21-414"><a href="#cb21-414" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-415"><a href="#cb21-415" aria-hidden="true" tabindex="-1"></a>All three agree, and all three are close to the truth: $-0.106$, $-0.095$ and</span>
+<span id="cb21-416"><a href="#cb21-416" aria-hidden="true" tabindex="-1"></a>$-0.099$ against a true risk difference of $-0.108$. Treatment cuts the</span>
+<span id="cb21-417"><a href="#cb21-417" aria-hidden="true" tabindex="-1"></a>five-year risk of the event by about ten percentage points. The g-formula has</span>
+<span id="cb21-418"><a href="#cb21-418" aria-hidden="true" tabindex="-1"></a>the smallest standard error, 0.018 against 0.027 for the other two, because it</span>
+<span id="cb21-419"><a href="#cb21-419" aria-hidden="true" tabindex="-1"></a>leans entirely on the Cox model, which is correctly specified here. That is an efficiency gain that comes from an assumption, and AIPTW's wider interval is the</span>
+<span id="cb21-420"><a href="#cb21-420" aria-hidden="true" tabindex="-1"></a>price of not needing it.</span>
+<span id="cb21-421"><a href="#cb21-421" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-422"><a href="#cb21-422" aria-hidden="true" tabindex="-1"></a>We get some reassurance if the three estimates are close. Otherwise we need to check the model specifications.</span>
+<span id="cb21-423"><a href="#cb21-423" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-424"><a href="#cb21-424" aria-hidden="true" tabindex="-1"></a><span class="fu">## Hazard ratio vs RMST: which to report?</span></span>
+<span id="cb21-425"><a href="#cb21-425" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-426"><a href="#cb21-426" aria-hidden="true" tabindex="-1"></a>In practice it’s often easier to justify the RMST difference as a causal effect than the hazard ratio.</span>
+<span id="cb21-427"><a href="#cb21-427" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-428"><a href="#cb21-428" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Quantity <span class="pp">|</span> Pro <span class="pp">|</span> Con <span class="pp">|</span></span>
+<span id="cb21-429"><a href="#cb21-429" aria-hidden="true" tabindex="-1"></a><span class="pp">|---|---|---|</span></span>
+<span id="cb21-430"><a href="#cb21-430" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **Hazard ratio** <span class="pp">|</span> Compact summary; familiar <span class="pp">|</span> A constant ratio assumes proportional hazards. The treatment-specific hazards compare different sets of survivors as follow-up proceeds. <span class="pp">|</span></span>
+<span id="cb21-431"><a href="#cb21-431" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **RMST difference** <span class="pp">|</span> Directly interpretable as "years gained"; no PH assumption <span class="pp">|</span> Depends on cutoff $\tau$; less familiar <span class="pp">|</span></span>
+<span id="cb21-432"><a href="#cb21-432" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **Survival probability difference at t** <span class="pp">|</span> Direct probability statement <span class="pp">|</span> Depends on choice of $t$ <span class="pp">|</span></span>
+<span id="cb21-433"><a href="#cb21-433" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-434"><a href="#cb21-434" aria-hidden="true" tabindex="-1"></a>In practice, report at least:</span>
 <span id="cb21-435"><a href="#cb21-435" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-436"><a href="#cb21-436" aria-hidden="true" tabindex="-1"></a>Agreement across these estimates is reassuring. Disagreement is a warning</span>
-<span id="cb21-437"><a href="#cb21-437" aria-hidden="true" tabindex="-1"></a>about model specification.</span>
-<span id="cb21-438"><a href="#cb21-438" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-439"><a href="#cb21-439" aria-hidden="true" tabindex="-1"></a><span class="fu">## Hazard ratio vs RMST: which to report?</span></span>
-<span id="cb21-440"><a href="#cb21-440" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-441"><a href="#cb21-441" aria-hidden="true" tabindex="-1"></a>For causal reporting, RMST is often easier to defend than the hazard ratio:</span>
-<span id="cb21-442"><a href="#cb21-442" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-443"><a href="#cb21-443" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Quantity <span class="pp">|</span> Pro <span class="pp">|</span> Con <span class="pp">|</span></span>
-<span id="cb21-444"><a href="#cb21-444" aria-hidden="true" tabindex="-1"></a><span class="pp">|---|---|---|</span></span>
-<span id="cb21-445"><a href="#cb21-445" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **Hazard ratio** <span class="pp">|</span> Compact summary; familiar <span class="pp">|</span> A constant ratio assumes proportional hazards. The treatment-specific hazards compare different sets of survivors as follow-up proceeds. <span class="pp">|</span></span>
-<span id="cb21-446"><a href="#cb21-446" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **RMST difference** <span class="pp">|</span> Directly interpretable as "years gained"; no PH assumption <span class="pp">|</span> Depends on cutoff $\tau$; less familiar <span class="pp">|</span></span>
-<span id="cb21-447"><a href="#cb21-447" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **Survival probability difference at t** <span class="pp">|</span> Direct probability statement <span class="pp">|</span> Depends on choice of $t$ <span class="pp">|</span></span>
-<span id="cb21-448"><a href="#cb21-448" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-449"><a href="#cb21-449" aria-hidden="true" tabindex="-1"></a>In practice, report at least:</span>
-<span id="cb21-450"><a href="#cb21-450" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-451"><a href="#cb21-451" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>The KM curves with risk tables (description).</span>
-<span id="cb21-452"><a href="#cb21-452" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>The Cox HR with adjustment (familiar comparison to literature).</span>
-<span id="cb21-453"><a href="#cb21-453" aria-hidden="true" tabindex="-1"></a><span class="ss">3. </span>The RMST difference at a clinically meaningful $\tau$ (interpretable</span>
-<span id="cb21-454"><a href="#cb21-454" aria-hidden="true" tabindex="-1"></a>   causal contrast).</span>
-<span id="cb21-455"><a href="#cb21-455" aria-hidden="true" tabindex="-1"></a><span class="ss">4. </span>The DR ATE on survival probability at one or two follow-up times.</span>
+<span id="cb21-436"><a href="#cb21-436" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>The KM curves with risk tables (description).</span>
+<span id="cb21-437"><a href="#cb21-437" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>The Cox HR with adjustment (familiar comparison to literature).</span>
+<span id="cb21-438"><a href="#cb21-438" aria-hidden="true" tabindex="-1"></a><span class="ss">3. </span>The RMST difference at a clinically meaningful $\tau$ (interpretable</span>
+<span id="cb21-439"><a href="#cb21-439" aria-hidden="true" tabindex="-1"></a>   causal contrast).</span>
+<span id="cb21-440"><a href="#cb21-440" aria-hidden="true" tabindex="-1"></a><span class="ss">4. </span>The DR ATE on survival probability at one or two follow-up times.</span>
+<span id="cb21-441"><a href="#cb21-441" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-442"><a href="#cb21-442" aria-hidden="true" tabindex="-1"></a><span class="fu">## Connections</span></span>
+<span id="cb21-443"><a href="#cb21-443" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-444"><a href="#cb21-444" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>The <span class="co">[</span><span class="ot">G-Methods chapter</span><span class="co">](g-methods.qmd)</span> covers IPTW with time-varying</span>
+<span id="cb21-445"><a href="#cb21-445" aria-hidden="true" tabindex="-1"></a>  treatments — directly applicable when treatment evolves during</span>
+<span id="cb21-446"><a href="#cb21-446" aria-hidden="true" tabindex="-1"></a>  follow-up. The IPCW machinery here is the censoring analogue.</span>
+<span id="cb21-447"><a href="#cb21-447" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>The <span class="co">[</span><span class="ot">Heterogeneous Effects chapter</span><span class="co">](heterogeneous-effects.qmd)</span> ML</span>
+<span id="cb21-448"><a href="#cb21-448" aria-hidden="true" tabindex="-1"></a>  methods extend to survival via causal survival forests</span>
+<span id="cb21-449"><a href="#cb21-449" aria-hidden="true" tabindex="-1"></a>  (<span class="in">`grf::causal_survival_forest`</span>).</span>
+<span id="cb21-450"><a href="#cb21-450" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>The <span class="co">[</span><span class="ot">Bayesian Causal Inference chapter</span><span class="co">](bayesian-causal.qmd)</span> extends</span>
+<span id="cb21-451"><a href="#cb21-451" aria-hidden="true" tabindex="-1"></a>  to survival via Bayesian additive regression trees for time-to-event</span>
+<span id="cb21-452"><a href="#cb21-452" aria-hidden="true" tabindex="-1"></a>  outcomes (<span class="in">`BART::surv.bart`</span> for discrete-time survival, or <span class="in">`BART::abart`</span></span>
+<span id="cb21-453"><a href="#cb21-453" aria-hidden="true" tabindex="-1"></a>  for an accelerated-failure-time model with right-censoring).</span>
+<span id="cb21-454"><a href="#cb21-454" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-455"><a href="#cb21-455" aria-hidden="true" tabindex="-1"></a><span class="fu">## Summary</span></span>
 <span id="cb21-456"><a href="#cb21-456" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-457"><a href="#cb21-457" aria-hidden="true" tabindex="-1"></a><span class="fu">## Connections</span></span>
-<span id="cb21-458"><a href="#cb21-458" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-459"><a href="#cb21-459" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>The <span class="co">[</span><span class="ot">G-Methods chapter</span><span class="co">](g-methods.qmd)</span> covers IPTW with time-varying</span>
-<span id="cb21-460"><a href="#cb21-460" aria-hidden="true" tabindex="-1"></a>  treatments — directly applicable when treatment evolves during</span>
-<span id="cb21-461"><a href="#cb21-461" aria-hidden="true" tabindex="-1"></a>  follow-up. The IPCW machinery here is the censoring analogue.</span>
-<span id="cb21-462"><a href="#cb21-462" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>The <span class="co">[</span><span class="ot">Heterogeneous Effects chapter</span><span class="co">](heterogeneous-effects.qmd)</span> ML</span>
-<span id="cb21-463"><a href="#cb21-463" aria-hidden="true" tabindex="-1"></a>  methods extend to survival via causal survival forests</span>
-<span id="cb21-464"><a href="#cb21-464" aria-hidden="true" tabindex="-1"></a>  (<span class="in">`grf::causal_survival_forest`</span>).</span>
-<span id="cb21-465"><a href="#cb21-465" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>The <span class="co">[</span><span class="ot">Bayesian Causal Inference chapter</span><span class="co">](bayesian-causal.qmd)</span> extends</span>
-<span id="cb21-466"><a href="#cb21-466" aria-hidden="true" tabindex="-1"></a>  to survival via Bayesian additive regression trees for time-to-event</span>
-<span id="cb21-467"><a href="#cb21-467" aria-hidden="true" tabindex="-1"></a>  outcomes (<span class="in">`BART::surv.bart`</span> for discrete-time survival, or <span class="in">`BART::abart`</span></span>
-<span id="cb21-468"><a href="#cb21-468" aria-hidden="true" tabindex="-1"></a>  for an accelerated-failure-time model with right-censoring).</span>
-<span id="cb21-469"><a href="#cb21-469" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-470"><a href="#cb21-470" aria-hidden="true" tabindex="-1"></a><span class="fu">## Summary</span></span>
-<span id="cb21-471"><a href="#cb21-471" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-472"><a href="#cb21-472" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Survival outcomes require methods that handle censoring.</span>
-<span id="cb21-473"><a href="#cb21-473" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Cox models are familiar, but hazard ratios are hard to interpret causally.</span>
-<span id="cb21-474"><a href="#cb21-474" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>RMST differences are often the clearest causal summary.</span>
-<span id="cb21-475"><a href="#cb21-475" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>IPCW handles informative censoring.</span>
-<span id="cb21-476"><a href="#cb21-476" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span><span class="in">`riskRegression::ate`</span> reports g-formula, IPTW, and AIPTW estimates for</span>
-<span id="cb21-477"><a href="#cb21-477" aria-hidden="true" tabindex="-1"></a>  survival probabilities.</span>
+<span id="cb21-457"><a href="#cb21-457" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Survival outcomes require methods that handle censoring.</span>
+<span id="cb21-458"><a href="#cb21-458" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Cox models are familiar, but hazard ratios are hard to interpret causally.</span>
+<span id="cb21-459"><a href="#cb21-459" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>RMST differences are often the clearest causal summary.</span>
+<span id="cb21-460"><a href="#cb21-460" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>IPCW handles informative censoring.</span>
+<span id="cb21-461"><a href="#cb21-461" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span><span class="in">`riskRegression::ate`</span> reports g-formula, IPTW, and AIPTW estimates for</span>
+<span id="cb21-462"><a href="#cb21-462" aria-hidden="true" tabindex="-1"></a>  survival probabilities.</span>
 </code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
 </div></div></div></div></div>
 </div> <!-- /content -->

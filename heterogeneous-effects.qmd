@@ -87,9 +87,7 @@ not from a missing variable.
 
 ## Meta-learners
 
-A meta-learner is a recipe that turns a regression method into a CATE
-estimator. The regression method can be a random forest, boosting, neural
-network, or a simple linear model.
+Suppose we can estimate a regression function. How can we use it to estimate the conditional average treatment effect? We call the different methods below meta-learners. For the regression itself we can use a random forest, boosting, a neural network or even a linear regression.
 
 ### S-learner ("single")
 
@@ -150,10 +148,7 @@ cor_T <- cor(tau_T, tau)
 cat(sprintf("T-learner CATE correlation with truth: %.3f\n", cor_T))
 ```
 
-The T-learner correlates 0.973, essentially the same as the S-learner. Giving
-treatment and control separate outcome models can help with heterogeneity, but
-it can also extrapolate badly when the treated and control covariate
-distributions do not overlap.
+We get a correlation of 0.973 for the T-learner, about the same as for the S-learner. Fitting separate regressions can help when the effect is heterogeneous. But suppose we have a treated person and no one like this person in the control group. We have to extrapolate the control regression and the prediction can be quite far off.
 
 ### X-learner [@kunzel-2019-metalearners]
 
@@ -296,9 +291,7 @@ cor_DR <- cor(tau_DR, tau)
 cat(sprintf("DR-learner CATE correlation with truth: %.3f\n", cor_DR))
 ```
 
-The DR-learner correlates 0.953. Its pseudo-outcome divides the treated and control residuals by their respective fitted arm probabilities. Small arm probabilities can amplify these terms. As with the R-learner, each nuisance fit uses 2,500 observations in the two-fold procedure. The
-doubly-robust construction pays off when the nuisance models are wrong, and here
-they are not.
+The correlation for the DR-learner is 0.953. We divide the residual for a treated person by the fitted probability of treatment and the residual for a control by the fitted probability of no treatment. A small denominator can magnify either residual. As with the R-learner we use two folds. Each training sample has 2,500 observations, which we split by treatment status for the outcome regressions. We have no misspecification in this example to illustrate the advantage of double robustness.
 
 ## Causal forests
 
@@ -368,15 +361,7 @@ ggplot(comparison, aes(x = X1, y = Predicted)) +
   theme_minimal()
 ```
 
-All six recover the upward slope. Ranked by correlation with the truth, the
-X-learner (0.986) and the causal forest (0.984) come first, the S- and
-T-learners next (0.976 and 0.973), and the R- and DR-learners last (0.951 and
-0.953). Correlation measures how well a learner ranks units. It does not check
-magnitudes: an estimate equal to twice the true CATE has correlation one. For
-the size of the effects we would also report the error against the truth on
-independent data, the bias of the implied ATE, and calibration. The ranking could
-change under a DGP where the nuisance models are misspecified, which is the case
-the doubly-robust constructions are built for.
+All six methods pick up the upward slope. The correlations are 0.986 and 0.984 for the X-learner and the causal forest, 0.976 and 0.973 for the S- and T-learners, and 0.951 and 0.953 for the R- and DR-learners. Notice that if we double every true CATE, we still get the ordering right and a correlation of one. To check magnitudes we would also look at prediction error on independent data, bias in the implied ATE and calibration. The ranking may change if we misspecify a nuisance model. This is where double robustness can help.
 
 ## Best linear projection (BLP)
 
@@ -439,9 +424,7 @@ The forest found the effect modifier without being told which one it was.
 
 ## Policy trees: who should we treat?
 
-A CATE estimate is not yet a policy. If treatment has a cost, the policy
-question is who should be treated. A policy tree turns estimated treatment
-effects into a simple treatment rule.
+If treatment costs two outcome units, whom should we treat? We use the estimated effects to get a simple treatment rule from a policy tree.
 
 ```{r}
 #| label: policy-tree
@@ -510,7 +493,7 @@ lesson is to fit the shallower tree as well and compare them out of sample,
 rather than by their training objective. The point of a shallow tree is
 interpretability; here it also happens to be the better rule.
 
-We can evaluate the two fitted policies independently because we know the simulation law. We draw 100,000 new covariate profiles and apply both trees to each profile. Whenever a tree withholds treatment, its expected gain over treating everyone is the treatment cost minus the conditional treatment effect. When it treats, the two actions agree and the gain is zero.
+We can check the two fitted trees on 100,000 new people drawn from the same population. For each person we know the conditional effect. If the tree says to treat, we do exactly what we would have done under a policy of treating everyone. We gain zero. If it says to withhold treatment we save the cost but forgo the benefit. We credit the tree with the cost less the conditional effect.
 
 ```{r fresh-policy-values}
 set.seed(901)
@@ -600,12 +583,9 @@ knitr::kable(clan_df[, c("quintile", "est.estimate", "se.std.err", "lo", "hi")],
              caption = "GATES: quintile-specific ATEs sorted by predicted CATE. Heterogeneity is evident if quintile estimates differ.")
 ```
 
-The estimated quintile means rise from 1.272 to 2.819, a difference of 1.547.
-Their individual standard errors are about 0.068. The table gives no standard
-error for the difference.
+We get 1.272 for the bottom fifth and 2.819 for the top fifth, a difference of 1.547. The two standard errors are about 0.068 each. We cannot calculate the standard error of the difference from these two numbers alone.
 
-We know the true effect for each simulated person, so we can check the ranking
-separately from the estimation of the group means.
+We can sort these people twice, once by the effects we gave them and once by the forest predictions. Keeping the true effects when we compare the two sorts lets us see what we lost in the ranking alone.
 
 ```{r}
 #| label: gates-ranking-check
@@ -629,9 +609,7 @@ held-out observations.
 
 ## Causal forests with panel data
 
-With panel data, unit effects can be correlated with treatment and
-covariates. A cross-sectional causal forest can then be biased. Two
-practical fixes are:
+A firm that tends to receive treatment may also have persistently high outcomes. If the firm effect is correlated with treatment and covariates, fitting a forest as if we had a cross section can give a biased answer. Let’s see what each of the following changes does.
 
 1. **Demean by fixed effects** before running the causal forest.
 2. **Pass a `clusters` argument** to `causal_forest` so that observations
@@ -647,9 +625,7 @@ $W_{it} \sim \text{Bernoulli}(\Lambda(0.3 V_{1,i} + 0.5\alpha_i))$, so the unit
 effect drives treatment. The CATE is $\tau_{it} = 0.5 + V_{1,it}$, and the
 outcome is $Y_{it} = \alpha_i + V_{1,it} + \tau_{it} W_{it} + N(0,1)$.
 
-The unit effect raises both the treatment probability and the outcome, and the
-forest never sees it. That is textbook fixed-effect confounding. The true ATE
-is 0.566 in this draw.
+In the simulation we know the firm effect. We leave it out when we fit the forest. So we have an omitted variable that increases both the probability of treatment and the mean outcome. The true ATE in this sample is 0.566.
 
 ```{r}
 #| label: panel-dgp
@@ -695,7 +671,7 @@ cat(sprintf("Naive panel CF ATE: %.3f  (SE = %.3f)\n",
 cat(sprintf("True ATE: %.3f\n", mean(tau_panel)))
 ```
 
-The naive forest gives 1.715 with a standard error of 0.125. It exceeds the realized average effect of 0.566 by 1.149, about nine reported standard errors.
+We get 1.715 with a standard error of 0.125. We missed 0.566 by 1.149. That is about nine times the standard error the naive forest gave us.
 
 Adding `clusters = firm` keeps a firm's observations together when `grf`
 does the honest sample split. Note what this does and does not do: it makes
@@ -754,12 +730,7 @@ cat(sprintf("Within-transform CF ATE: %.3f  (SE = %.3f)\n",
             ate_fe["estimate"], ate_fe["std.err"]))
 ```
 
-The within transform gives 0.584 with a standard error of 0.101. Sweeping out
-the firm means removed the additive firm effect, which is the confounder here and
-which clustering did not touch. The estimate sits close to the average effect of
-0.566, but that closeness is a feature of this design. After demeaning, the
-forest targets the weighted within-firm contrast described above, and with
-heterogeneous effects that target need not equal the original ATE.
+Subtract each firm’s own means and try again. We get 0.584 with a standard error of 0.101. When we took the firm mean out of the outcome we took the additive firm effect out with it. Clustering left it in. We came quite close to 0.566 this time. With heterogeneous effects we have to ask how the forest weights the comparisons within firms. The average we get with those weights need not be the original ATE.
 
 We can see the weighting directly in this simulation because we know each observation’s treatment effect. Remove the entire untreated potential outcome and regress the remaining treatment contribution, $W_{it}\tau_{it}$, on treatment after centering both within firm. Firm $i$ contributes $(1-\bar W_i)\sum_t W_{it}\tau_{it}$ to the slope numerator. The denominator is the same sum with every effect set to one. Thus a treated period receives weight proportional to its firm’s untreated share.
 

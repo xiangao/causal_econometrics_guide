@@ -414,7 +414,7 @@ t(vapply(c(dose_2 = 2, dose_6 = 6, dose_10 = 10),
 
 At dose 2 the effective count is 954. At dose 6 it falls to 4.2. At dose 10, beyond the observed range, one subject supplies 96.5% of the residual correction’s weight. The outcome regression also extrapolates there. A smooth curve in this region gives little evidence about the response at those doses.
 
-We can calculate the conditional sampling standard deviation of the entire estimator in this simulation. Hold doses and covariates fixed. The fitted dose densities and kernel weights are then fixed too. Least squares makes the estimate a weighted sum of the observed outcomes. Its weights are the sum of the prediction weights and the residuals from projecting the normalized kernel weights onto the outcome design. These two vectors are orthogonal. Since the generating errors are independent with variance one, the squared lengths of the two vectors add to the conditional variance.
+How much would our estimate change if we drew just the outcome errors again? Hold the doses and covariates fixed. This fixes the fitted dose densities and the kernel weights. Since we used least squares we can write the whole estimate as a weighted sum of outcomes. Start with the weights for the predictions. Regress the normalized kernel weights on the regressors in the outcome equation and add the residuals to the prediction weights. These residuals are orthogonal to the prediction weights. The errors we generated are independent with variance one, so we can square and sum the entries of each vector and add the two sums to get the conditional variance.
 
 ```{r conditional-dose-uncertainty}
 design <- model.matrix(mu_fit)
@@ -442,15 +442,7 @@ The conditional standard deviation is `r sprintf("%.3f",dose_sds[1])` at dose 2,
 
 Which curve is centered correctly when we hold the design fixed? The combined weights reproduce every fitted outcome feature at the target dose, averaged over the observed covariates. The generating mean belongs to that model. Hence the conditional mean of the estimate at $d$ is $\mu(d)+0.3(\bar X_1-\bar X_2)$. The covariate term cancels when we compare two doses. For dose 6 minus dose 2 the true contrast is 3.20 and the fitted contrast is `r sprintf("%.2f",contrast_62)`. Using the difference between the two weight vectors gives a paired conditional standard deviation of `r sprintf("%.3f",sd_62)`. This calculation accounts for both estimates using the same outcomes.
 
-Read this as an illustrative kernel-AIPW construction rather than a
-turnkey doubly robust theorem. For continuous treatments, a formal
-doubly robust dose-response result -- consistency if either the
-outcome model or the GPS is correct -- requires additional bandwidth,
-nuisance-convergence-rate, smoothness, and orthogonalization conditions
-(see Kennedy et al. on continuous-treatment DR estimators). The
-self-normalized kernel correction shown here conveys the intuition but
-does not by itself establish those guarantees. As usual, the bandwidth
-trades bias against variance.
+Suppose we get the GPS right and the outcome regression wrong. To claim consistency in this case or when only the outcome regression is right, we need more than the self-normalized kernel correction we used to illustrate the idea. We need conditions on the bandwidth, the rates at which we estimate the nuisance functions, smoothness and orthogonalization. See Kennedy et al. on doubly robust estimators for continuous treatments. As usual a smaller bandwidth tends to reduce bias and increase variance.
 
 The `causaldrf` package provides ready-made versions of these estimators,
 including `hi_est`, `iptw_est`, `aipwee_est`, `gam_est`, `nw_est`, and
@@ -468,10 +460,9 @@ keeps the counterfactual treatment closer to the observed support.
 
 Let $H_t$ denote the history just before treatment and $a$ the dose that would arise at that history. A modified policy assigns $d_t(a,H_t)$. A one-unit downward shift assigns $a-1$ wherever that value is supported. A static policy such as $d_t(a,H_t)=0$ ignores the natural dose. We target the mean outcome under the sequence of assigned doses.
 
-For the static policies used below, identification requires consistency, sequential exchangeability and positivity along each regime. A longitudinal policy that uses the natural dose generally needs the stronger sequential randomization condition of Díaz et al., which also covers future natural treatments. For a shift, each assigned dose must lie in the conditional support. Near its lower boundary we can leave a dose unchanged when subtracting one would take it outside.
+We cannot always subtract one from a person’s dose. Say this person already has the lowest possible dose given the treatment and covariate history. We can leave the dose alone whenever subtracting one would take us outside the conditional support. For the static policies below we need consistency, sequential exchangeability and positivity along each regime. For a longitudinal policy that uses the natural dose we generally need the stronger sequential randomization condition of Díaz et al. It also covers future natural doses.
 
-Given those three, the estimand has a sequential-regression form. Start at the
-last period and work backwards:
+Under these conditions we can write the mean as a sequence of regressions. We start with the last period and work backwards.
 
 $$Q_{T+1}^{d}=Y,\qquad Q_t(a,h)=E[Q_{t+1}^{d}\mid A_t=a,H_t=h],\qquad Q_t^{d}=Q_t(d_t(A_t,H_t),H_t).$$ {#eq-continuous-treatments-lmtp}
 
@@ -509,7 +500,7 @@ lmtp_data <- data.frame(L_1, A_1, L_2, A_2, Y)
 head(lmtp_data)
 ```
 
-We compare two static policies for a binary treatment. One sets both treatments to zero and the other sets both to one. The following function implements the first policy.
+We use a binary treatment in two periods. The first policy sets both treatments to zero and the second sets both to one. We write a function for the first policy.
 
 ```{r}
 #| label: shift-fn

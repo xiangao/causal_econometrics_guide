@@ -8,8 +8,7 @@ library(ggplot2)
 library(knitr)
 ```
 
-Shift-share, or Bartik, instruments answer one specific problem, so it is
-clearest to write the regression down first.
+To see why we might want a shift-share instrument, also called a Bartik instrument, let us start with the regression we would like to run.
 
 We want the effect of a local economic shock on a local outcome. For region
 $\ell$,
@@ -72,8 +71,7 @@ outcome of interest.
 
 ## Two identification views
 
-There are two ways to justify a shift-share instrument. They put the
-exogeneity assumption on different objects.
+Suppose we are willing to take the industry shocks as exogenous. Do we have to make the same assumption about the local shares? We have two arguments available to us.
 
 ### Share view (GPSS 2020)
 
@@ -100,16 +98,11 @@ second-stage unobservables, conditional on industry-level controls.
 @borusyak-hull-jaravel-2022 (henceforth BHJ) show how to rewrite the
 regression at the shock level.
 
-The two views are not mutually exclusive. In an application, we should be
-clear which one is being defended and report diagnostics for both.
+Both arguments could hold. We should say which one we rely on in an application and report the diagnostics for both.
 
 ## Inference
 
-Standard OLS or cluster-robust standard errors on the regional regression
-can underestimate uncertainty because several regions share the same industry
-shocks. Regional clustering omits cross-region score covariances. Positive
-omitted covariance in aggregate understates the score variance, and negative
-omitted covariance in aggregate overstates it. Two corrections are now standard:
+Take two regions with much of their employment in the same industry. Both get the same industry shock. Even if we cluster by region we leave out the covariance between the scores of these two regions. Add up all the covariances we leave out. If the sum is positive we understate the variance of the score. If it is negative we overstate it. So even the clustered standard errors, like the usual OLS ones, can be too small. There are two standard ways to correct this.
 
 - **Cluster on shocks (BHJ)**: equivalent to running the regression at the
   industry-shock level. Implemented via shock-level reweighting.
@@ -118,9 +111,7 @@ omitted covariance in aggregate overstates it. Two corrections are now standard:
 
 ## Simulation: build intuition
 
-The aim is to see the shift-share IV recover a known effect that OLS misses,
-and then to break the identifying assumption on purpose and see which
-diagnostic catches it.
+We’ll use a simulation to see if shift-share IV can recover the true effect when OLS is biased. Then we violate the identifying assumption and see which diagnostic picks up the violation.
 
 We use 500 regions and 20 industries. Each region has a vector of industry
 shares $s_{\ell k}$ summing to one, concentrated so that a few industries
@@ -249,7 +240,7 @@ using one share as the instrument, and when $\text{Cov}(s_{\cdot k}, X)$ is
 near zero that ratio explodes. It is a weak-instrument artefact, one industry
 at a time.
 
-We can compute each industry’s contribution directly from its reduced form. When the industry first stage is nonzero,
+We can calculate the contribution of each industry directly from the reduced form. With a nonzero industry first stage,
 
 $$
 \alpha_k \hat\beta_k
@@ -260,11 +251,9 @@ $$ {#eq-shift-share-iv-6}
 
 the industry first stage cancels. A small weight alone therefore tells us little about the contribution: it multiplies a potentially large ratio. Industry 18 contributes `r sprintf("%.4f", contribution[18])` to the overall coefficient, and industry 4 contributes `r sprintf("%.4f", contribution[4])`. If an industry's first stage is exactly zero, its individual IV ratio is undefined. The reduced-form expression on the right still gives its contribution whenever the aggregate first stage is nonzero. A weak aggregate first stage remains a concern for the overall estimate.
 
-The six estimates attached to the larger weights range from 0.469 to 1.025. In this simulation the structural effect is 0.5 throughout, so their dispersion occurs even with a common effect. In an application we would examine the first stages, uncertainty and exclusion arguments before interpreting differences as effect heterogeneity.
+Even for the six industries with larger weights the estimates vary from 0.469 to 1.025. We used the same coefficient of 0.5 for everybody in the simulation. In practice we need to check the first stages, standard errors and exclusion restrictions before attributing the differences to heterogeneous effects.
 
-The plot below makes the pairing visible: each industry's just-identified IV
-estimate on the vertical axis, with point size proportional to its Rotemberg
-weight. The outlying estimates are the smallest points.
+We plot the just-identified IV estimate for each industry on the vertical axis. The size of the point depends on the absolute value of the Rotemberg weight. Notice that the outliers have the smallest weights in absolute value.
 
 ```{r}
 #| label: rotemberg-plot
@@ -293,7 +282,7 @@ $$
 Y_\ell = 0.5 X_\ell + u_\ell + 0.6 v_\ell + \eta_\ell .
 $$ {#eq-shift-share-iv-7}
 
-Industry 1’s modified share now depends on the outcome confounder. Renormalizing the shares also changes the other nineteen. This threatens the share-based identification argument. Under shock-based identification, validity instead depends on the shock design, and precision depends in part on how concentrated exposure is across shocks. We examine how sensitive this realization is to dropping industry 1.
+We have made the share of industry 1 depend on the confounder in the outcome equation. We have also changed all nineteen other shares by making the shares add up to one again. We now have a problem arguing from exogenous shares. If we argue from the shocks we have to defend the shock design, and how much precision we get depends in part on how many shocks account for most of the exposure. Let us leave industry 1 out and see what happens in this draw.
 
 ```{r}
 #| label: bad-shares
@@ -327,7 +316,7 @@ ivss_loo <- feols(Y ~ 1 | X ~ B, data = tibble(X = X_bad, Y = Y_bad, B = B_loo))
 cat("Shift-share IV without industry 1:", round(coef(ivss_loo)["fit_X"], 3), "\n")
 ```
 
-The original and modified examples give 0.531 and 0.798. To isolate the change in shares, we can use the modified example’s treatment noise, outcome noise and confounder in both runs. The estimate is then 0.512 with the original shares and 0.798 with the modified shares. Industry 1 has Rotemberg weight 0.11. Dropping it gives 0.48 in this draw, although the remaining shares still depend on the confounder through renormalization.
+We went from 0.531 to 0.798. How much of that came from changing the shares? Use the confounder and the two errors, one for treatment and one for the outcome, from the modified example in both runs. Now we go from 0.512 to 0.798 just by changing the shares. Industry 1 gets a Rotemberg weight of 0.11. Leaving it out gives 0.48 this time. Remember that we have already divided the remaining shares by a sum involving the confounder.
 
 ## Empirical: the China shock (Autor, Dorn, Hanson 2013)
 

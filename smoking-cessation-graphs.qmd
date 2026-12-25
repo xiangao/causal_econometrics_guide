@@ -140,13 +140,13 @@ $$
 E[Y(a)] = E_X\{E(Y \mid A=a, X)\}.
 $$ {#eq-smoking-cessation-graphs-1}
 
-This formula is not a modeling claim by itself. It is the observed-data functional implied by the graph. Estimation still requires nuisance models for the outcome regression and treatment mechanism.
+For example, we first calculate the mean weight change among quitters given the baseline covariates. We then average over the covariate distribution of the whole sample. The graph gives us the adjustment formula. We still have to specify the two regressions for AIPW.
 
 ## Estimation with AIPW
 
 The estimator is that of Robins, Rotnitzky and Zhao [-@robins-rotnitzky-zhao-1994]. The NHEFS analysis it mirrors is Hernán and Robins [-@hernan-robins-2020].
 
-The book keeps identification and estimation as separate steps. The graph supplies the adjustment set; the estimator uses that set.
+We used the graph to decide which variables to adjust for. We now use all nine in each regression.
 
 ```{r}
 aipw_backdoor <- function(data, treatment, outcome, adjust) {
@@ -196,9 +196,9 @@ Some people had no follow-up weight. We don’t know how much they gained or
 lost. If including them would have changed the weight difference between
 quitters and continuing smokers, our estimate would change too.
 
-The reported interval uses the sample standard deviation of the augmented scores divided by the square root of the sample size. Under independent sampling, overlap, and regularity, this estimates the sampling uncertainty when both regressions are correctly specified and clipping is inactive. If just one regression is correct, the point estimate can still be consistent while fitting the other parameters affects its standard error. With flexible learners, cross-fitting addresses reuse of the observations. The uncertainty calculation also requires conditions on the nuisance estimation errors.
+We divide the sample standard deviation of the augmented scores by the square root of the sample size. This gives us a standard error under independent sampling, overlap and the usual regularity conditions if both regressions are correctly specified and clipping is inactive. If only one regression is correct, the estimate can still be consistent. However, estimating the regression parameters can affect the standard error. With flexible regressions we can use cross-fitting to avoid fitting and evaluating on the same observations. We still need conditions on the estimation errors of both regressions.
 
-We can check the size of the fitting effect in these data by resampling participants. In each bootstrap sample we refit both regressions, predict both potential outcomes, and recompute the adjusted mean difference.
+We can check how much refitting matters by bootstrapping the participants. In each sample we run both regressions and estimate the mean difference again from the two sets of predictions.
 
 ```{r}
 #| code-summary: "Bootstrap uncertainty with both regressions refitted"
@@ -219,7 +219,7 @@ Across 999 resamples the standard deviation of the adjusted estimates was `r spr
 
 ### Missing follow-up weights
 
-How much could the 63 missing follow-up weights change a comparison standardized to all 1,629 baseline profiles? Within each quitting group, we model mean weight change among participants with follow-up and the probability of missing follow-up. We predict both quantities under quitting and under continued smoking for every participant.
+Suppose we want to standardize to the whole sample of 1,629. For each of the 63 people with missing weight, we know the baseline characteristics. Given these characteristics, we estimate how much weight the quitters we followed gained on average and the probability a quitter had no follow-up weight. We do the same for continuing smokers. We make all four predictions for everybody.
 
 ```{r}
 #| code-summary: "Calculate the missing-outcome sensitivity range"
@@ -268,11 +268,11 @@ sens_adj <- adjustmentSets(sensitivity_graph, exposure = "qsmk",
 cat("Number of sufficient adjustment sets:", length(sens_adj), "\n")
 ```
 
-The count is zero. One edge changes the identifying conclusion: under this graph the observed NHEFS variables are not enough to identify the effect, and no adjustment set exists. The data are the same as in the previous section, and the 3.29 kg is still computable, but nothing in this graph justifies reading it as a causal effect. This is why the graph has to come before the estimator.
+We get zero. We have already adjusted for all nine variables and none of them blocks the new path. We can run the same R program on the same data and still get 3.29 kg. Under this graph the NHEFS data cannot identify the effect. This is why we need to specify the graph before interpreting the estimate.
 
 ## Structured Baseline Graph
 
-The simple adjustment graph is often the clearest starting point. A more detailed DAG can record baseline ordering: demographics may precede education, smoking history, activity, and baseline weight; those variables may then affect quitting and later weight change. We write that graph out, ask for its minimal adjustment set, and check whether the set equals the full baseline we used before.
+In the first graph we put all the baseline variables together. Suppose we let age, sex and race affect education, smoking history, activity and baseline weight. These can in turn affect quitting and weight change. We can then check whether we still need all nine variables in the minimal adjustment set.
 
 ```{r}
 structured_graph <- dagitty("dag {
@@ -339,13 +339,10 @@ The path is blocked whatever the arrows upstream of it look like. Why do we need
 sufficient set is therefore still the full baseline, the identifying functional
 is unchanged, and the estimate is still 3.29 kg.
 
-That does not make the detail useless. It records what we believe about the
-baseline ordering, which a reader may want to see. But each arrow is a causal
-assumption that can be wrong, and here none of them is needed to identify this estimand. The grouped adjustment graph asserts less and identifies the same
-thing.
+Take the arrow from exercise to weight in 1971. A reader might well ask why we drew it that way. We could be wrong about the direction. We drew the arrows to show the ordering we had in mind. For identification here we could have stopped with the grouped graph and made fewer assumptions.
 
 ## Summary
 
 We apply the graph-first workflow to the NHEFS question of how quitting smoking affects weight change from 1971 to 1982. The adjustment DAG lets the nine baseline covariates affect both quitting and weight change, and allows no unmeasured common cause beyond them. `dagitty` returns the full baseline as the adjustment set. AIPW on that set gives an adjusted difference of 3.29 kg among people with a recorded follow-up weight, with a standard error of 0.50 kg.
 
-The causal reading rests on the graph. Adding one bidirected edge between quitting and weight change leaves no valid adjustment set. The number can still be computed, but nothing then justifies reading it as an effect. A more detailed ordering among the baseline variables changes nothing here, because every backdoor path ends at a baseline variable we condition on.
+We draw one extra edge and lose the causal interpretation. Why didn’t we lose it when we drew all the extra arrows among the baseline variables? Follow a backdoor path up to the last arrow into weight change. We are adjusting for the variable at the tail of that arrow, regardless of the ordering. On the bidirected edge between quitting and weight change there is no such variable. We can still compute the difference.

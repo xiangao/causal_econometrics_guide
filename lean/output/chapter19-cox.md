@@ -26,9 +26,10 @@ rounds age and $Y$ to four decimals after determining status.
 
 ## What was tied?
 
-We replayed the generator before its file writes. Every CSV entry
-matched. All four tied pairs of failures have different original times.
-The table gives years since entry.
+Did we really have two people fail at exactly the same time? We ran the
+generator again stopping just before writing the files. We got back
+every entry in the CSV. For all four pairs of ties we found different
+failure times before rounding. We give the times in years since entry.
 
     recorded      first     second
   ---------- ---------- ----------
@@ -37,9 +38,9 @@ The table gives years since entry.
       5.0481   5.048067   5.048082
       6.9990   6.999025   6.999032
 
-The two times shared between a failure and a withdrawal have a different
-role. We include both people in the risk sum. Only failures enter
-Efron's adjustment.
+Twice we have somebody withdraw just when somebody else fails. We count
+both in the risk sum. We only count the person who fails in Efron’s
+adjustment.
 
 ## Reconstructing the likelihood
 
@@ -84,10 +85,10 @@ derivative and the information times this direction was 3.317e-08.
 
 ## Separating two kinds of rounding from tie handling
 
-The first four rows use Efron. The middle two round only the indicated
-variable. The last row uses Breslow with both variables rounded. The
-three coefficients are on the log hazard scale. The final column
-exponentiates the treatment coefficient.
+We used Efron for the first four rows, rounding only the variable
+indicated in the middle two. In the last row we rounded both and used
+Breslow. We give the three coefficients on the log hazard scale and also
+exponentiate the treatment coefficient in the last column.
 
   ----------------------------------------------------------------------------
               treatment        age             sex             HR
@@ -118,11 +119,12 @@ the coverage estimate.
   recorded     -0.40421   0.07468   0.07104      0.927   0.00823
   Breslow      -0.40421   0.07468   0.07104      0.927   0.00823
 
-The first row below subtracts the original Efron log hazard ratio from
-its rounded counterpart. The second subtracts Efron from Breslow on the
-rounded records. We report the mean and standard deviation of the paired
-differences, the Monte Carlo standard error of the mean and the largest
-absolute difference.
+How much did rounding matter? In the first row we took the difference in
+the log hazard ratios after and before rounding using Efron both times.
+Then we kept the rounding and subtracted Efron from Breslow. For each
+row we report the average and standard deviation of the paired
+differences, the Monte Carlo standard error of the average and the
+largest absolute difference.
 
              mean         sd          mcse        maxAbs
   ---------- ------------ ----------- ----------- -----------
@@ -143,13 +145,15 @@ changing the design or interval. We report the extension separately.
   additional      9000   -0.40104   0.07023   0.07101    0.95289   0.00223
   full           10000   -0.40135   0.07069   0.07101    0.95030   0.00217
 
-Across the initial 1,000 samples the largest log hazard ratio difference
-between the two solvers was 1.622e-08. Their standard errors agreed to
-within 2.837e-10. All coverage indicators agreed.
+We checked the two solvers on the first 1,000 samples. At most we got a
+difference of 1.622e-08 for the log hazard ratio and 2.837e-10 for its
+standard error. Every time we covered with one we covered with the other
+and vice versa.
 
-These checks describe this generator and sample size. Consistency alone
-does not establish nominal coverage. The strong consistency theorem uses
-diffuse failure times. Fixed rounding can give positive probability to
-individual failure times.
+Would we get the same coverage with a larger sample? Even consistency
+wouldn’t tell us. Also, we assumed diffuse failure times in the proof of
+strong consistency. If we keep rounding to the same number of places we
+can have positive probability at one time. Here we have checked just
+this generator at this sample size.
 
 We used R 4.6.2 and survival 3.8.13.

@@ -1,8 +1,9 @@
-We check how estimating the quintile boundaries affects uncertainty
-about the five population means and the top minus bottom difference. We
-reconstruct the fitted table from the R chapter. We then isolate the
-effect of estimating the cutoffs by repeating the experiment with the
-true ranking.
+Suppose we knew exactly how to rank people by their effects. We’d still
+have to estimate where to cut to get five equal groups in the
+population. How much would that matter for the standard errors of the
+five averages and of the difference between the top and bottom? We get
+back the fitted table in the R book and then try repeated sampling with
+the true ranking.
 
 The chapter draws 5,000 independent subjects with five independent
 uniform covariates on $[0,1]$. Treatment is Bernoulli with log odds
@@ -123,10 +124,11 @@ print(round(c(cov_Q1_Q5=cov(fit$rows[,1],fit$rows[,5])/n,
     ## cov_Q1_Q5     lower     upper
     ## 0.0000051 1.3565107 1.7371070
 
-The chapter reports the first five fixed standard errors. The sixth
-combines the extreme groups in quadrature for comparison. The adjusted
-interval illustrates the formula. Its coverage for the fitted forest
-requires additional conditions on the score errors and ranking.
+We took the first five fixed standard errors from the chapter. For
+comparison we squared the two extreme ones, added them and took the
+square root for the sixth. We give the adjusted interval to show the
+calculation. For coverage with the forest we fitted we’d need more
+assumptions on the errors in the scores and on the ranking.
 
 ## Separate the errors
 
@@ -211,14 +213,14 @@ print(round(data.frame(row.names=labels,v0,delta,adjusted=v0+delta,
 
 ## Coverage under the true ranking
 
-We draw 6,000 samples of 5,000 subjects. We draw only the two relevant
-covariates, treatment and the independent outcome noise. We sort by the
-true effect and recompute the type 7 empirical quantiles on every draw.
-We use the oracle augmented score and, separately, the true effect
-itself. The latter removes outcome noise so we can see the role of the
-estimated boundaries. We check the faster calculation by decomposing the
-variance into variation within and between the five groups and matching
-the full rows above.
+We drew just the two covariates we needed, treatment and the independent
+outcome noise for 5,000 people 6,000 times. Each time we ordered people
+by the true effect and found the type 7 quantiles again. We tried both
+the oracle augmented score and the true effect itself. With the latter
+we can see what the estimated cutoffs do without any outcome noise. To
+check our shortcut we split the variance into variation within and
+between the five groups and got back the answers using all the rows
+above.
 
 ``` r
 flags <- outer(1:5,0:5,"<=")*1
@@ -281,12 +283,12 @@ print(results,digits=4,row.names=FALSE)
 stopifnot(all(is.finite(err)),max(abs(results$empirical/results$theory-1))<.06)
 ```
 
-For the middle quintile the oracle augmented score gave 94.52% coverage
-with the fixed-group standard error and 95.03% with the adjustment. The
-paired Monte Carlo standard error of the change was 0.09 percentage
-points. With the true effect itself the corresponding coverage rates
-were 41.10% and 94.60%. The omitted variance is the same in both
-calculations. It matters more when the within-group noise is small.
+Look at the middle group. We got 94.52% coverage with the oracle
+augmented score treating the groups as fixed and 95.03% with the
+adjustment. The paired Monte Carlo standard error of the change was 0.09
+percentage points. Now put in the true effect itself. We got 41.10% and
+94.60%. We left out exactly the same amount of variance both times. It
+makes much more difference when there is little noise within a group.
 
 For the extreme-group difference the additional variance is $0.24/n$.
 The two individual boundary contributions sum to $0.32/n$. Subtracting

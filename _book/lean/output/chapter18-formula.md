@@ -32,13 +32,14 @@ $$
 E[Y(a,b)] = \int\!\!\int m(x,l)\,dP(l\mid x,A=a)\,dP(x).
 $$
 
-At the last decision exchangeability and consistency identify the
-conditional mean on the first-action group. At the first decision we
-average over the intermediate covariate in that group. First-stage
-exchangeability then lets us average over the original baseline
-distribution. The intermediate distribution is conditional on the first
-treatment alone given baseline. Conditioning it on both decisions would
-select on the intermediate covariate.
+Why don’t we just average over the people who followed both decisions?
+We would select on the intermediate covariate. Given baseline we want
+its distribution among those who took the first treatment we specified.
+We use exchangeability and consistency at the last decision to get the
+conditional mean for this group. Going back one step we average over the
+intermediate covariate in the group. By exchangeability at the first
+decision we can then use the original distribution of the baseline to
+finish the averaging.
 
 ### Where the slope sums go wrong
 
@@ -88,8 +89,8 @@ number of nodes for each normal.
   first_noise     0.2097238   0.2097238   0.2097238
   residual        0.2101972   0.2101972   0.2101972
 
-The last two columns differed by at most 3.55e-15. These decimals are
-numerical. For the sign we can use inequalities.
+We get the last two columns to agree to within 3.55e-15. Of course we
+did this on the computer. For the sign we can just use inequalities.
 
 Write $R$ for the residual of $A$ on $1,X$, and $S$ for that of $B$ on
 $1,X,A$. Then $E[SM]=E[V B]$. By independence and mean zero of $V$,
@@ -154,11 +155,12 @@ each affine model and the mean gap for each quadratic model.
 
 ### Repeated samples
 
-We redraw all 5,000 observations under the same equations for each of
-1,000 samples using seeds 180001 through 181000. We fit both outcome
-regressions and the intermediate regression. We use exact mean
-substitution for the fitted regime contrast. The last column is the
-Monte Carlo standard error of the average across samples.
+We used seeds 180001 through 181000 and generated all 5,000 observations
+again each time from the same equations. In each of the 1,000 samples we
+fitted both outcome regressions and the regression for the intermediate
+variable. We can just plug in the means to get the fitted difference
+between regimes exactly. We give the Monte Carlo standard error of the
+average in the last column.
 
                 target    average         sd       mcse
   --------- ---------- ---------- ---------- ----------
@@ -166,7 +168,8 @@ Monte Carlo standard error of the average across samples.
   Include     1.000000   1.000195   0.046119   0.001458
   Regimes     1.500000   1.501032   0.043570   0.001378
 
-The first two targets are population projection sums. Only the last
-targets the mean outcome difference under the two interventions. The
-spread across samples is distinct from simulation error conditional on
-one fitted model.
+Which answer would we expect to get if we intervened? Only in the last
+case do we target the difference in mean outcomes under the two
+interventions. In the first two we get sums of population projection
+coefficients. Also, here we vary the sample. We would get a different
+measure of variability simulating repeatedly from a single fit.

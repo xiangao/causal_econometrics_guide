@@ -52,12 +52,12 @@ cat("BART",as.character(packageVersion("BART")),"prior variance",v,"\n")
 
 ## Reconstruct the sweeps
 
-We use the preceding noise scale because the package updates the forest
-before the variance. We use each retained forest to initialize the next
-sweep. The first retained forest has no saved predecessor, so the first
-sweep contributes to prediction checks only. The parser checks node
-labels, allowable cuts, splittable leaves, and all changes of tree
-structure. Workers operate on separate sweeps.
+Say I have the trees and the noise scale for iteration 201. Which scale
+do I use to check the trees? The one for 200, since we update the trees
+first. I also need the previous forest to start each sweep. I don’t have
+it for the first saved sweep so I only check predictions there. We parse
+the trees to check node labels, possible cuts, splittable leaves and
+changes in structure. Different workers take different sweeps.
 
 ``` r
 Rcpp::sourceCpp("../code/bart_replay.cpp",
@@ -111,14 +111,15 @@ $$
 \ell(b,M)=-\tfrac12\log(1+bv)+\frac{M^2v}{2(1+bv)}.
 $$
 
-We take the first accepted structure change in each replayed sweep. For
-the parent and both children we integrate the product of the Gaussian
-prior density and the likelihood ratio against the zero leaf. We use the
-leaf sample mean as a sufficient statistic. We center and scale the
-quadrature variable to avoid underflow in narrow posteriors. We compare
-the difference in log integrals with the closed form. For the same edge
-we check the accepted flow in both directions after cancelling common
-factors.
+Take the first change in structure we accepted in a sweep. For the
+parent and each of its two children we multiply the Gaussian prior
+density by the likelihood relative to setting the leaf value to zero and
+integrate. We only need the sample mean in the leaf. With a very
+concentrated posterior we can get underflow so we center and scale the
+variable of integration. We do this for each sweep we replay. How close
+is the difference in log integrals to the closed form? We also cancel
+the factors common to the two directions along this edge and compare the
+accepted flows.
 
 ``` r
 edges <- na.omit(replay$examples)
@@ -170,11 +171,11 @@ effect, each leaf gets weight equal to the fraction of treated
 counterfactual routes minus the fraction of control routes that reach
 it. A tree with no treatment split has zero weight at every leaf.
 
-We standardize the tree contribution using its conditional mean and
-variance only when that variance is positive. A treatment split can
-leave the average unchanged if the net routing shares cancel. These are
-diagnostics on reconstructed innovations. They do not assess convergence
-of the chain.
+Why might the average stay the same even if we split on treatment? The
+net shares we send down the branches can cancel. We use the conditional
+mean and variance to standardize the contribution of a tree only if the
+variance is positive. We are checking the innovations we backed out. We
+can’t tell from this whether the chain has converged.
 
 ``` r
 summaryZ <- function(z) c(n=length(z),mean=mean(z),sd=sd(z),
@@ -210,13 +211,13 @@ datasets remains a separate question.
 
 ## Implementation checked
 
-We used BART 2.9.10. The [R
+I used BART 2.9.10. The [R
 wrapper](https://raw.githubusercontent.com/cran/BART/2.9.10/R/wbart.R)
-centers the outcome and determines the leaf prior scale. The
+centers the outcome and sets the prior scale for a leaf. The
 [sampler](https://raw.githubusercontent.com/cran/BART/2.9.10/src/cwbart.cpp)
-records the forest and updates the noise scale after the [tree
+saves the forest and updates the noise scale after the [tree
 loop](https://raw.githubusercontent.com/cran/BART/2.9.10/src/heterbart.cpp).
-We inspected the [routing
+I checked the [routing
 rule](https://raw.githubusercontent.com/cran/BART/2.9.10/src/tree.cpp),
 [leaf
 computations](https://raw.githubusercontent.com/cran/BART/2.9.10/src/heterbartfuns.cpp),

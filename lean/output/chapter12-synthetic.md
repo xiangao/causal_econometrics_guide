@@ -7,10 +7,11 @@ and compare its results with the book caches.
 
 ## The panel
 
-The outcome is annual cigarette sales in packs per capita. We use
-California as the treated state. The donor pool has 38 states. The panel
-runs from 1970 to 2000, with 19 years before the tax increase and 12
-years starting in 1989.
+For California we have 19 years before the tax increase and 12
+afterwards if we count 1989 as the first year after the increase. We use
+annual sales of cigarettes in packs per capita from 1970 through 2000
+and have 38 states to choose from in constructing a synthetic
+California.
 
 ``` r
 library(synthdid)
@@ -71,12 +72,14 @@ coefficient is $A-B$. With date effects alone it is $A$. The [Lean
 proof](../oracle-clt/ProfileInference/SynthObjective.lean) constructs a
 minimizer and gives the entire profiled loss.
 
-We use weighted QR on positive-weight cells. Separate rescalings of each
-arm and period group must leave the coefficient unchanged. We also refit
-the nuisance effects after increasing the slope by one. The change in
-minimized loss must equal the predicted quadratic coefficient. The error
-column is the largest absolute discrepancy across these checks and the
-package comparison.
+What if I multiply all the weights for one arm by the same positive
+number? I should get the same coefficient. I can do this for each arm
+and each period group separately. I use weighted QR on the cells with
+positive weights. I also add one to the slope and fit the nuisance
+effects again. The increase in minimized loss should give me the
+quadratic coefficient I calculated above. I report the largest absolute
+difference I get on these checks and the comparison with the package in
+the error column.
 
 ``` r
 checks <- do.call(rbind,lapply(names(fits),function(m)
@@ -209,10 +212,10 @@ print(cbind(package=theta[-1],optimum=opt,change=opt-theta[-1]))
     ## SC   -19.61966 -19.51363  0.106033703
     ## SDiD -15.60383 -15.60540 -0.001570044
 
-The two donor fits reach the iteration cap. The optimization discrepancy
-matters more for SC. Its estimate shifts by about 0.106 packs per
-capita. The synthetic DiD estimate shifts by less than 0.002. These
-differences concern the numerical solution for fixed data and tuning.
+I ran out of iterations on both donor fits. How much did it matter? With
+SC the estimate changed by about 0.106 packs per capita and with
+synthetic DiD by less than 0.002. I used the same data and tuning
+throughout. All that changed was how closely I solved the problem.
 
 ## Which standard error does the summary use?
 
@@ -291,8 +294,9 @@ stopifnot(abs(direct-replayed["se"])<1e-9,
           abs(direct-cached("did14b")$se_placebo)<1e-9)
 ```
 
-The resulting normal interval includes zero. A placebo spread alone
-gives no finite-sample guarantee for a normal critical value.
+We get zero inside the normal interval. Why should the normal critical
+value work in this sample? Knowing the spread of the placebos by itself
+won’t tell us.
 
 For a separate calculation suppose the policy has no effect in any state
 in any year and the treated label is uniform conditional on the fixed

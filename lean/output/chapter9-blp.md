@@ -151,10 +151,10 @@ print(c(mse=mse,score_rmse=sqrt(mse)))
     ##        mse score_rmse
     ##  0.1004642  0.3169610
 
-We separate sampling variation from the two changes that enter the
-proof. For each coefficient, we evaluate the oracle influence sum using
-the population inverse. We then substitute the sample inverse and
-finally the fitted score.
+What changes if we use the sample inverse? For each coefficient we
+started with the oracle influence sum with the population inverse,
+changed just the inverse and then put in the fitted score. This way we
+can distinguish both changes in the proof from sampling variation.
 
 ``` r
 G0 <- matrix(.25,6,6)
@@ -214,8 +214,8 @@ print(cbind(population=sqrt(v/n),oracle=sqrt(colMeans(IF^2)/n),
     ## X4            0.102979 0.105539 0.106245 1.40561
     ## X5            0.102979 0.104228 0.105070 1.31107
 
-The population column gives the asymptotic benchmark at this sample
-size. The oracle column uses the generating functions on the observed
-draw. HC3 uses the fitted forest. The last column compares the fitted
-and oracle influence rows. A single draw cannot establish convergence of
-the score errors or repeated-sample coverage of the forest intervals.
+Read across from the large sample answer evaluated at our sample size to
+the oracle on the data we drew to HC3 with the forest we fitted. We also
+compared the fitted influence with the oracle one row at a time in the
+last column. This is just one draw. We haven’t checked convergence of
+the score errors or how often we cover with the forest intervals.

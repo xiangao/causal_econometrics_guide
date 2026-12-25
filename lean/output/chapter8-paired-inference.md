@@ -112,13 +112,13 @@ print(c(ATT=T,ATE=mean(B),correlation=cor(v,w),
 
 ## Population comparison
 
-We integrate over all 80,036,004 rounded covariate profiles. Endpoints
-have half the probability of interior grid values. At each profile we
-average over the four possible treatment and outcome pairs. We retain
-the first and second moments of treatment, the ATT numerator and the ATE
-score. We apply the linear transformation for the two influence
-functions only after calculating the population treated share and
-targets.
+I could actually try all 80,036,004 rounded profiles. I gave an endpoint
+half the probability of an interior point. For each I averaged over the
+four possible combinations of treatment and outcome. I kept the first
+and second moments for treatment, the ATT numerator and the ATE score.
+To apply the linear transformation for the two influence functions I
+first had to work out the treated share and both effects in the
+population.
 
 ``` r
 grid <- function(j) {
@@ -192,9 +192,9 @@ print(c(terms,total=sum(terms)))
     ##            total
     ##    -0.0053708848
 
-The gap was -0.011964. Its paired standard error was 0.005976. Omitting
-the covariance would multiply this standard error by 7.64. The
-population influence variance gives a reference standard error of
-0.005448 for 1,000 subjects. This comparison uses a single dataset. It
-does not establish the rates of the fitted regressions or the coverage
-frequency of the interval.
+How much would I be off if I forgot I had estimated both effects on the
+same people? I’d multiply the standard error by 7.64. I got -0.011964
+for the difference with a paired standard error of 0.005976. For 1,000
+people I get 0.005448 from the population influence variance. With one
+sample I can’t tell how fast the regressions converge or how often the
+interval covers.

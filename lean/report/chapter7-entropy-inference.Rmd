@@ -7,7 +7,7 @@ We reproduce the LaLonde estimate in the `lm-weightit` chunk of `matching.qmd`. 
 
 ## Package calculation
 
-We use the 614 LaLonde observations distributed with MatchIt. The outcome is earnings in 1978. We balance age, schooling, race, marriage, absence of a high school diploma, and earnings in 1974 and 1975. The same regressors enter a fully interacted linear outcome model. The reported predictions average over the 185 treated participants.
+Suppose we want the effect on 1978 earnings for the 185 people who participated. We have 614 observations in the LaLonde data in MatchIt. Let’s balance age, schooling, race, marriage, no high school diploma and earnings in 1974 and 1975. I used the same variables in the linear outcome regression interacting each with treatment. I only averaged the predictions for the 185.
 
 ```{r setup, message=FALSE}
 library(MatchIt)
@@ -30,11 +30,11 @@ print(c(estimated_weights=direct(fit),fixed_weights=direct(frozen)),digits=10)
 stopifnot(abs(direct(fit)-s$std.error)<.001)
 ```
 
-The contrast vector L holds the treated averaging rows fixed. WeightIt computes the covariance of the fitted coefficients and includes the estimating equations for the weights in its default asymptotic calculation. The HC0 option holds the weights fixed as well.
+Did we allow for the fact that we had to estimate the weights? In the default asymptotic covariance for the coefficients WeightIt includes the equations for the weights. With HC0 I could have handed it the weights. Either way we are taking the 185 rows in L as given.
 
 ## Separate contributions
 
-We standardize the nonconstant columns to improve conditioning. This preserves the column space. We use an intercept in the exponential tilt, with the control weights normalized to the treated total. Newton updates solve the balance equations. We measure errors in the standardized coordinates.
+I kept the constant and standardized the other columns just once to improve conditioning. We still span the same space. I put a constant in the exponential tilt too and made the control weights add up to the number treated. I took Newton steps to get balance and checked the errors in the new units.
 
 ```{r}
 X <- cbind(1,scale(model.matrix(f,lalonde)[,-1]))
@@ -78,11 +78,11 @@ print(rbind(fixed_rows=ci(fixed),updated_rows=ci(full)),digits=9)
 print(c(composition=se(mix),variance_share=sum(mix^2)/sum(full^2)))
 ```
 
-The contributions include the factor 1/n. We use the square root of the sum of their squares, with no degrees-of-freedom correction. The treated regression residual is orthogonal to the fitted contrasts and to the intercept. This makes the cross product vanish. The second interval concerns the population treated distribution under repeated independent sampling.
+I’ve already included 1/n in each contribution so I just square them, add up and take the square root. I don’t adjust degrees of freedom. Why did we lose the cross product? The treated residuals are orthogonal both to the fitted contrasts and to the constant. In the second interval we draw independently each time and want the average over the treated in the population.
 
 ## All 614 perturbations
 
-For each record we move a fraction h of total mass toward that record and repeat with −h. We refit the arm models each time. We compare fixed averaging rows with estimated or fixed weights, then update the averaging rows too. For the moving target we subtract the original fitted contrast averaged over each new treated distribution. We report maximum absolute errors for the derivatives per unit of added probability mass, before dividing by n.
+What if I put a little more weight on you? I moved h of the mass toward your row, then tried −h, refitting both arm regressions each time. First I kept the averaging rows fixed both with and without estimating the weights. Then I changed those rows too. For the moving target I subtracted the old fitted contrast averaged over the new treated distribution. I tried everybody and give the largest absolute errors per unit mass before dividing by n.
 
 ```{r}
 refit <- function(freq) {
@@ -110,7 +110,7 @@ stopifnot(all(err<.01))
 
 ## Two finite populations
 
-We check the population target under each specification. The covariate takes values −1, 0 and 1 with equal probability. Treatment is Bernoulli given the covariate. The treated conditional mean is twice the covariate plus one. In the first population the control mean equals the covariate and the treatment probabilities are 0.1, 0.8 and 0.4. In the second the control mean is quadratic and the treatment probabilities are 0.25, 0.5 and 0.75. We balance an intercept and the covariate. We enumerate the conditional means because the point estimates depend only on those means.
+Why bother drawing outcomes here? We only need the conditional means to get the point estimates. Give the covariate the values −1, 0 and 1 equally often. Given the covariate we have a Bernoulli treatment. For the treated I doubled the covariate and added one for the mean. For the controls I just used the covariate. I treated with probabilities 0.1, 0.8 and 0.4 respectively. Then I tried a quadratic mean for the controls and used 0.25, 0.5 and 0.75 instead. In each case I balanced just a constant and the covariate and checked against the population effect.
 
 ```{r}
 population <- function(prob,mu0) {
@@ -133,4 +133,4 @@ print(rbind(control_mean=population(c(.1,.8,.4),-1:1),
             log_odds=population(c(.25,.5,.75),(-1:1)^2)))
 ```
 
-The two populations illustrate identification. The LaLonde calculation checks the fitted formulas. Population specification, causal identification and finite-sample coverage remain separate questions.
+We know what to expect in these two populations. Which one do we have in the LaLonde data, if either? All I can check there is my arithmetic. I still have to justify the specifications, argue identification and say why I expect to cover in a sample this size.

@@ -1,8 +1,8 @@
-We check how interpolation affects coverage at a fixed sensitivity
-level. First we hold the study and all 1,000 refits fixed and recompute
-the two endpoints. Then we calculate the sampling coverage of a point
-under a Gaussian limit for the estimation and resampling errors. The
-second calculation uses no study data.
+Does interpolating between two order statistics make any difference for
+coverage at a given sensitivity level? I took the same study and the
+same 1,000 refits and calculated both endpoints again. Then I put the
+data aside and worked out how often we cover a point if we start with
+the Gaussian limit for both errors, estimation and resampling.
 
 ## Saved NHEFS refits
 
@@ -50,27 +50,28 @@ them with positions 25 and 976.
     ## default outward
     ##     1.5     1.5
 
-The largest grid value with a positive lower endpoint is 1.5 for both
-rules. At 1.5 the lower endpoint falls by 0.00971 kg and the upper
-endpoint rises by 0.00113 kg when we use ranks 25 and 976.
+I can go up to 1.5 on the grid either way and still get a positive lower
+endpoint. At 1.5 using ranks 25 and 976 I get 0.00971 kg less at the
+bottom and 0.00113 kg more at the top.
 
 ## Gaussian reference calculation
 
-Let the population bounds coincide and the refits coincide, as at
-sensitivity one. In the limit the reflected estimation error Z0 and the
-1,000 centered refit errors are independent standard normals after
-scaling. For sorted refit errors Z(25) and Z(26), a lower miss occurs
-when Z0 is below their weighted average. We integrate the standard
-normal distribution function at this average. Symmetry gives the same
-probability for an upper miss. The two misses are disjoint.
+Suppose we have just one population value and get the same refits for
+both ends as we do at sensitivity one. Write Z0 for minus the estimation
+error. After scaling we have independent standard normals for Z0 and the
+1,000 centered refit errors in the limit. When do we miss on the low
+side? When Z0 falls below the weighted average of Z(25) and Z(26), the
+two ordered errors. We average the standard normal distribution function
+at this value. By symmetry we get the same probability at the other end.
+We can’t miss at both ends.
 
-Transforming the draws by the standard normal distribution function
-gives independent uniforms before sorting. Their 26th order statistic U
-has a beta(26,975) distribution. Given U, the 25 smaller values have the
-order statistics of independent uniforms on (0,U). Their maximum divided
-by U therefore has a beta(25,1) distribution independent of U. We
-integrate over both variables and check the extreme weights against the
-exact rank probabilities.
+Before ordering we can apply the normal distribution function to each
+draw to get independent uniforms. Call the 26th smallest U. It has a
+beta(26,975) distribution. Given U the 25 below it are distributed as
+ordered independent uniforms on (0,U). Divide the largest of these by U
+and we have a beta(25,1) independent of U. I integrated over both and
+checked my answer at the extreme weights where I knew the exact rank
+probabilities.
 
     tail_prob <- function(r, tol) {
       quad <- function(f) integrate(f, 0, 1, rel.tol=tol, abs.tol=tol/100,
@@ -89,9 +90,8 @@ exact rank probabilities.
     ##      one_tail      coverage       outward
     ## 0.02594824142 0.94810351716 0.95004995005
 
-The interpolated interval covers the point with probability 94.8104% in
-this calculation. Ranks 25 and 976 give 95.0050%. These probabilities
-describe the stipulated limiting experiment. The calculation does not
-establish a Gaussian limit or conditional bootstrap consistency for the
-fitted sensitivity bounds. The number of resamples stays fixed as the
-study grows.
+I get 94.8104% interpolating and 95.0050% just taking ranks 25 and 976.
+Recall I kept the number of resamples fixed as I increased the study
+size and assumed the limiting experiment. I haven’t shown we have a
+Gaussian limit or a conditionally consistent bootstrap for the
+sensitivity bounds we fitted.

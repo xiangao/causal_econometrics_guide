@@ -127,7 +127,8 @@ predictions, the largest absolute error in a scale was below
 $1.6\times10^{-15}$. Using the preceding forest instead gave a median
 absolute error of 0.00286 over the 999 adjacent pairs.
 
-The rerun checks the update order, the prior calibration and the
-arithmetic for this seed. The formal proof assumes independent draws
-from the specified distributions. Neither check establishes that 200
-burn-in iterations suffice.
+We threw out the first 200 draws. Should we have thrown out more? All we
+checked here was the order of the updates, how we set the prior and the
+arithmetic with this seed. In the proof we assume independent draws from
+the distributions we specified. We still don’t know how long to run the
+burn-in.

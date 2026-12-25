@@ -9,9 +9,9 @@ outcome for the assigned arm.
 
 ## Training and validation
 
-We retain the models and predictions from the original five folds. The
-saved score components let us check the replay against the book, even
-though its cache omits the prediction vectors.
+How can we tell we got the same fits when we don’t have the predictions
+in the book cache? We can check the saved score components. We kept the
+models and predictions for all five original folds this time.
 
 ``` r
 root <- path.expand("~/projects/books/causal_econometrics_guide")
@@ -88,19 +88,19 @@ print(c(min_D=min(dp),max_D=max(dp),corner_error=eps,
     ##           min_D           max_D    corner_error single_atom_mse
     ##   -5.051812e-07   -1.925762e-07    4.814404e-08    2.897311e-23
 
-The last number approximates the proof's lower bound using one corner of
-one cell. Its size does not estimate the prediction error of a typical
-fit.
+We used just one corner of one cell to approximate the lower bound in
+the proof in the last entry. We wouldn’t take this as an estimate of how
+far off a typical fit is.
 
 ## Inspecting the trees
 
-For each fold we follow the split variable and threshold from the root
-to each terminal node. We send equality to the left and use the reported
-terminal prediction. We check every node, even if no validation row
-reaches it. We compare the leaf average with every held-out treatment
-prediction. We also count fitted grid differences exceeding a numerical
-tolerance. The count illustrates the structural bound. The proof uses
-real arithmetic.
+Start at the top of a tree in a given fold. Look up which variable we
+split on and where. For equality go left. Keep going until we can read
+off a prediction. We checked every node even if nobody we left out got
+there. We averaged the leaf predictions and checked against every
+held-out treatment prediction. For an illustration of the structural
+bound we counted fitted differences on the grid above a numerical
+tolerance. In the proof we have exact arithmetic.
 
 ``` r
 inspect <- function(k) {

@@ -173,9 +173,10 @@ first draw's p-value and the second gives the fraction rejected over
   Focal 0.03             0.094       0.051
   Focal 0                0.225       0.091
 
-The joint zero null excludes both effects. The focal zero null excludes
-only the spillover. The two rejection frequencies answer different
-questions. The finite-sample size bound averages over both the observed
-assignment and the Monte Carlo permutations. A simulated frequency can
-exceed 0.05. These guarantees concern complete randomization in the
-simulation. They do not establish the assignment law in the field study.
+Suppose we have a direct effect and no spillover. Should a rejection
+count against us? Yes for the focal test. For the joint test we would be
+rejecting a false null. Also we averaged over the original assignment
+and the random permutations in bounding size in finite samples. In a
+simulation we could easily get more than 0.05. We used complete
+randomization here. We still have to argue how the schools were assigned
+in the actual study.

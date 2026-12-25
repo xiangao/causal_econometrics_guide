@@ -7,7 +7,7 @@ We reproduce the unclustered asymptotic standard error in the `lm-weightit` chun
 
 ## Equations used by WeightIt
 
-We use the 614 MatchIt records, treatment status and 1978 earnings. The predictors are age, schooling, race, marriage, lack of a degree and earnings in 1974 and 1975. The outcome model interacts treatment with every predictor. We hold the 185 treated averaging rows fixed in the reported contrast. All base and sampling weights equal one.
+I used the 614 observations in MatchIt with treatment and earnings in 1978. I put in age, schooling, race, marriage, no degree and earnings in 1974 and 1975 and interacted all of them with treatment. I kept the 185 treated observations I averaged over fixed when calculating the contrast. I used one for all base and sampling weights.
 
 ```{r setup, message=FALSE}
 library(MatchIt)
@@ -35,11 +35,11 @@ cat(grep("squish|eps.*2|jacob.*f_new",src(".gradientFD"),value=TRUE),sep="\n")
 print(formals(gradient)[c(".eps",".direction",".method")])
 ```
 
-The two arm regressions span the same fitted values as the interacted model. We use the package’s nine columns and the positive exponent convention. This changes the sign of the package tilt coefficient. All scores in the next calculation are sums. The factor of n cancels when we express the sandwich as the sum of squared contributions to the sample estimate.
+We could fit a separate regression in each arm and get exactly the same fitted values. I kept the nine columns from the package but used a positive exponent so I had to change the sign of its tilt coefficient. I use sums for all the scores below. Where did the n go? It cancels when we write the sandwich as a sum of squared contributions to the estimate.
 
 ## Two calculations of the same covariance
 
-We first rebuild the package covariance using its original outcome design and its finite differences of summed scores. We compare the quadratic form for the contrast with the stored covariance. The package solves with the balance Jacobian as stored. It transposes the outcome cross derivative.
+To get the package covariance back I used the original outcome regressors and took finite differences of sums of scores as in the package. I checked the quadratic form for the contrast against the stored covariance. Notice which matrix we transpose. We use the balance Jacobian as is but transpose the cross derivative for the outcome.
 
 ```{r}
 packageFit <- function(w) {
@@ -145,7 +145,7 @@ stopifnot(max(abs(ratios[1:4]-c(2,4,4,4)))<.1)
 
 ## Matrix order at an inexact fit
 
-For this check we deliberately enlarge the relative difference step to 0.2. We move the coefficient of 1974 earnings by 0.04 and move the two regression intercepts in opposite directions by one dollar. We compare the projected rows with WeightIt’s formula applied to the three perturbed scores. We also transpose the balance matrix as a check on the orientation of the solve. This large step is only a diagnostic.
+I purposely took a large relative step of 0.2 this time to see any difference. I changed the 1974 earnings coefficient by 0.04 and raised one intercept a dollar and lowered the other a dollar. I compared the projected rows with what I got plugging all three perturbed scores into the WeightIt formula. To check which way to solve I tried transposing the balance matrix too. I wouldn’t use this step for estimation.
 
 ```{r}
 probe <- b
@@ -172,9 +172,9 @@ stopifnot(max(abs(B-large$B))<1e-8,gap<1e-7,reversed>1e-5)
 
 ## Correct odds with a nonlinear control mean
 
-We use three equally likely covariate values 0, 1 and 2, each with one treated and one control record of equal probability. Every treated outcome is zero. The three control outcomes are 1, −2 and 1. The true odds are one. The intercept and linear covariate balance exactly at zero tilt. Both fitted regressions are zero, but the control conditional mean is nonlinear.
+Here is a case we can do by hand. Take six people with the same probability each. At each of 0, 1 and 2 for the covariate take one treated person and one control. Give the treated zero and the controls 1, −2 and 1 respectively. We have odds of one and balance both the constant and the covariate with a tilt of zero. We fit zero in both regressions even though we made the control mean nonlinear.
 
-The analytic fixed-row variance is 4. For the finite difference, the second column of the difference matrix takes the values sinh(h x)/h. We solve the two-by-two balance system using 256-bit arithmetic. The extra variance equals four thirds times the sum of the three squared fitted corrections. The cross term vanishes because the control residuals sum to zero and are orthogonal to x.
+I get 4 for the analytic variance with fixed rows. With finite differences the second column of the difference matrix has entries sinh(h x)/h. I used 256 bits to solve the two equations for balance. Square the three fitted corrections, add up and multiply by four thirds for the extra variance. We get no cross term since the control residuals add to zero and are orthogonal to x.
 
 ```{r, message=FALSE}
 library(Rmpfr)
@@ -198,4 +198,4 @@ extra <- function(eps) {
 print(vapply(c("0.2","0.02","1e-8"),extra,numeric(1)),digits=8)
 ```
 
-This constructed example isolates the effect of a fixed step. The default step gives a tiny positive difference in exact arithmetic. The example does not measure floating-point error in WeightIt or show that its LaLonde interval has a particular coverage probability.
+I get a very small positive difference with the default step even if I could do the arithmetic exactly. I constructed this example to see what keeping the step fixed would do. It tells us little about rounding in WeightIt or how often the LaLonde interval would cover.

@@ -1,20 +1,21 @@
-We check the influence calculation in two finite populations. Then we
-reproduce the percentile interval in the birthweight example and compute
-the limiting Gaussian reference probability for its interpolation rule.
+How much difference does it make that we had to fit the weights? We’ll
+start with two finite populations where we can check the influence
+calculation by hand. Then we can get the percentile interval for
+birthweight back and try the interpolation rule in the Gaussian limit.
 
 ## Two finite populations
 
-We give the three profiles X = −1, 0, 1 equal mass. Conditional on X,
-treatment is Bernoulli. Outcomes equal an arm mean plus an independent
-error of −1 or 1 with equal probability. The control mean is X. Both
-working regressions use an intercept and X. We enumerate the twelve
-possible records and refit after perturbing each mass.
+We used −1, 0 and 1 equally often for X. Given X we have a Bernoulli
+treatment. Add an independent error of −1 or 1 with equal probabilities
+to the mean for the arm. In the control arm we used X for the mean. We
+fit just a constant and X in both regressions. This gives us only twelve
+possible observations. We changed the mass on each in turn and fitted
+the regressions again.
 
-In the first population the smoking probabilities are 1/4, 1/2 and 3/4.
-The treated mean is 1 + 2X + 2X². Only the logistic specification is
-correct. In the second population the probabilities are 0.1, 0.8 and
-0.4. The treated mean is 1 + 2X. Only the outcome specification is
-correct.
+How do we get just the logit right? Use smoking probabilities 1/4, 1/2
+and 3/4 and put 1 + 2X + 2X² in for the treated mean. To get just the
+outcome regression right we took out the square, leaving 1 + 2X, and
+changed the probabilities to 0.1, 0.8 and 0.4.
 
     check_population <- function(propensity_correct) {
       tab <- expand.grid(x=-1:1,a=0:1,error=c(-1,1))
@@ -69,18 +70,18 @@ correct.
     ## propensity 2.333333 2.333333 2.726188 2.744242 3.142697e-01 6.413772e-10
     ## outcome    1.000000 1.000000 2.281063 2.206752 1.845622e-16 1.529520e-09
 
-The raw column uses the augmented score at the fitted probabilities and
-weighted outcome predictions. It omits estimation of the working models.
-Each standard deviation is on the scale of the square root of sample
-size times the estimation error. The error column gives the maximum
-discrepancy from the numerical derivative over the twelve records.
+In the raw column we used the augmented score with the fitted
+probabilities and weighted regressions as if we knew the fits. We
+multiplied the estimation error by the square root of the sample size
+for all the standard deviations. For the error we took the largest
+difference from the numerical derivative over the twelve observations.
 
 ## Birth records
 
-We use the original 4,642 observations. We preserve the seed, draw
-order, regressors and three regression fits of the book’s
-ipwra-bootstrap chunk. We compare the type 7 percentiles with the order
-statistics that give exact 95% coverage in the limiting rank experiment.
+Back to the 4,642 births. We kept the seed, order of draws, regressors
+and all three fits from ipwra-bootstrap in the book. How much do the
+type 7 percentiles differ from the order statistics that would give us
+exactly 95% coverage in the limiting rank experiment?
 
     d <- haven::read_dta("~/projects/books/causal_econometrics_guide/cattaneo2.dta")
     X <- model.matrix(~prenatal1+mmarried+mage+fbaby,d)
@@ -120,13 +121,13 @@ statistics that give exact 95% coverage in the limiting rank experiment.
 
 ## Limiting Gaussian experiment
 
-For one tail we average the normal distribution function of the
-interpolated value over the joint law of the 25th and 26th ordered
-draws. After transforming to uniforms, the 26th order statistic has a
-beta(26,974) distribution. The ratio of the 25th to the 26th is
-independent of the latter and has a beta(25,1) distribution. We check
-the integral against the exact probabilities at interpolation weights
-zero and one.
+To get the probability in one tail we need the normal distribution
+function at a number between the 25th and 26th draws in order. How do we
+average it over both? Convert to uniforms first. We get a beta(26,974)
+for the 26th. Divide the 25th by the 26th and we get a beta(25,1)
+independent of the 26th. We checked the integral putting zero and then
+one for the interpolation weight since we know the probabilities exactly
+there.
 
     tail_prob <- function(r,tol) {
       quad <- function(f) integrate(f,0,1,rel.tol=tol,abs.tol=tol/100,
@@ -144,6 +145,7 @@ zero and one.
     ##          tail      coverage rank_coverage
     ## 0.02594842193 0.94810315613 0.95000000000
 
-The reference calculation keeps the number of draws fixed as the study
-grows. It cannot verify either working model or determine finite-sample
-coverage for the birth records.
+How big a sample would we have to take for this to be a good
+approximation? We’ve kept the number of draws fixed and let the study
+grow. We don’t know the coverage at the sample size we have for births
+or whether we got either model right.

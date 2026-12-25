@@ -8,9 +8,10 @@ examine the consequences for both steps.
 
 ## Four dates
 
-We want to separate a change in distributional shape from an omitted
-mean dependence. We generate independent units, each with a standard
-normal baseline and adoption at date 3. For dates 1 through 4,
+Say we changed the distribution of the impacts. We’d like to know if it
+matters that we changed its shape or that we left out a variable in the
+conditional mean. We draw independent units with standard normal
+baselines and have everybody adopt at date 3. For dates 1 through 4,
 
 $$
 Y_t=0.4Y_{t-1}+\alpha+D_t+U_t,\qquad
@@ -85,8 +86,9 @@ print(round(risk_check(),8))
     ##     affine     oracle      ratio normalized
     ## 0.50000000 0.44959951 1.11210086 0.03476856
 
-This risk is for the initial increment. The calculation concerns a
-specific prior and loss. It does not test the leave-one-out estimator.
+Would we get the same risk with the leave-one-out estimator? We haven’t
+tried it here. We used a particular prior and loss to calculate risk for
+the initial increment.
 
 ## A missing baseline term
 
@@ -115,11 +117,11 @@ print(value)
     ## independent  0.0000000  0.000529209
     ## dependent   -0.4500148 -0.003992792
 
-Here increasing the lag a little improves the population fit in the
-dependent case. All shock variances remain positive. The argument
-concerns an omitted dependence of the intercept on the baseline.
-Changing the shape of the impact distribution alone leaves these second
-moments unchanged.
+Suppose we just changed the shape of the impact distribution. We would
+get the same second moments. What we left out here was the dependence of
+the intercept on the baseline. Now even with all the shock variances
+positive we can improve the fit in the population by increasing the lag
+coefficient a little.
 
 ## Fitting the packages
 
@@ -170,12 +172,14 @@ predictor uses the true moments with Gaussian shrinkage. The `oracle`
 predictor uses the true prior. In the dependent panel the comparison
 includes a change in the baseline specification.
 
-We also run the Julia package on the binary panel and on its first 500
-rows. In a separate Julia module we divide the negative log likelihood
-by the unit count and restore the total on output. This preserves all
-objective rankings for a fixed sample. It changes the gradients and line
-search. We compare this fit with both the default R fit and an R fit
-with tighter convergence and finite-difference tolerances.
+Should it matter whether we divide the negative log likelihood by the
+number of units? On any given sample we would rank the parameter values
+in exactly the same order. But we change the gradient and the line
+search. We tried the Julia package on the binary panel and on the first
+500 rows. Then in a separate Julia module we did the division,
+multiplying back on output. We compare this fit with both the default R
+fit and an R fit with tighter convergence and finite-difference
+tolerances.
 
 ``` r
 x <- jobs$binary
@@ -205,12 +209,12 @@ print(signif(rbind(default=compare(x,ports$average),
     ## default 1.3905e-03 1.4135e-03 5.0375e-03
     ## tighter 1.3155e-06 3.6598e-09 4.8819e-06
 
-On this panel the unchanged Julia call fails in the line search when a
-value or derivative is nonfinite. Its 500-row fit and the 5,000-row fit
-with average loss both converge. The reported differences use the
-average-loss fit on all 5,000 rows. Scaling changes the absolute
-stopping rule as well as the line search. Neither the R nor the Julia
-convergence flag certifies a global maximum.
+On the whole panel we couldn’t get the original Julia call to work. The
+line search encountered a nonfinite value or derivative. Its 500-row fit
+and the 5,000-row fit with average loss both converge. The reported
+differences use the average-loss fit on all 5,000 rows. Scaling changes
+the absolute stopping rule as well as the line search. Neither the R nor
+the Julia convergence flag certifies a global maximum.
 
 ## Repeated fits
 
@@ -243,8 +247,9 @@ print(round(rbind(n500=summarize(500),n5000=summarize(5000)),6))
     ## n500  0.404764  0.494695 0.515771 0.503381 0.449696 0.066076 0.003149
     ## n5000 0.399945  0.502437 0.500701 0.499862 0.448328 0.052373 0.000667
 
-At 5,000 units, mean fitted persistence is close to the two generating
-coefficients. The risk gap remains close to the known-moment difference.
-Correct common parameter recovery alone does not ensure optimal
-prediction under a misspecified prior. The uniform risk theorem in the
-paper requires a different estimator and additional assumptions.
+At 5,000 units we come close on average to both persistence coefficients
+we put in. Yet we still have about the same difference in risk as when
+we knew the moments. We can get the common parameters right and still do
+worse than we need to in predicting with the wrong prior. To apply the
+uniform risk theorem in the paper we would have to change estimators and
+make additional assumptions.

@@ -1,10 +1,9 @@
-We use the Lalonde data and the same balance equations as the
-entropy-balancing example. The first column of the design matrix is the
-intercept, so balancing this column makes the control weights sum to
-one. We solve two optimization problems. For each, a numerical solver
-selects candidate rows. We then compute the weights and verify the
-optimality conditions with exact rational arithmetic on the stored
-covariate values.
+How well could we do on the Lalonde data keeping the same balance
+equations as for entropy balancing? Since we have a constant in the
+first column the control weights have to add to one. We tried two
+optimization problems. For each we used a numerical solver to tell us
+which rows to try. We worked out the weights and checked optimality
+using the stored covariates as exact rational numbers.
 
     library(gmp)
     data("lalonde", package = "MatchIt")
@@ -77,6 +76,6 @@ constraint.
     ## Positive weights = 182 
     ## Maximum ESS = 108.6422
 
-These benchmarks describe the measured covariates and fixed weights.
-Interpreting effective sample size as precision for the weighted control
-mean requires independent control outcomes with common variance.
+We’ve fixed the weights and used the measured covariates. To read
+effective sample size as precision for the weighted control mean we need
+independent control outcomes with the same variance.

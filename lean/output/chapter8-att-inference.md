@@ -136,18 +136,18 @@ print(c(residual_mse=mean((res-centered)^2),
     ## residual_mse        bound
     ##   0.05206275   0.10390958
 
-The fitted standard error is 0.032924. The population standard deviation
-divided by the square root of 1,000 is 0.032304. The two fold errors
-come from one sample. They cannot establish convergence of the
-conditional training risks or the coverage rate of the learner.
+We got 0.032924 for the standard error. Dividing the population standard
+deviation by the square root of 1,000 we get 0.032304. How much can we
+say from the two fold errors in one sample? We can’t tell whether the
+conditional training risks converge or how often we cover using this
+learner.
 
 ## Prediction errors on fresh subjects
 
-We replay the installed two-fold fit to retain the four fitted
-ensembles. We keep the package's fitting order and random seed. We
-verify the replay against the book's saved predictions on all validation
-rows before evaluating the new profiles. The wrapper runs only inside
-the local copy of the function.
+We ran the installed two-fold procedure again with the same seed and
+order of fits to keep all four ensembles. Before trying new profiles we
+made sure we could get back the book’s predictions for everybody we left
+out. We used the wrapper only in our local copy of the function.
 
 ``` r
 Sys.setenv(OMP_NUM_THREADS=1, OPENBLAS_NUM_THREADS=1, R_RANGER_NUM_THREADS=1)
@@ -177,17 +177,17 @@ print(error)
 stopifnot(error < 1e-10)
 ```
 
-We draw 20,000 independent covariate profiles from the same distribution
-and evaluate both pairs of fitted functions on them. We integrate over
-treatment and the binary control outcome at each profile. The treated
-outcome cancels. This removes variation from treatment and outcome
-draws. The Monte Carlo standard errors refer to the fresh covariates for
-these fixed fits.
+Suppose we used these very fits on new people. We drew 20,000 covariate
+profiles independently from the same distribution and tried both pairs
+of functions on each. We could average over treatment and the binary
+control outcome exactly for each profile since the treated outcome drops
+out. So the only Monte Carlo error we have here comes from drawing the
+new covariates.
 
-The package's ranger fit lacks the verbosity flag expected by the
-SuperLearner prediction method. We supply that flag for prediction and
-request probabilities from the boosted classifier. We check the combined
-predictions on the original validation profiles again.
+We had to supply the verbosity flag that the SuperLearner prediction
+method expects since the ranger fit didn’t have it. We asked for
+probabilities from the boosted classifier. Then we checked the combined
+predictions again on the original validation profiles.
 
 ``` r
 set.seed(8102)
@@ -253,7 +253,8 @@ print(round(risks,6))
     ## [1,]    0.000358     1.722366
     ## [2,]    0.000507     1.553866
 
-We use the smallest true or fitted control probability among the fresh
-profiles in each fold. The inequalities are exact for the equal-weight
-distribution on those profiles. A lower bound on this set need not hold
-throughout the population or across training draws.
+In each fold we took the smallest probability of control we found on the
+new profiles looking at both true and fitted probabilities. Give each
+profile the same mass and we have the inequalities exactly. Would we get
+the same lower bound everywhere in the population or if we trained
+again? We don’t know.

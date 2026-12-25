@@ -41,10 +41,11 @@ searches returned the same class on each input.
   Population     19,322,434        2       0      18         7 TRUE
   Population     19,322,435        0       0      18         7 TRUE
 
-A missed comparison rejects an addition with nonzero population partial
-correlation. A false addition accepts one with zero population partial
-correlation. Both counts cover all 1,792 comparisons. Recovery requires
-the same skeleton and unshielded colliders as the generating DAG.
+Say we turned down an addition. We count a miss if the population
+partial correlation is nonzero. If we accepted it we count a false
+addition if that correlation is zero. We use all 1,792 comparisons for
+both counts. To say we recovered the graph we require the same skeleton
+and unshielded colliders as in the DAG we used to generate the data.
 
 For the population rows we hold the covariance fixed and vary only the
 sample size used in BIC. To supply those moments to the package we stack

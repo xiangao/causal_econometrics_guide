@@ -1,15 +1,15 @@
-We check the endpoint formula against the chapter’s fitted regressions
-and examine the conditional distribution of one refit. The eight rows
-give the joint distribution of profile X, treatment A and outcome Y.
-Counts divided by 400 give their probabilities. We use a sensitivity
-level of 1.5 and allow a separate propensity and quantile for each
-profile.
+Let’s change just two numbers in our earlier example and check the
+endpoint formula against the regressions in the book. What distribution
+should we get if we refit once given the data? I use 1.5 for sensitivity
+and a separate propensity and quantile for each profile. Divide the
+eight counts by 400 for the distribution of profile X, treatment A and
+outcome Y.
 
-In the earlier two-profile example the last two counts were 20 and 30.
-In that control cell the probability of the smaller value of −Y is 0.6.
-The target quantile level is also 0.6, so every cutoff between the two
-values minimizes loss. We change those counts to 25 and 25. The profile
-and treatment probabilities stay fixed.
+I had 20 and 30 in the last two rows. So in that control cell I got the
+smaller value of −Y with probability 0.6. Since I want the 0.6 quantile
+I could put the cutoff anywhere between the two values and do just as
+well. Try 25 and 25. I haven’t changed how often I get either profile or
+treatment.
 
     x <- rep(0:1, each=4)
     a <- rep(c(1,1,0,0), 2)
@@ -45,10 +45,10 @@ and treatment probabilities stay fixed.
 
     stopifnot(min(before$gap)==0, min(after$gap)>.0999)
 
-For a given arm, the estimated propensity is the share of the profile in
-that arm. The quantile weights are constant within an arm and profile.
-We evaluate loss at both possible cutoffs and take the smaller value.
-Each column of the count matrix represents one study or one resample.
+Each column of counts gives us a study or a resample. In a given profile
+take the fraction in the arm for the fitted propensity. Everybody with
+that profile in the same arm gets the same quantile weight. Just try
+both cutoffs and take the smaller loss.
 
     bounds <- function(w) {
       w <- matrix(w, nrow=8)
@@ -101,10 +101,11 @@ Each column of the count matrix represents one study or one resample.
     stopifnot(identical(dim(fits),c(2L,1001L)),
               is.finite(error),error<1e-7)
 
-We compute each endpoint’s derivative with respect to the eight
-frequencies. The variance is the variance of the derivative evaluated at
-a randomly selected row. We check the derivatives by perturbing the
-table toward each row and using centered differences.
+How much does each endpoint change if I move a little probability toward
+one of the eight rows? I differentiated with respect to all eight
+frequencies and checked my answers by going a little both ways. Pick a
+row at random and look up its derivative. We want the variance of this
+number.
 
     D <- numDeriv::jacobian(function(z) as.numeric(bounds(z)),p)
     influence <- sweep(D,1,drop(D%*%p))
@@ -120,14 +121,13 @@ table toward each row and using centered differences.
     ## 1    lower 2.026811
     ## 2    upper 2.489772
 
-For each sample size we hold the eight proportions at their stated
-values. We generate 100,000 independent multinomial resamples of that
-size, recomputing both endpoints. We subtract the original endpoint,
-multiply by the square root of the sample size and divide by the
-limiting standard deviation. We report the largest absolute distance
-between the empirical distribution function and the standard normal
-distribution function. The 100,000 repetitions estimate the law of a
-single refit.
+Suppose I increase the sample size keeping all eight proportions the
+same. For each size I drew 100,000 independent multinomial resamples of
+that size. I calculated both endpoints again, subtracted the original,
+multiplied by the square root of sample size and divided by the limiting
+standard deviation. I took the biggest absolute difference between the
+empirical and standard normal distribution functions. Why 100,000? I
+want a good estimate of the distribution of just one refit.
 
     check <- function(n) {
       set.seed(51900+n)
@@ -151,6 +151,6 @@ single refit.
     ##  40000    lower -0.0014771 0.99735 0.0027889
     ##  40000    upper -0.0016281 0.99703 0.0033542
 
-The calculation conditions on specific tables. The Lean proof allows
-random empirical proportions and keeps the number of refits in the
-reported interval fixed at 1,000.
+Here I conditioned on the table I picked. In the Lean proof we allow the
+table proportions to vary. Also we only use 1,000 refits for the
+interval there and we keep that number fixed.

@@ -1,8 +1,8 @@
-We differentiate the Chapter 6 estimator as one birth record receives
-additional weight. This changes the smoking regression, both weighted
-birthweight regressions, and the population over which we average
-predictions. We check the resulting influence values by perturbing
-individual record weights and refitting all three regressions.
+Suppose we gave one birth a little extra weight in Chapter 6. Which
+estimates would change? We have to allow for the smoking logit and both
+weighted regressions of birthweight. We also change whose predictions we
+average. We checked the influence values by changing individual weights
+and running all three regressions again.
 
     d <- haven::read_dta("~/projects/books/causal_econometrics_guide/cattaneo2.dta")
     X <- model.matrix(~prenatal1+mmarried+mage+fbaby,d)
@@ -47,13 +47,13 @@ individual record weights and refitting all three regressions.
     ##                 estimate              analytic_se largest_derivative_error
     ##            -2.331792e+02             2.488959e+01             4.554974e-05
 
-To compare IPWRA with AIPW on the same records, we hold the propensity
-weights fixed. In each arm we multiply the change from unweighted to
-weighted outcome coefficients by the difference between the full-sample
-feature means and their inverse-weighted arm totals divided by the full
-sample size. The weighted regression has an intercept, so its weighted
-residual sum vanishes. Subtracting the two arm contributions therefore
-gives IPWRA minus AIPW.
+Now keep the propensity weights fixed. For each arm take the mean of the
+regressors over everybody. Subtract the inverse weighted sum for that
+arm divided by the same full sample size. Multiply by the change in
+coefficients when we go from least squares to weighted least squares.
+Why does taking the difference of these two arm contributions give us
+IPWRA minus AIPW on these data? We included a constant so the weighted
+residuals add up to zero.
 
     p <- glm.fit(Z,a,family=binomial())$fitted.values
     arm_difference <- function(in_arm,e) {

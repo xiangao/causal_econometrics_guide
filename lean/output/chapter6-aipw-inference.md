@@ -5,11 +5,11 @@ the limiting coverage of the interval in `aipw1`.
 
 ## Calculation
 
-We use row frequencies that sum to one. We fit a logistic regression on
-Z and an ordinary least-squares regression on X in each arm. We keep the
-changes through the two outcome fits and through the logistic fit
-separate. In the contrast, the logistic derivatives from the two arms
-have the same sign.
+Let’s give one row a little more weight, keeping the sum at one. We run
+the logit on Z and least squares on X in each arm. We can follow the
+change through each outcome fit and separately through the logit. Notice
+the signs on differentiating through the logit. Even though we subtract
+the control mean we get the same sign for both arms.
 
     calculate <- function(X,Z,a,y,freq) {
       fit <- glm.fit(Z,a,weights=freq,family=quasibinomial(),
@@ -53,14 +53,14 @@ have the same sign.
 
 ## Three finite populations
 
-We give X equal probability at −1, 0 and 1. Treatment A is Bernoulli
-given X. The control mean is X. The treated mean is 1 + 2X when the
-outcome model is correct and 1 + 2X + 2X² otherwise. We add independent
-noise of −1 or 1 with equal probabilities. The treatment probabilities
-are (0.25, 0.5, 0.75) under correct logistic specification and (0.1,
-0.8, 0.4) otherwise. Both regressions use an intercept and X. We
-enumerate all twelve records in each population and perturb each mass in
-turn. The coverage column evaluates the Gaussian limit using the
+Take X equal to −1, 0 or 1 with equal chances. Given X draw a Bernoulli
+A. We used X for the control mean and 1 + 2X for the treated mean. To
+get the outcome model wrong we just added 2X² to the latter. We add
+independent noise of −1 or 1 with equal probabilities. The treatment
+probabilities are (0.25, 0.5, 0.75) under correct logistic specification
+and (0.1, 0.8, 0.4) otherwise. Both regressions use an intercept and X.
+We enumerate all twelve records in each population and perturb each mass
+in turn. The coverage column evaluates the Gaussian limit using the
 population standard deviations.
 
     population <- function(propensity,means) {
@@ -100,11 +100,12 @@ population standard deviations.
 
 ## Smoking and birthweight
 
-We reproduce the chapter’s interacted outcome fit and default logistic
-fit. We then use the separate arm fits with a tighter logistic
-tolerance. We compare analytic derivatives with perturbations of 20
-evenly spaced records and the record with the largest absolute
-influence.
+First we checked we could get back the result in the book with
+interactions and the default logit. Then we ran the two outcome
+regressions separately and tightened the tolerance in the logit. To
+check the derivatives we picked out 20 equally spaced observations and
+also the one with the largest influence in absolute value. We varied
+their weights one at a time.
 
     d <- haven::read_dta("~/projects/books/causal_econometrics_guide/cattaneo2.dta")
     a <- as.numeric(d$mbsmoke)
@@ -145,18 +146,19 @@ influence.
     stopifnot(max(abs(tab[1,]-tab[2,]))<1e-5,abs(mean(fit$full))<1e-6,
               error<1e-3)
 
-The finite populations let us check the cancellation of each correction.
-The birth records let us check the fitted calculation. They cannot tell
-us which of the population models is correct.
+Why bother with the finite populations when we have all these birth
+records? In the former we know when each correction should cancel. With
+the births we can check the calculation but we don’t know which models
+we got right in the population.
 
 ## Bootstrap of the full procedure
 
-As an additional check, we use the same 999 birth-record resamples as in
-the IPWRA example. We refit the logistic equation and both ordinary
-least-squares equations on each resample. We use the row counts divided
-by the sample size as frequencies. We report the bootstrap standard
-deviation and two percentile intervals. The first interpolates as in R.
-The second uses the 25th and 975th ordered estimates.
+We also took the very same 999 resamples of births we used for IPWRA.
+Dividing the number of times we got a given record by the sample size we
+have its frequency. We ran the logit and both least squares regressions
+again with these frequencies every time. We give the bootstrap standard
+deviation and the percentile interval both interpolating as in R and
+just taking the 25th and 975th estimates in order.
 
     set.seed(6402)
     rows <- replicate(999,sample.int(n,replace=TRUE),simplify=FALSE)

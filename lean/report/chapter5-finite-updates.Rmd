@@ -3,9 +3,9 @@ title: "Finite regression updates in Chapter 5"
 output: md_document
 ---
 
-We check the update formulas on two fixed samples that violate familiar regression regularity conditions. We use a tolerance of 1/n and start at zero. The calculations use floating-point arithmetic. The Lean proof concerns real arithmetic.
+What if we can’t even fit the regression in the usual way? We tried the updates on two fixed samples starting at zero with a tolerance of 1/n. We used floating point here. In Lean we work with real numbers.
 
-In the first sample, half the observations have regressor −1 and treatment zero. The others have regressor 1 and treatment one. The slope separates the groups. No finite coefficient vector solves the logistic score equation.
+Give half the people a regressor of −1 and leave them untreated. Give the other half a 1 and treat them all. We can separate them with the slope alone. We can’t get the logit score to zero with finite coefficients.
 
 ```{r}
 logistic_steps <- function(n) {
@@ -38,9 +38,9 @@ logistic_steps <- function(n) {
 }
 ```
 
-In the second sample, the outcomes 0, 1, 1 and 3 each carry a quarter of the mass. Both regression columns are constant and equal. The fitted quantile at level 0.6 is one. The coefficients are nonunique. Here we use unit odds and take all rows to be in the arm. The objective at the optimum is 0.4.
+Now take four observations with outcomes 0, 1, 1 and 3 and give each weight one quarter. Put in the same constant twice. We know the 0.6 quantile is one but how much of it goes on each coefficient? We have more than one solution. We used odds of one and put everybody in the arm. We get 0.4 for the minimum.
 
-The conservative step can require millions of updates. We compile the inner loop and run the sample sizes in parallel. Both column sums equal the sum of the dual coordinates. The common prediction is therefore −4 times that sum times the penalty weight. We also compute the final checks from the full design matrix.
+We could be here for millions of steps with this choice of step size so we compiled the inner loop and ran different sample sizes in parallel. We can also save some work. Either column gives us the sum of the dual coordinates. Multiply this sum by −4 and by the penalty weight to get the prediction for everybody. We did the final checks with the full design matrix too.
 
 ```{r}
 Rcpp::cppFunction('
@@ -104,4 +104,4 @@ print(do.call(rbind,lapply(runs,`[[`,"logistic")),digits=10)
 print(do.call(rbind,lapply(runs,`[[`,"dual")),digits=10)
 ```
 
-The reported budget divides the initial cost by the guaranteed decrease, rounds down and adds one. The updates stop as soon as the checks pass. We use the vector (1, 0) to bound the excess quantile objective by twice the tolerance. These examples test termination and accuracy. The bootstrap coverage theorem requires further population assumptions.
+How many steps should we allow? We divided the starting cost by the decrease we could count on, rounded down and added one. We stopped as soon as the checks passed. Comparing with (1, 0) we can bound the excess quantile loss by twice the tolerance. Here we checked that we stop and get close enough. We need more assumptions on the population for the bootstrap coverage result.

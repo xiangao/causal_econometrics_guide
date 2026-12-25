@@ -7,7 +7,7 @@ We check the `ebal` and `lm-weightit` calculations in `matching.qmd` and the sep
 
 ## What the software checks
 
-We inspect the installed binary-treatment implementation. For exact balance the default depends on whether rootSolve is installed. The multiroot branch accepts a returned root if its reported precision is below 0.00001. For a nonzero accepted start it then calls BFGS with zero iterations. The direct BFGS branch uses an objective tolerance. After convergence WeightIt warns if any gradient component exceeds 0.0001 in absolute value. We check the actual returned weights and gradient.
+What exactly did we ask WeightIt to do when we asked for exact balance with a binary treatment? It depends on whether we have rootSolve installed. With multiroot the package takes a root if the reported precision is below 0.00001. With a nonzero starting value accepted this way it calls BFGS for zero iterations. Going straight to BFGS we have a tolerance on the objective. After convergence we get a warning if any gradient component exceeds 0.0001 in absolute value. Let’s look at the weights and gradient we actually got.
 
 ```{r setup, message=FALSE}
 library(MatchIt)
@@ -30,7 +30,7 @@ stopifnot(all(default$obj[[1]]$opt.out$counts==0),
           identical(default$weights,run(solver="multiroot")$weights))
 ```
 
-The package uses its own transformed columns and divides by the treated count. In the proofs we divide by the full sample size. We retain the intercept and standardize the other columns once. Write X = ZM, where Z is the package design and X is the standardized design. We recompute the gradient and multiply by the transpose of M and minus the treated share. This recovers the residual in the proof. We also bound its maximum absolute component using the largest absolute column sum of M. The evaluation count refers to the final BFGS call.
+To compare with the proof we have to change the units. The package transforms the columns and divides by the number treated. We divide by everybody. We left the constant alone and standardized the other columns once. Write X = ZM for going from the package design Z to our X. We computed the gradient again, multiplied by the transpose of M and then by minus the fraction treated to get the residual in the proof. We can bound the largest absolute entry using the largest absolute column sum of M. We only count evaluations in the final BFGS call.
 
 ```{r}
 inspect <- function(w) {
@@ -61,7 +61,7 @@ stopifnot(all(diagnostics[,"bound"]<=1/sqrt(n)))
 
 ## Estimate and variance
 
-We refine the default tilt with Newton steps as a numerical reference. For each candidate we recompute both regressions. The adjusted estimate averages the predicted contrast over treated participants. The Hájek estimate normalizes each arm separately. The adjusted estimate minus the Hájek estimate equals the control regression coefficients times the differences in weighted control and treated feature means, summed over the columns. We check that identity and report both HC0 standard errors in dollars.
+To see how far off we were we took Newton steps starting where the default stopped. We ran both regressions again at each tilt. For the adjusted estimate we averaged the fitted difference over the treated. For Hájek we normalized the two arms separately. What should we get if we subtract Hájek from the adjusted estimate? Multiply the difference in weighted control and treated means for each regressor by its control coefficient and add up. We checked this and give both HC0 standard errors in dollars.
 
 ```{r}
 b <- lm.fit(X[A==0,],log(default$weights[A==0]))$coefficients
@@ -96,7 +96,7 @@ print(diffs,digits=5)
 stopifnot(max(abs(diffs["default",]))<1e-6)
 ```
 
-The proof substitutes the returned tilt into the residual and composition formulas. WeightIt uses the stacked estimating equations. We compare its reported standard error with the fixed-row plug-in value at each fit. Exact equality away from balance is not required for the coverage proof.
+Would we have to get exactly the same standard error as WeightIt for the coverage argument to work? Only approximate agreement is needed away from balance. We put the tilt we got in the residual and composition formulas in the proof. For each fit we compared what we got holding the averaging rows fixed with what WeightIt got stacking the equations.
 
 ```{r}
 out <- re78 ~ treat * (age + educ + race + married + nodegree + re74 + re75)
@@ -118,7 +118,7 @@ stopifnot(abs(se["default","gap"])<.001)
 
 ## Controlled perturbations
 
-Starting from the refined solution we add a positive step to the coefficient of standardized 1974 earnings. We halve the step eight times. At each step we compute absolute changes from the reference. A ratio near four on halving indicates a quadratic change. A ratio near two indicates a linear change.
+Try raising the coefficient on standardized 1974 earnings a little from the refined solution. Now halve the increase. By what factor did the absolute change from the reference fall? About four would suggest a quadratic and about two a linear change. We halved eight times.
 
 ```{r}
 perturb <- function(step) {
@@ -138,4 +138,4 @@ stopifnot(abs(tail(results[,"adjRatio"],1)-4)<.1,
           abs(tail(results[,"hajRatio"],1)-2)<.1)
 ```
 
-This experiment checks one direction at the observed design. The Lean bound is local and holds in every direction. The fixed warning threshold alone gives no asymptotic rate. The calculation does not establish that the default solver attains the required rate across repeated samples.
+We tried just one direction on these data. Locally we have the bound in Lean in every direction. How fast do we get there as the sample grows? We can’t tell for the default solver from this calculation or from the fixed warning threshold.

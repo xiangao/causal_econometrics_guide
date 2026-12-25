@@ -10,9 +10,9 @@ outcome in the assigned arm.
 
 ## Replay
 
-We retain predictions and models. We check the split, the score
-components, the fitted scores, the coefficient and the standard error
-against the saved fit.
+I asked for the models and predictions too. Then I checked the split,
+the pieces of the score, the fitted scores, the coefficient and its
+standard error against what I had saved.
 
 ``` r
 root <- path.expand("~/projects/books/causal_econometrics_guide")
@@ -95,10 +95,11 @@ print(c(changed=sum(q!=clip(q)),estimate=theta,se=se,lower=ci[1],upper=ci[2]))
     ##    changed   estimate         se      lower      upper
     ## 0.00000000 0.18111321 0.03379248 0.11488117 0.24734524
 
-No fitted propensity reaches a cutoff. To exercise both branches we call
-the same score method with artificial probabilities, including zero and
-one. We keep the outcomes, treatment and both regression predictions
-fixed. We also check the squared error inequality against the known
+How do I know what happens when I get a predicted probability of zero? I
+never even got to the cutoff on either side. I made up some
+probabilities including zero and one and called the same score method
+leaving both regression predictions, the outcomes and treatment alone. I
+also tried the squared error inequality since I know the true
 propensity.
 
 ``` r
@@ -117,9 +118,9 @@ print(c(rows=length(check$psi_b),changed=sum(probe!=clip(probe)),
 
 ## Training samples
 
-We check the size of each forest's training sample against the fold
-complement or its indicated treatment arm. We reevaluate the probability
-of class one on each validation sample.
+I counted how many observations went into each forest. I should have
+everybody outside the fold or just the indicated arm there. I predicted
+the probability of a one again in each validation sample.
 
 ``` r
 models <- lapply(fit$models,function(ms) lapply(ms$A[[1]],function(s) s$model))
@@ -153,9 +154,10 @@ print(sizes)
 
 ## Treatment forests
 
-We reconstruct every held-out probability from the terminal class
-probabilities. Each numeric split sends equality to the left. We visit
-both children even if one receives no validation rows.
+What if I land exactly at a split? I went left for equality at each
+numeric split. I visited both children even when one got nobody I had
+left out. I got back every held-out probability from the class
+probabilities at the leaves.
 
 ``` r
 models <- models$ml_m

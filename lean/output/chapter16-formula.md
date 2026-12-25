@@ -81,8 +81,8 @@ $$
 \hat b_R-\hat b_C=(a-1)\frac{m'(Y-\hat b_C X)}{d'X}.
 $$
 
-We check the equality in every draw. The second factor uses the residual
-before removing the fitted control.
+I checked this in every draw. Notice that I haven’t subtracted the
+fitted control yet when I calculate the residual in the second factor.
 
     ##                    Min.  1st Qu.   Median     Mean  3rd Qu.    Max.
     ## a            7.5344e-01 0.957370 0.997656 0.999122 1.042060 1.19907

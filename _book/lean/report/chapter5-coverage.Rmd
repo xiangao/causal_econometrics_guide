@@ -3,9 +3,9 @@ title: "Percentile coverage for binary sensitivity bounds"
 output: md_document
 ---
 
-We test coverage of the entire population sensitivity interval at a prespecified odds bound of 1.5. Treatment is Bernoulli with probability 0.3. Independently across people, the binary outcome has success probability 0.25 under control and either 0.30 or 0.40 under treatment. We use no baseline covariates. At 0.40, the treated outcome distribution has every value from zero to one as a minimizing upper-bound quantile. At 0.30, the upper-bound quantile is unique.
+How often do we cover both ends of the population interval if we set the odds bound at 1.5 in advance? We draw people independently, treat with probability 0.3 and use no covariates. A control succeeds with probability 0.25. We tried 0.30 and 0.40 for the treated. Why these two numbers? With 0.30 we have a unique quantile for the upper bound. With 0.40 we could use any number between zero and one inclusive for the treated.
 
-For a binary outcome with success probability p and arm probability e, evaluating the upper-bound objective at both candidate quantiles gives the formula below. Applying it to the complement gives the lower bound. In each sample and resample we estimate the arm probabilities and both success probabilities from the four cell counts.
+Say we get a one with probability p in an arm of probability e. Try zero and one in the objective for the upper bound. We get the expression below. To get the lower bound just do the same for the complement. We can estimate the arm and success probabilities just by counting how many people fall in each of four cells. We count again in each resample.
 
 ```{r}
 upper <- function(p,e,L) p + (1-e)*pmin((L-1)*p, (1-1/L)*(1-p))
@@ -50,7 +50,7 @@ experiment <- function(p1) {
 print(rbind(experiment(.30),experiment(.40)))
 ```
 
-To isolate the effect of the tie, we now fix the arm probability at 0.30 and draw 470 independent treated outcomes with success probability 0.40. We hold all other quantities fixed. The upper endpoint has slope 1.35 to the left of 0.40 and 0.7667 to its right. Consequently equal positive and negative changes in the estimated success fraction have unequal effects. We enumerate all 471 treated success counts to compute the sampling bias and the mean bias estimate from the ordinary bootstrap. Both expectations use the exact binomial probabilities.
+To see what the tie does we kept everything else fixed and drew 470 independent treated outcomes with success probability 0.40. We used 0.30 for the arm probability. Move the success fraction a little to the left of 0.40 and we get a slope of 1.35 for the upper endpoint. Move it just as far to the right and the slope is only 0.7667. We tried all 471 counts. We used the exact binomial probabilities both to calculate the bias and to see how much bias the ordinary bootstrap would give us on average.
 
 ```{r}
 n_arm <- 470L
@@ -65,7 +65,7 @@ boot_bias <- vapply(fraction, function(p) {
 print(c(sampling_bias=bias, mean_bootstrap_bias=sum(law*boot_bias)))
 ```
 
-For any unbiased success fraction at the tie, the downward bias equals its mean absolute error times half the difference between the left and right slopes. Here that multiplier is 0.291667. We check the identity over sample sizes and report the bias in percentage points.
+Take any unbiased estimate of the success fraction at the tie. Multiply its mean absolute error by half the difference in slopes, here 0.291667. That’s how far down we are biased. We check this for different sample sizes and give the bias in percentage points.
 
 ```{r}
 check_bias <- function(n) {
@@ -80,7 +80,7 @@ check_bias <- function(n) {
 print(t(vapply(c(47,470,4700),check_bias,numeric(2))))
 ```
 
-We now estimate the treatment probability by the observed share among 1,566 people. We condition on both arms containing observations so both endpoints are defined. For each treated count we enumerate its possible success counts and compare the conditional mean estimated upper arm bound with the population target. Averaging those conditional biases over the binomial treatment count incorporates both sources of sampling variation.
+Now we have 1,566 people and we use the fraction treated to estimate the treatment probability. We need somebody in each arm to have both endpoints so we condition on this. Say we knew how many we treated. We can try every possible number of successes among them and see how far off we are on average for the upper arm bound. Then we average again using the binomial probabilities for how many we treated. Now we have allowed for both sources of sampling error.
 
 ```{r}
 n <- 1566L

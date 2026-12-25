@@ -41,22 +41,24 @@ print(vapply(c("etwfe","fixest","marginaleffects","did","DRDID"),
 
 ## Direct comparisons and the full regression
 
-We use the [independent weight calculation](../code/did_linear.R). With
-never-treated controls, each cohort uses its final untreated year as the
-baseline. With the default reference cells we subtract the cohort's mean
-over all pre-treatment years. For the common time change at each date,
-we regress the outcome less its average over previous dates on an
-intercept and the covariate among units still untreated. We evaluate
-that change at the target cohort's covariate mean. The current change
-enters with weight one. Each intervening change since adoption enters
-with weight one divided by the number of dates up through that change.
+Say we have a county where the minimum wage first went up in 2005.
+Should I use 2004 as the baseline? Yes, if I use the never treated. With
+the default reference cells I use the average for 2003 and 2004. In the
+[independent weight calculation](../code/did_linear.R) I do this for
+each cohort. To get the common change at a date I take out the average
+outcome over the earlier dates and regress the difference on a constant
+and the covariate using the still untreated. I predict at the mean
+covariate for the cohort I am interested in. How much of this change do
+I use? All of it at the current date. For each intervening date starting
+with adoption I divide its change by the number of dates up to and
+including that date.
 
-We compare these observation weights to a full regression with cohort
-and date indicators and free cohort-date cells. For adjusted models all
-three sets of columns interact with the time-invariant covariate. We
-cluster by unit, including all cross-products between observations in
-the same cluster. We use the package's degrees-of-freedom corrections.
-Each row in the following table uses one model.
+To check these weights I also ran the full regression with cohort and
+date dummies and free cohort-date cells. When we adjust for the
+time-invariant covariate we interact it with all three sets of columns.
+We cluster by unit so we need every cross product within a unit. I used
+the same degrees of freedom corrections as the package. I put one
+regression on each row below.
 
 ``` r
 models <- list(County=county,Simulation=sim)
@@ -81,11 +83,12 @@ print(cbind(grid,do.call(rbind,lapply(fits,function(z)
 
 ## Package checks
 
-We compare all free cell estimates and the covariance matrices of the
-requested aggregations with the package output. The cell covariate is
-centered within cohort. The mean interaction within each cohort-year
-therefore vanishes in both balanced panels. We rerun the package margins
-calls independently. Each worker uses one thread.
+We should be able to get every free cell estimate back and also the
+whole covariance matrix after each aggregation. We centered the
+covariate in the cohort. Since nobody comes in or drops out of either
+panel the mean interaction in a cohort-year is zero. I ran the package
+calls for the margins separately with one thread on each worker to check
+my answers.
 
 ``` r
 compare <- function(i) with(grid[i,],
@@ -112,11 +115,11 @@ stopifnot(max(audit)<1e-6)
 
 ## Where the estimates diverge
 
-First hold the never-treated trend fixed and replace the last pre-period
-with the average over all pre-periods. Then use the eligible controls at
-each date. We perform both substitutions within each treated cell before
-aggregating. The first changes the baseline. The second changes the
-comparison pool.
+I’d like to know how much of the change we get just by going from 2004
+to the average of 2003 and 2004 in the example above. So I keep the
+trend for the never treated and change the baseline first. Then I change
+the controls to those eligible at each date. We do both calculations for
+every treated cell before taking averages.
 
 ``` r
 countyGap <- comparisonGap(county,fits[[1]],fits[[3]])
@@ -143,14 +146,16 @@ print(round(rbind(county=summaryGap(fits[[1]],countyGap),
     ## county     -0.04196861 -0.00919367 0.00053525 -0.05062703
     ## simulation  3.68327221 -0.04868884 0.03750069  3.67208406
 
-For the county sample we also reconstruct the seven adjusted panel
-comparisons in the Callaway--Sant'Anna estimator. We estimate a separate
-logit comparing each adopting cohort to the never-treated counties and
-regress the long outcome change on log population in the never-treated
-group. The regression-adjusted estimate uses the treated mean residual.
-The doubly robust estimator also subtracts a normalized odds-weighted
-control residual. The implementation uses a 0.995 trimming threshold. We
-check the result against DRDID and the chapter's saved estimates.
+Here is how I got the seven adjusted Callaway–Sant’Anna comparisons for
+the counties. For each cohort I ran a logit against the counties that
+never adopted. I regressed the long difference on log population for the
+never treated and calculated the residuals for everybody in the
+comparison. Averaging these for the treated gives me the regression
+adjusted estimate. To get the doubly robust estimate I also have to
+subtract the mean residual for the controls weighted by the odds,
+normalizing the weights to sum to one. I used the 0.995 trimming
+threshold in the implementation. Then I checked against DRDID and the
+answers saved in the book.
 
 ``` r
 cache <- function(label) {
@@ -206,8 +211,9 @@ stopifnot(abs(saATT[1]-fits[[7]]$agg[1,1])<1e-9,
 
 ## Estimates and target in the simulated panel
 
-The target weights each of the 559 treated unit-years equally. Event and
-calendar estimates renormalize the weights within each horizon or year.
+I give each of the 559 treated unit-years the same weight. If I want
+just one horizon or one calendar year I rescale the weights for that
+horizon or year to add up to one.
 
 ``` r
 z <- fits[[2]]
@@ -234,20 +240,20 @@ print(round(out,6))
 stopifnot(abs(out$truth[1]-truth)<1e-12,all(abs(out$gap)<qnorm(.975)*out$se))
 ```
 
-The estimated ATT is 3.672084. The realized ATT is 3.677438. All seven
-targets fall within their respective nominal 95% intervals. The
-chapter's claim of agreement to three decimal places fails. One panel
-cannot establish interval coverage.
+How close did we get? I got 3.672084 for the ATT and 3.677438 for the
+actual average effect in this panel. So the statement in the chapter
+about getting the answer right to three decimal places is incorrect. We
+covered all seven targets with the corresponding nominal 95% intervals.
+This tells us little about coverage since we only have one panel.
 
 ## Unit effects and the cluster correction
 
-We replace the cohort intercepts and cohort slopes with a separate
-intercept for each unit. We project the remaining regressors and the
-outcome off the unit intercepts. We recompute the observation weights
-and each unit's contribution to each fitted contrast. The entries below
-are maximum absolute differences from the earlier pooled calculations.
-We remove the small-sample correction before comparing covariance
-matrices.
+What if I just put in a dummy for each unit? I did this in place of the
+cohort intercepts and slopes. I took the unit means out of the outcome
+and the other regressors and worked out the weights on each observation
+and how much each unit contributed to each estimated contrast. I give
+the largest absolute differences from the pooled calculations below. For
+the covariances I first took out the small sample correction.
 
 ``` r
 unitRun <- function(i) with(grid[i,],unitCheck(models[[sample]],fits[[i]],adjusted))
@@ -293,10 +299,10 @@ variance multiplier is $G/(G-1)$ times $(N-1)/(N-K)$ with 500 clusters
 and 2,500 observations. The implementations use 17 and 20 for $K$,
 respectively. That accounts for the reported difference.
 
-The adjusted comparison has a different explanation. The change in
-baseline contributes −0.00919367 and the change in controls contributes
-+0.00053525 to the county ATT. Their sum gives the move from −0.04196861
-to −0.05062703. The order of these substitutions matters for the
-allocation. The additional doubly robust adjustment raises the
-never-treated estimate by 0.00021684 to −0.04175177. The two estimates
-agree at three decimal places.
+To get from −0.04196861 to −0.05062703 for the adjusted county ATT I
+added −0.00919367 for the change in baseline and +0.00053525 for
+changing controls. How much I assign to each depends on which I change
+first. Now go back to using the never treated and make the extra
+adjustment for double robustness. I get an increase of 0.00021684 to
+−0.04175177. To three decimal places I would have reported the same
+number either way.

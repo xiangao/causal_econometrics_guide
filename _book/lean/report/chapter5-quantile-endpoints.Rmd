@@ -3,7 +3,7 @@ title: "Chapter 5. Fitted quantile endpoints and calibrated weights"
 output: md_document
 ---
 
-We check how ties and an omitted predictor affect the population sensitivity bounds at a fixed odds ratio of 1.5. This is an exact finite distribution. We give each profile half of the population mass. The treated shares are one quarter and three quarters. In each arm and profile there are two possible outcomes. We expand the frequencies to 400 equally weighted rows so that we can run the chapter's regressions directly.
+Say I have 200 people with one profile and 200 with another. I treat a quarter of the first 200 and three quarters of the other 200. I get just two outcomes in each arm for a given profile. How do I handle ties? What if I leave the profile out? We’ll try an odds ratio of 1.5. We can run the regressions in the book on 400 equally weighted rows to get the exact population answers.
 
 ```{r}
 cells <- data.frame(x=rep(0:1, each=4), a=rep(c(1,1,0,0),2),
@@ -17,7 +17,7 @@ L <- 1.5
 tau <- L / (1+L)
 ```
 
-Within a profile we use the lowest outcome at which the empirical distribution reaches the quantile level. We assign the low weight below that outcome and the high weight above it. At the cutoff we solve for the weight that restores the nominal inverse probability on average. The weighted total divided by the full sample size gives the arm endpoint.
+Suppose I’ve lined everybody up by outcome within a profile and reached the quantile for the first time. I give everybody below it the low weight and everybody above it the high weight. What’s left? I can put just enough weight on the people at the quantile to get the nominal inverse probability on average. I divide the weighted total for the arm by 400.
 
 ```{r}
 calibrate <- function(v,e,weights=FALSE) {
@@ -57,11 +57,11 @@ stopifnot(max(abs(bounds[,1]-bounds[,2]))<1e-9,
           bounds[1,3]<bounds[1,1], bounds[2,3]>bounds[2,1])
 ```
 
-The full regressions recover the calibrated endpoints. Dropping the profile indicator from the quantile regressions widens both sides. The propensity fit is unchanged. These are population calculations, so sampling variability cannot explain the difference.
+Now take the profile dummy out of just the quantile regressions. I had the calibrated endpoints with it in. I get a wider interval at both ends with it out even with the very same propensity fit. How much is sampling error? None since I’ve used the whole population.
 
 ## Can both arm weights hold together?
 
-We use the observed masses of treated outcomes for rows and control outcomes for columns. The reweighted margins specify the missing arm in each direction. We split the treated mass between the two permitted extremes of the control-to-treatment odds. Within each part we take a product distribution and scale it to the part's mass. The associated control mass is the treated mass times the corresponding odds. We then add the parts.
+To see if I can get these answers I put the observed probabilities for the treated outcomes down the side and for the controls across the top. The reweighted margins tell me what to put in for the other arm. I split the treated probability in two, using the largest and smallest control to treatment odds I’m allowed. For each part I multiply the two marginal distributions and scale back to the size of the part. Multiply the treated probabilities by the corresponding odds for the controls. Then I add the two parts back together.
 
 ```{r}
 couple <- function(x,s) {
@@ -111,11 +111,11 @@ attained <- c(mean(joint[1:2,1]),mean(joint[3:4,1]))
 stopifnot(max(abs(attained-bounds[,"calibrated"]))<1e-9)
 ```
 
-Each endpoint uses one joint distribution of treatment and both potential outcomes within each profile. The two endpoints may use different distributions. The last two columns give the smallest and largest ratios of conditional treatment odds to nominal treatment odds.
+Why do I need two tables? I need one joint distribution of treatment and both potential outcomes per profile at a given endpoint. I can use a different one at the other. The last two entries are the smallest and largest conditional treatment odds relative to nominal.
 
 ## NHEFS
 
-We also rerun the chapter's four signed arm calculations at each of its eleven sensitivity levels on NHEFS. The function above compares the residual formula to the weighted loss formula for each fit.
+On NHEFS I tried both signs in both arms at all eleven levels in the book. Each time I used the function above to check the residual calculation against the weighted loss.
 
 ```{r}
 nhefs <- causaldata::nhefs_complete
@@ -139,7 +139,7 @@ print(data.frame(L=grid,values),digits=6)
 stopifnot(all(diff(values[,1])<=1e-9),all(diff(values[,2])>=-1e-9))
 ```
 
-The fitted NHEFS values check the formulas on the observed sample. They cannot verify correct specification of either regression or coverage of the bootstrap percentiles.
+If the two answers agree does that tell us either regression is right on NHEFS? Does it tell us how often we cover with the bootstrap percentiles? I’ve only checked the formulas on the data we have.
 
 ## Quantile regression accuracy
 
@@ -173,4 +173,4 @@ print(max(abs(crossprod(G,e-a)))/length(a))
 stopifnot(ncol(checks)==44,max(checks)<1e-8)
 ```
 
-The reconstruction uses a square, full-rank set of rows at the fitted cutoff in these data. The theorem allows any dual scores meeting its inequalities.
+Here I could get a square matrix of full rank just picking rows at the fitted cutoff. Any dual scores satisfying the inequalities will do for the proof.

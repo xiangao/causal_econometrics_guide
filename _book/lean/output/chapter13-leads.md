@@ -5,22 +5,21 @@ coefficients on dates before entry.
 
 ## Panel and regressions
 
-We run the chapter's untreated regression and aggregation code up to the
-plotting call. The balanced panel contains 1,288 counties from 1977 to
-1999. The 395 never-treated counties have zero stores throughout. Every
-adopting county has a positive store count from entry onward. Thus
-dropping positive counts keeps the same pre-entry dates for all members
-of each cohort. This equivalence would need checking again if stores
-could close.
+When I drop the county-years with a positive number of stores, do I get
+exactly the pre-entry observations for everybody in a cohort? Here I do.
+We have a balanced panel of 1,288 counties from 1977 to 1999. In 395 we
+never have a store. Elsewhere, once we get a store we always have at
+least one. I’d check this again if stores could close. I ran the
+untreated regression and aggregation in the book up to the plot.
 
-We use county and year effects throughout. A lead is a cohort-year
-indicator for a date at least two years before entry. Each cohort's last
-pre-entry year is the reference. The untreated-only regression has 203
-leads. The full regressions keep those columns and add post-entry
-interactions in 105 cells. We fit a binary indicator, the store count,
-or both. In the last fit we retain the indicator and omit the redundant
-count in each of three cells with only one count. We run the three full
-regressions on separate workers.
+Say Walmart came in 1990. I left out 1989 and put in a dummy for this
+cohort in 1988, another in 1987 and so on. I ended up with 203 leads
+using just the untreated observations. I always put in county and year
+effects. Now add back the observations after entry. I have 105 more
+cells to fit. I tried a dummy, the number of stores and both together,
+one regression per worker. Three times I had no variation in the count
+within a cell. In the last regression I kept the dummy there and dropped
+the count.
 
 ## Direct comparisons and clustered covariance
 
@@ -33,10 +32,11 @@ county is $-(\Delta_i-\bar\Delta_0)/N_0$. Other counties contribute
 zero. The cross product of this county-by-lead matrix gives the
 uncorrected clustered covariance, denoted CR0.
 
-We compare each regression to those direct calculations, over all 203
-coefficients and all entries of the covariance matrix. We repeat the
-untreated-only fit with a tighter fixed-effect tolerance to distinguish
-numerical error from the degrees-of-freedom correction.
+I checked all 203 coefficients and every element of the covariance
+matrix against what I got by hand. Was the difference from rounding or
+from counting degrees of freedom differently? I tried tightening the
+tolerance for the fixed effects in the regression on the untreated
+alone.
 
   Fit                        n     K   Multiplier       Lead        CR0    Wald
   -------------------- ------- ----- ------------ ---------- ---------- -------
@@ -58,12 +58,12 @@ of this statistic.
 
 ## What changes when we use counts?
 
-The [residual
-identity](../oracle-clt/ProfileInference/StaggeredLeadWeight.lean)
-expresses each full estimate as the untreated-only comparison minus the
-same comparison applied to the full fit's residuals. We check every
-cell. For the event-time averages we weight the available cohorts by
-their numbers of counties.
+Here is the [residual
+identity](../oracle-clt/ProfileInference/StaggeredLeadWeight.lean).
+Compare the untreated. Make the same comparison again on the residuals
+from the full fit. Subtract the second answer from the first. Do we get
+the full regression estimate? We check every cell. We weight available
+cohorts by county counts for each event-time average.
 
   -----------------------------------------------------------------------------
     Year           Untreated              Binary                Dose        Gap
@@ -111,10 +111,10 @@ their numbers of counties.
      -22  -0.19308 (0.07894)  -0.19308 (0.07897)  -0.17596 (0.08046)    0.01712
   -----------------------------------------------------------------------------
 
-The largest absolute difference between individual coefficients is
-0.07246 log points for the 1990 cohort in 1985. The residual identity
-holds within 3.37e-16 across all cells. The largest absolute difference
-between event-time averages is 0.04165 log points.
+I get the biggest difference in absolute value for the 1990 cohort in
+1985, 0.07246 log points. For the event-time averages the biggest
+absolute difference is 0.04165 log points. I get the residual identity
+to within 3.37e-16 in every cell.
 
 ## Can effects after entry produce a lead?
 
@@ -142,13 +142,13 @@ model.
   Untreated     0.00000
   Full dose     0.83562
 
-The full regression attributes some of the omitted post-entry level
-shifts to a lead. The
-[proof](../oracle-clt/ProfileInference/StaggeredLeadLeakage.lean)
-guarantees a positive coefficient whenever the target cohort has a post
-cell whose dose columns cannot fit a constant. The magnitude here comes
-from the Walmart design and our normalization. It is not an employment
-estimate.
+Could we get a lead to pick up a level shift we left out after entry?
+From the
+[proof](../oracle-clt/ProfileInference/StaggeredLeadLeakage.lean) I have
+to get a positive coefficient in the full regression here if even one
+post-entry cell in my cohort can’t fit a constant with its dose terms.
+The size depends on the Walmart design and how I normalized. I wouldn’t
+read it as an estimate for employment.
 
 We used R 4.6.2, `data.table` 1.18.4 and `fixest` 0.14.2. See the [R
 code](../code/dose_leads.R) and [chapter chunk

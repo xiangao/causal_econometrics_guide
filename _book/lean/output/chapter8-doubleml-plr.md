@@ -28,10 +28,10 @@ stopifnot(n==1000,mean(A)==.639)
 
 ## Replaying the fitted score
 
-The book caches the score components. We rerun the same five folds with
-the same seed and retain both prediction vectors. The only change to the
-estimation call is to store predictions. Both regressions use the
-chapter's random forest with 500 trees and maximum depth five.
+We changed just one thing in the call in the book. We asked to save both
+sets of predictions too since we only have the score components in the
+cache. We used the same seed and five folds and the same random forest
+for both regressions with 500 trees going at most five levels deep.
 
 ``` r
 Sys.setenv(R_RANGER_NUM_THREADS=1, OMP_NUM_THREADS=1, OPENBLAS_NUM_THREADS=1)
@@ -140,12 +140,12 @@ print(c(ATE=mom[["ate"]],slope=theta,denominator=d,noise=mom[["noise"]],
 
 ## Error on the chapter's draw
 
-We reconstruct the true conditional outcome mean by averaging the two
-arm means with the true propensity. We compare the true and fitted
-residual products at the population slope. We evaluate the conditional
-bias at each held-out profile by summing over the four possible
-treatment and outcome pairs. We also check the conditional second moment
-bounds for both the numerator and denominator.
+Here we know the propensity so we can weight the two arm means to get
+the true conditional mean. At the population slope we compared the
+residual products using the truth and the fits. How would we get the
+bias given a profile we left out? We only have four possible pairs of
+treatment and outcome to sum over. We also checked the conditional
+second moment bounds on both parts of the ratio.
 
 ``` r
 law <- truth(w1,w2,w3,w4)
@@ -201,9 +201,9 @@ print(round(by_fold,6))
     ## [4,]  200  0.069186     0.065643 -0.000086 0.004787 -0.001092
     ## [5,]  200  0.067327     0.072597  0.000364 0.004533 -0.000589
 
-The pooled slope was 0.192567. The fitted standard error was 0.031362
-and the population reference standard error was 0.031774 at 1,000
-observations. The fitted score had average conditional drift -0.000425
-over the validation profiles. These errors describe a single set of
-fitted forests. The proof requires convergence of population prediction
-errors over training draws.
+Pooling we got 0.192567 with a standard error of 0.031362. With 1,000
+observations we would expect about 0.031774 from the population
+calculation. We got -0.000425 for the mean conditional drift of the
+fitted score on the validation profiles. We only fitted these forests
+once. In the proof we need the population prediction errors to converge
+when we vary the training sample.

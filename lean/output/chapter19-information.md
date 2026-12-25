@@ -77,8 +77,9 @@ mean squared scalar difference.
     6000      0.67231      0.01908          0.01974         0.01972    0.08101
   ----------------------------------------------------------------------------
 
-All four errors declined with sample size. The linear approximation
-error fell from 0.287 to 0.081 on the root sample size scale.
+When we increased the sample size all four errors came down. For the
+linear approximation we got a drop from 0.287 to 0.081 even after
+multiplying by the square root of the sample size.
 
 We report the standard deviation of the scaled treatment error and the
 mean of $\sqrt n$ times the estimated standard error. We exponentiate
@@ -91,8 +92,8 @@ coverage on the log scale.
     1500     2.85770          2.74900      0.941          0.00745
     6000     2.81926          2.74536      0.941          0.00745
 
-The scaled standard error approaches the quadrature value. The three
-coverage estimates lie below 0.95 by less than two Monte Carlo standard
-errors each. These simulations do not establish convergence or address
-fixed rounding. The separate [rounded-data study](chapter19-cox.md) uses
-the chapter's recording rule.
+We get closer to the quadrature answer for the scaled standard error
+too. We miss 0.95 on the low side all three times but by less than two
+Monte Carlo standard errors each time. Of course we haven’t proved
+convergence this way. We used the chapter’s recording rule in the
+separate [rounded-data study](chapter19-cox.md).

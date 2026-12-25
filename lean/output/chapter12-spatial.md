@@ -6,21 +6,21 @@ and borders. The chapter's two-period example contains an unspecified
 panel and is marked `eval = FALSE`. We run that estimator on each actual
 two-period comparison in the vignette.
 
-The direct effect compares adoption with no adoption at a common
-exposure. Exposure is high when at least two bordering municipalities
-are on the list. The conditional effect for a given covariate profile
-uses the treated cohort at that exposure. Equation 12 averages the
-profile effects over the whole risk set. This distinction matters
-whenever effects vary across profiles.
+Say two of my neighbors are on the list. Then I have high exposure. So
+does any municipality with at least two neighbors on the list. To get a
+direct effect we compare adopting with staying off the list, holding
+this exposure fixed. At a given covariate profile we use the treated
+cohort at that exposure for the conditional effect. Whose covariates do
+we average over in Equation 12? Everybody’s in the risk set. The choice
+matters if effects differ across profiles.
 
 ## Reproducing the panel
 
-We install the checked-out R package in a temporary library. We run the
-vignette's panel construction and pass the same binary floating-point
-values to Julia using 17 significant digits. The [R
-calculations](../code/did_spatial.R) and [Julia
-comparison](../code/did_spatial.jl) leave both package checkouts
-unchanged.
+I used the vignette to build the panel, installing the local R package
+in a temporary library. To pass the very same binary numbers from the [R
+calculations](../code/did_spatial.R) to the [Julia
+comparison](../code/did_spatial.jl) I wrote out 17 significant digits. I
+left both package sources alone.
 
 ``` r
 library(haven)
@@ -98,13 +98,13 @@ print(with(subset(panel,year==2008),table(cohort,stable=muni_ID %in% v$stable)))
 stopifnot(length(v$stable)==34,sum(panel$cohort==2008 & panel$year==2008)==36)
 ```
 
-The paper focuses on 34 municipalities listed continuously from 2008 to
-2011. The vignette computes the same 34 IDs. Its cohort construction
-retains all 36 municipalities first listed in 2008, including two later
-removed. Its outcome uses 2007 forest area as the denominator in every
-year. The paper describes forest area at the beginning of each year. We
-preserve the vignette choices to check its implementation. The two
-designs need not yield the same target.
+I get the same 34 municipalities as in the paper when I ask which ones
+stayed on the list from 2008 through 2011. But look at whom we actually
+use in the vignette. We keep all 36 first listed in 2008. Two came off
+the list later. Its outcome uses 2007 forest area as the denominator in
+every year. The paper describes forest area at the beginning of each
+year. We preserve the vignette choices to check its implementation. The
+two designs need not yield the same target.
 
 ``` r
 datafile <- file.path(work,"input.tsv")
@@ -258,14 +258,15 @@ print(round(tab$n[1:4]/sum(tab$n[1:4]),6))
 
     ## [1] 0.392208 0.141558 0.241558 0.224675
 
-The low-exposure average is −1.2460 percentage points in R and −2.7048
-in Julia. Reversing the R covariate order gives −1.4644. The
-high-exposure averages agree to four decimals at 0.0083. The paper
-reports −1.11 and −0.83. These are distinct analyses. We have reproduced
-the vignette calculations and localized the numerical disagreement
-between implementations. We have not reproduced the published estimates.
+For low exposure I got −1.2460 percentage points in R and −2.7048 in
+Julia. I even get −1.4644 in R if I just reverse the order of the
+covariates. For high exposure I get 0.0083 to four decimals either way.
+Compare these with −1.11 and −0.83 in the paper. We have repeated the
+calculation in the vignette and found where the two programs differ
+numerically. We haven’t replicated the paper. The analyses differ as we
+saw above.
 
-The reported standard errors condition on the chosen coefficient
-solutions. Their arithmetic cannot resolve the ambiguity in predictions.
-Neither run requests a spatial covariance adjustment. These checks do
-not establish confidence interval coverage.
+Which set of coefficients did we use to get the standard errors? In each
+case we took the solution we got as given. Checking the arithmetic won’t
+tell us which prediction to use. We didn’t ask for a spatial correction
+to the covariance in either case. We haven’t checked interval coverage.

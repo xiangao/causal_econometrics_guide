@@ -1,15 +1,18 @@
-We check whether the exact weights from the maximum-floor calculation
-guarantee a finite exponential tilt. We also check rank separately in
-each treatment arm. We use MatchIt’s 614 rows in their original order.
-We include only treatment status and the nine design columns. Outcomes
-do not enter these checks.
+How do I know I can get balance with finite coefficients? I’ll use the
+exact weights I got making the smallest weight as large as possible to
+check existence of the exponential tilt. I’ll check rank in each arm
+too. I took the 614 rows in MatchIt in order. I could have left out the
+outcomes altogether since all I use is treatment and the nine columns of
+the design.
 
 ## Positive weights
 
-We use the eight row positions found in the earlier linear program. We
-recompute their increments with rational arithmetic from the stored
-covariates. The indicator for white participants fixes the largest
-possible floor because the 281 white control weights must add to 18/185.
+I can tell you right away how high we can go. Take 18/185 and divide by
+281. If I gave every white control just a little more than that, how
+could I get the weights for all 281 of them to add up to 18/185? I still
+have to check we can do this well. For the eight rows the linear program
+gave me I calculated the increments again from the stored covariates as
+rational numbers.
 
     library(gmp)
     data("lalonde",package="MatchIt")
@@ -42,12 +45,11 @@ possible floor because the 281 white control weights must add to 18/185.
 
 ## Integer certificates
 
-For each design column we clear its denominators exactly. The normalized
-control weights have a separate common denominator. For each arm we
-select nine rows, invert their integer design over the rationals, then
-clear denominators. Multiplication by the resulting integer matrix gives
-a positive multiple of the identity. This certifies column rank without
-using a numerical rank tolerance.
+For rank I picked nine rows in each group. I cleared denominators in
+each column, using another common denominator for the normalized control
+weights. I inverted the integer design exactly over the rationals and
+cleared denominators again. Multiply back and I get the identity times a
+positive integer. I didn’t have to specify a tolerance.
 
     lcd <- function(q) {
       d <- unique(denominator(q))
@@ -93,10 +95,10 @@ using a numerical rank tolerance.
 
 ## Lean input
 
-We encode row positions starting at zero in Lean. The two earnings
-columns retain their exact binary values through the integer scales. The
-generated module contains the data and proposed witnesses. A separate
-proof checks their identities.
+One detail if you compare the Lean and R calculations. I start at zero
+in Lean for the row numbers. I used integer scales for the two earnings
+variables so I could keep every bit. I put the data and proposed
+solutions in the generated module and proved the identities separately.
 
     rec <- function(i) sprintf("  ⟨%s, %s, %s⟩",tolower(as.character(A[i])),
                               integer_text(increment[i]),vec(integer_text(Xint[i,])))

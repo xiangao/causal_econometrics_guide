@@ -10,9 +10,10 @@ finite-dimensional model.
 
 ## Design
 
-We use the [four-date panel](../code/did_qml.R) with 5,000 independent
-units, a standard normal baseline and common adoption at date 3. Each
-unit follows
+Would we get different standard errors at the very same estimates? Use
+the [four-date panel](../code/did_qml.R) with 5,000 independent units,
+standard normal baselines and everybody adopting at date 3. For each
+unit we have
 
 $$
 Y_t=rY_{t-1}+\alpha+D_t+U_t,\qquad
@@ -172,12 +173,12 @@ print(check_package(four_dates(5000,41001)))
 
 ## Paired simulation
 
-We fit the unregularized likelihood in both designs with an analytic
-gradient, a common starting vector and Newton refinement. Each
-replication checks convergence, the mean score and positive definiteness
-of the fitted Hessian. We use five processes and one BLAS thread per
-process. These runs evaluate the two variance formulas at the same fit.
-They do not measure the default optimizer's stopping error.
+We used the same start for both designs, no penalty, an analytic
+gradient and Newton steps to refine the likelihood fit. Each time we
+check convergence, the mean score and positive definiteness of the
+fitted Hessian. We used five processes with one BLAS thread each. Here
+we compare variance formulas at the same fit. We haven’t measured the
+default optimizer’s stopping error.
 
 We compare the empirical standard deviation with mean model and sandwich
 standard errors, all multiplied by $\sqrt n$. The last three columns

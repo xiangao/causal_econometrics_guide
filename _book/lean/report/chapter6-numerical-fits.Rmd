@@ -3,13 +3,13 @@ title: "Chapter 6. Numerical accuracy of the birthweight regressions"
 output: md_document
 ---
 
-We check the mean estimating equations used by the Lean proofs for AIPW and IPWRA. We use the 4,642 births and the chapter’s 999 record resamples. We also verify the derivative when all three sets of equations have small nonzero residuals.
+How close to zero do we get in the mean estimating equations in the Lean proofs for AIPW and IPWRA? We used all 4,642 births and the same 999 resamples as in the book. We also tried the derivative calculation leaving small errors in all three sets of equations.
 
 ## Regression equations
 
-The logistic model uses marital status, age, first birth and education. The outcome model uses prenatal care, marital status, age and first birth. We include an intercept in both. We fit the outcome regressions separately by smoking status. AIPW uses ordinary least squares. IPWRA uses inverse arm probabilities.
+We ran the logit on marital status, age, first birth and education. For the outcome we dropped education and added prenatal care. We included a constant in both models. For smokers and nonsmokers separately we ran least squares for AIPW and weighted by the reciprocal of the arm probability for IPWRA.
 
-For each record we multiply the logistic regressors by the fitted smoking probability minus observed smoking status. The logistic residual is the mean of those products. For each arm we average its regressor vector times its weighted prediction error over the whole sample, assigning zero to the other arm. We compare the largest absolute coordinate across all equations with 1/n. This criterion depends on the units of the regressors and outcome.
+For the logit we took fitted minus observed smoking status, multiplied by the regressors and averaged. For each outcome regression we used the regressors times the weighted prediction error. We put in zero for somebody in the other arm and averaged over everybody. Then we took the biggest number in absolute value over all the equations and compared with 1/n. Of course it matters what units we use for both the regressors and the outcome.
 
 ```{r}
 d <- haven::read_dta("~/projects/books/causal_econometrics_guide/cattaneo2.dta")
@@ -67,7 +67,7 @@ stopifnot(all(score(default)<=1/n),all(score(tight)<=1/n),
 
 ## Differentiating at nonzero residuals
 
-We intentionally shift the logistic and arm equations in opposite directions across their five coordinates. Each offset has magnitude 1/(2n). We solve the shifted equations and differentiate their fitted contrast at those coefficients. For IPWRA we include the change in each inverse weight in the outcome equations. For AIPW we include the change in the augmentation term. We center the resulting slopes at their frequency-weighted mean because the perturbation adds mass to one record and reduces every other mass proportionally. We compare the two arm calculations with a joint solve of the 15 equations for the changes in the coefficients.
+Suppose we missed by 1/(2n) in all five coordinates, in opposite directions for the logit and the arms. We solved these shifted equations and differentiated the contrast there. What else changes when we vary the logit coefficients? With IPWRA we have to vary the weights in the outcome equations too. With AIPW we have to vary the augmentation. When we put more weight on one birth we take it off the others proportionately. So we subtract the mean of the slopes using the frequencies as weights. We checked our answers for the two arms by solving all 15 equations for the coefficient changes at once.
 
 ```{r}
 offset <- rep(c(-1,1),length.out=5)/(2*n)
@@ -135,4 +135,4 @@ check <- function(weighted) {
 print(rbind(AIPW=check(FALSE),IPWRA=check(TRUE)),digits=8)
 ```
 
-These checks describe one sample and its resamples. Passing at this sample size does not prove that the R stopping rules satisfy an asymptotic rate. The Lean procedure retains passing coefficients and supplies its own fallback when a proposal fails.
+Even if we pass all the checks on the births and the resamples, how would we know how fast the errors go to zero with the R stopping rules? In Lean we take the coefficients if they pass and have a separate way of getting them if they don’t.

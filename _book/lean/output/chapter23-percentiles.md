@@ -35,11 +35,11 @@ knitr::kable(check, digits = 6, format = "pipe")
   Backdoor      1.989851   1.941810   2.043182   1.941565   2.043491
   Frontdoor     0.499049   0.432126   0.576932   0.432063   0.578452
 
-The front-door proof uses four proportions and four outcome totals
-divided by the sample size. Their ratios are the cell means. We check
-that expression against the book's nested sums in the study and in each
-resample. Using the same indices matters because all eight quantities
-change together.
+Why do we have to use exactly the same indices? In the front-door proof
+we get the four cell means by dividing each cell’s outcome total per
+sample observation by the fraction in that cell. All eight numbers
+change together. We checked against the nested sums in the book on the
+original data and in every resample.
 
 ``` r
 set.seed(77)

@@ -1,11 +1,11 @@
-We test the interval in Chapter 4 under a model with a known population
-effect. Each simulated participant draws a baseline profile uniformly
-from the 1,566 complete cases. We draw quitting status from the fitted
-logistic regression. Weight change equals the fitted arm-specific mean
-plus independent normal noise with the residual standard deviation of
-the fitted outcome regression. We target the difference between the two
-fitted potential-outcome means averaged over all baseline profiles. The
-calibration estimates stay fixed across simulations.
+Here is one way to know the effect in the population and check the
+interval in Chapter 4. Pick one of the 1,566 complete cases at random
+with equal probabilities for each person we want to generate. Use that
+profile to draw quitting status from the fitted logit. For weight change
+take the fitted mean for that arm and add independent normal noise with
+the residual standard deviation from the outcome regression. We know the
+effect since we can average both fitted potential outcomes over all the
+profiles and subtract. We keep these calibration estimates fixed.
 
     variables <- c("sex", "race", "age", "school", "smokeintensity", "smokeyrs",
                    "exercise", "active", "wt71")
@@ -26,15 +26,16 @@ calibration estimates stay fixed across simulations.
     truth <- mean(population$gain)
     stopifnot(min(propensity) > 0.01, max(propensity) < 0.99)
 
-Each sample has the same size as the chapter data. We compare the fitted
-interval to an oracle interval that uses the known generating models.
-Both use the sample standard deviation of the augmented scores divided
-by the square root of sample size. The fitted interval uses the
-chapter’s clipping rule. On each of the same datasets we also replace
-the fitted propensity with the observed quitting share, replace the
-outcome regression with the two observed arm means, or make both
-replacements. These reduced fits omit all baseline covariates. The
-data-generating process and the population target stay the same.
+We drew as many people each time as we had in the chapter. Since we know
+both models we can calculate an oracle interval on exactly the same
+sample as the fitted interval. Both use the sample standard deviation of
+the augmented scores divided by the square root of sample size. The
+fitted interval uses the chapter’s clipping rule. On each of the same
+datasets we also replace the fitted propensity with the observed
+quitting share, replace the outcome regression with the two observed arm
+means, or make both replacements. These reduced fits omit all baseline
+covariates. The data-generating process and the population target stay
+the same.
 
     one_sample <- function(i) {
       set.seed(4021000 + i)
@@ -132,12 +133,13 @@ data-generating process and the population target stay the same.
     ## population_crude       crude_bias 
     ##        2.5405815       -0.8454703
 
-With a constant working propensity, the fitted estimate reduces to the
-mean fitted regression contrast. Under this simulation’s linear outcome
-model, its first-order residual weight in each arm solves the population
-least-squares normal equations. We compare the resulting model-based
-standard deviation with the score-only standard error and check the
-weighted squared-error identity for both arms.
+If we put in a constant for the propensity we just get the average
+difference from the two fitted regressions. In this simulation we made
+the outcome model linear. Then in each arm the first order weight on the
+residual satisfies the population least squares normal equations. We
+compare the standard deviation we get this way with the standard error
+we would get from the scores alone. We also check the weighted squared
+error identity in both arms.
 
     regression_weight <- function(p) {
       gram <- crossprod(X, p * X) / n

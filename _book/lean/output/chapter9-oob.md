@@ -7,11 +7,11 @@ and seed 16 in `causal-forest`.
 
 ## Reproducing the fitted scores
 
-We keep the seed fixed in every refit. The package first computes
-out-of-bag predictions of outcome and treatment. It passes the centered
-responses for all rows to the causal forest. We check the unmodified fit
-against all three cached prediction vectors and the fitted projection
-scores.
+I used the same seed each time I fitted the model. The package first
+predicts outcome and treatment out of bag. Then it sends the centered
+responses for everybody to the causal forest. I first checked the fit
+before changing anything against all three vectors of saved predictions
+and the fitted projection scores.
 
 ``` r
 library(grf)
@@ -145,7 +145,8 @@ print(pairs,digits=6)
     ## [5,] 5 6      -0.01761312     0.1670026
     ## [6,] 6 1      -0.01064088     0.1619140
 
-The oracle score cancels in both differences. These six directed pairs
-illustrate terms in the proof. They do not estimate the expectation over
-training samples or the sum over all ordered pairs. Verifying the
-stability and drift rates for the package remains open.
+Subtract either way and the oracle score drops out. I used these six
+ordered pairs to show what the terms in the proof look like. I haven’t
+summed over all the pairs or averaged over training samples. We still
+don’t know if we have the stability and drift rates we need for this
+package.

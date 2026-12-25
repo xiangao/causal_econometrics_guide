@@ -24,11 +24,12 @@ inventory](proof-inventory.csv) gives all 4,539 entries.
 
 ## Manuscript
 
-We check the 23 numbered chapters and package appendix in the local R
-checkout at aaff662 with local manuscript changes. We match filenames in
-Quarto order and count each labeled display, including multiple displays
-on the same line. The [source inventory](chapter-inventory.csv) records
-the individual labels. There are 161 labeled displays.
+How many labeled displays are there? We used the R book at aaff662 with
+the local changes to the manuscript. Reading the files in Quarto order
+we counted the labeled displays in the 23 numbered chapters and in the
+appendix on packages. We got 161. If two displays occur on the same line
+we counted both. We list each label in the [source
+inventory](chapter-inventory.csv).
 
   section    manuscript                               displays
   ---------- -------------------------------------- ----------
@@ -57,33 +58,36 @@ the individual labels. There are 161 labeled displays.
   23         graph-to-estimate.qmd                           0
   Appendix   package-ecosystem.qmd                           0
 
-Display counts measure the manuscript's structure. A display may be a
-definition or assumption, and one proof may use several displays. The
-[reader](../CausalEconometrics.html) explains which statements are
-proved, the conditions they require and where the evidence comes from
-numerical checks.
+Why can’t we use 161 as the denominator in calculating the fraction
+proved? Some of the displays give definitions and some give assumptions.
+Also, we may use several of them in one proof. In the
+[reader](../CausalEconometrics.html) we give the assumptions for each
+result and indicate what we proved and what we checked numerically.
 
 ## What we checked against the manuscript
 
-The axiom check cannot tell us whether a hypothesis already contains the
-conclusion. We inspected two cases separately. In Chapter 14,
-[Prediction](../oracle-clt/ProfileInference/RichIVSampling.lean) assumes
-a vanishing empirical propensity error.
+Could we have assumed what we wanted to prove? Checking the axioms would
+miss this. We went back to two of the proofs. In Chapter 14 we assume in
+[Prediction](../oracle-clt/ProfileInference/RichIVSampling.lean) that
+the empirical propensity error goes to zero. From this and the other
+hypotheses we show in
 [RichIV.consistent](../oracle-clt/ProfileInference/RichIVConsistency.lean)
-derives a positive denominator eventually and convergence of the
-weighted ratio. The fixed forest in the example has no such error
-guarantee.
+that eventually the denominator is positive and that the weighted ratio
+converges. We don’t know that the error goes to zero for the fixed
+forest we used.
 
-In Chapter 23,
-[checked500](../oracle-clt/ProfileInference/BackdoorSolver.lean) derives
-the percentile limit if the probability of failing the design and score
-checks tends to zero for each resample. We check the observed resamples
-and examine the default deviance rule
-[separately](chapter23-backdoor.md). Neither a clean axiom inventory nor
-a small residual on those samples proves the required probability limit.
+In Chapter 23 suppose that for each resample the probability of failing
+either the design check or the score check goes to zero. Then we get the
+percentile limit in
+[checked500](../oracle-clt/ProfileInference/BackdoorSolver.lean). We can
+check our particular resamples. We also look at the default deviance
+rule [separately](chapter23-backdoor.md). How would we know the
+probability goes to zero? Even with the axiom check and small residuals
+in these samples we still need an argument for this.
 
-The SHA-256 checksums below identify the two manuscript files used for
-this comparison. Changes to prose can leave counts and labels unchanged.
+We could change what we say about an equation and keep its label. To
+tell just which two manuscript files we used, we give their SHA-256
+checksums below.
 
 -   `iv-rdd.qmd` ---
     `ede1be5e5d1224a383fa8c3e377ff0c37273d743dabbb771b717a7499809f921`

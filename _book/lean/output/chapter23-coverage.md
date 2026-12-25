@@ -1,9 +1,9 @@
-We estimate coverage for the chapter’s percentile bootstrap. Each
-dataset contains 3,000 independent subjects. An unobserved standard
-normal variable affects treatment uptake and the outcome. Treatment
-affects mediator uptake, and the outcome rises by 1.5 units when the
-mediator changes from zero to one. The target is the population
-intervention contrast.
+How often do we cover the population difference between interventions
+with the percentile bootstrap in the chapter? We draw 3,000 people
+independently. I put an unobserved standard normal in both the treatment
+and outcome equations. Treatment affects whether we get a one for the
+mediator. Changing the mediator from zero to one raises the outcome by
+1.5.
 
     generate <- function() {
       n <- 3000L
@@ -35,9 +35,9 @@ intervention contrast.
     stopifnot(round(estimate(book, seq_along(book$y)), 3) == .499,
               all(round(interval(book), 3) == c(.432, .577)))
 
-We repeat the chapter’s 500-resample interval on 500 new datasets. The
-simulation assigns each dataset its own seed and retains the default
-percentile interpolation used in the chapter.
+I used 500 new datasets, each with its own seed. For each one I drew the
+500 resamples as in the chapter and left the percentile interpolation at
+the default.
 
     run <- function(seed) {
       set.seed(seed)

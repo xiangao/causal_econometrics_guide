@@ -1,6 +1,6 @@
-We check what clustering and demeaning change in the panel example. We
-first reconstruct the published estimates. We then compute the
-population slopes and evaluate oracle intervals over independent panels.
+Suppose we cluster by firm but leave the firm means in. What changes? We
+get back the published estimates, work out the population slopes and see
+how often the oracle intervals cover over independent panels.
 
 Each panel contains 200 independent firms observed in five periods. Firm
 $i$ draws independent standard normals $B_i$ and $A_i$ and has intercept
@@ -20,14 +20,14 @@ $$
 Y_{it}=\alpha_i+X_{it}+\tau_{it}W_{it}+\varepsilon_{it}.
 $$
 
-The population ATE is 0.5. The average effect in one panel varies across
-draws.
+We set the population ATE to 0.5. In any one panel we can easily get a
+different average effect.
 
 ## Reconstruct the sample
 
-We rerun the chapter's generator and compare every simulated column with
-the cache. Columns of the matrices below index firms. Rows index
-periods.
+We generated the data again as in the chapter and checked every column
+against the cache. Read down a column below to follow one firm over
+time.
 
 ``` r
 library(dplyr)
@@ -85,10 +85,11 @@ print(packageVersion("grf"))
 
 ## Tree membership
 
-We read the zero-based indices in each of the 1,000 trees in each fit.
-We count firms represented by some but fewer than five rows in the drawn
-sample and in the leaves used for estimation. We aggregate across leaves
-within a tree. A firm can occupy multiple leaves.
+If we used one observation for a firm did we use all five? For each fit
+we read in the indices starting at zero for all 1,000 trees. We counted
+firms with one to four rows in the draw and again in the leaves we used
+for estimation. We added up across leaves within a tree since the same
+firm could show up in several leaves.
 
 ``` r
 forests <- list(naive=raw$cf_naive,clustered=cluster$cf_clust,within=dm$cf_fe)
@@ -203,7 +204,7 @@ E[D_t^2]=\tfrac45 k,\quad
 E[D_t R_t]=\tfrac45 k(\bar\tau+\tfrac34 r_t).
 $$
 
-We check all four identities in each of the 1,000 firm-period cells.
+We tried all four identities for every one of the 1,000 combinations of firm and period.
 
 ``` r
 paths <- as.matrix(expand.grid(rep(list(0:1),Tper)))
@@ -344,10 +345,9 @@ means. For each interval we check coverage of both the score target and
 the population ATE. We also estimate the coefficient of $r$ in the local
 slope by the ratio of the pooled moments $E[rDR]$ and $E[r^2D^2]$.
 
-For speed we interpolate the raw propensity and bias on a fixed grid. We
-check the interpolation at the midpoints and reject extrapolation. The
-experiment concerns oracle scores. We do not train new forests in these
-repetitions.
+We saved time interpolating the raw propensity and bias on a fixed grid.
+We checked at the midpoints and didn’t extrapolate. We know the scores
+in this experiment so we don’t fit new forests each time.
 
 ``` r
 grid <- seq(-8,8,by=.002)
@@ -418,11 +418,11 @@ print(c(slope=sl,pooled_intercept=(sum(sim[10,])-sl*sum(sim[9,]))/sum(sim[11,]),
 stopifnot(all(abs(result[c(2,4),"mean_se"]/result[c(2,4),"sd"]-1)<.05))
 ```
 
-Clustering changes the estimated uncertainty for a given score vector.
-The raw score still targets 1.49931. Its firm-based interval covered 0.5
-in 0.00% of samples. For the demeaned oracle, firm-based coverage of 0.5
-was 94.92%. This agreement of the demeaned target with the population
-ATE uses the symmetry and independence of this specific design.
+We can change the standard error by clustering and still be estimating
+1.49931 with the raw score. How often did the firm interval cover 0.5?
+We got 0.00%. With the demeaned oracle we got 94.92% coverage of 0.5
+clustering by firm. We get the population ATE after demeaning here
+because of the particular symmetry and independence we put in.
 
 ## A counterexample
 

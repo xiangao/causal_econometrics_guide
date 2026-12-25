@@ -68,9 +68,10 @@ covariance.
   M = 0.005      \[-0.12608, 0.16963\]   \[0.01117, 0.03213\]
   M = 0.010      \[-0.13040, 0.17335\]   \[0.00635, 0.03692\]
 
-The three aligned sensitivity intervals exclude zero. This finding
-depends on the smoothness restriction and concerns first entry. It does
-not identify the effect of one additional store at every dose.
+Can we rule out zero? Yes, with all three aligned sensitivity intervals
+if we are willing to impose the smoothness restriction. Recall we are
+looking at the first store. We can’t conclude what one more store would
+do at every dose.
 
 ## Checking the optimization
 
@@ -91,10 +92,11 @@ $$
 \eta(\theta)=\max\left\{\frac{|x-\theta|-M}{s},-\frac{M}{S}\right\}.
 $$
 
-At zero curvature the simulated least-favorable statistic for centered,
-paired Gaussian noise reduces to the absolute standardized first row. We
-compare its empirical quantile to that computed by the package's linear
-programs using the same 1,000 draws and seed zero.
+Set the curvature to zero and try the calculation by hand. With the
+centered Gaussian draws in pairs I only have to standardize the first
+row and take absolute values to get the simulated least-favorable
+statistic. I used seed zero and the very same 1,000 draws to compare the
+empirical quantile with the one from the package’s linear programs.
 
   Input               s           S         LP     Direct      Exact
   --------- ----------- ----------- ---------- ---------- ----------

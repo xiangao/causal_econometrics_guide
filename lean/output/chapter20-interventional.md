@@ -12,22 +12,25 @@ the Bernoulli probabilities in `med7`. Six have zero probability because
 the reciprocal in the outcome equation is infinite and the response is
 certain.
 
-At each W we draw Z under treatment a and independently draw M from its
-marginal under treatment c. We average the response over the product
-distribution and then over W. For the ordinary total effect we retain
-the joint distribution within each arm.
+Take a given W. Draw Z as if we gave treatment a. Whose M do we use? We
+draw M independently from the marginal distribution we would have with
+treatment c at this W. We average the response over the two independent
+draws and then over W. For the usual total effect we would keep Z and M
+together in each arm.
 
           IDE         IIE       total         ATE
   ----------- ----------- ----------- -----------
     -0.073988   -0.024588   -0.098576   -0.083389
 
-We differentiate the direct contrast by adding a small mass at one
-record and scaling the original distribution to keep total probability
-one. We compare the analytic derivative with the central difference at
-steps of plus and minus 1e-8. Over all 122 positive records the largest
-absolute error is 1.544e-07. The covariance matrix below uses the true
-probabilities. The columns correspond to the baseline mean, the outcome
-residual, the Z correction and the mediator correction.
+What if I gave one observation a little more weight? To get the
+derivative of the direct contrast I add a little mass there and scale
+the original distribution down to keep the sum at one. I also tried
+adding and subtracting 1e-8 to get a central difference. Over the 122
+observations with positive probability I get a maximum absolute
+difference of 1.544e-07 from the analytic derivative. I used the true
+probabilities for the covariance matrix below. Reading across we have
+the baseline mean, the outcome residual and the corrections for Z and
+the mediator.
 
                 W          Y           Z           M
   --- ----------- ---------- ----------- -----------
@@ -36,21 +39,24 @@ residual, the Z correction and the mediator correction.
   Z     0.0000000   0.000000   0.0270460   0.0035162
   M     0.0000000   0.000000   0.0035162   0.0056558
 
-The Z and mediator terms share control records and have nonzero
-covariance. Summing the full matrix gives the variance per record. At
-1,000 observations the reference standard error is 0.06084.
+Suppose we just added the diagonal. We’d miss the covariance between the
+Z and mediator corrections since we use some of the same controls in
+both. It is nonzero here. Add up the whole matrix to get the variance
+for one observation. At 1,000 I get a reference standard error of
+0.06084.
 
 ## Population logistic regressions
 
-We solve the population score equations of the additive logistic
-regressions for Y given M, Z, A and W, A given M and W, and Z given A, M
-and W. The regressions of A on W and Z on A and W are correct by
-construction. The Z correction then has mean zero. The baseline
-prediction plus the mediator correction averages to the standardized
-fitted response. We evaluate the outcome correction both directly and
-divided by its mean weight, as in the large-fold limit. These
-calculations assume convergence to the stated score roots and stable
-auxiliary fits. They do not establish convergence of the software.
+I first worked out where I would expect the logits to take us with a
+very large sample. I solved the population score equations with additive
+terms for Y on M, Z, A and W, A on M and W and Z on A, M and W. I know I
+got the logits for A on W and Z on A and W right since I used them to
+generate the data. So I get zero on average for the Z correction. Adding
+the mediator correction to the baseline prediction and averaging gives
+me the standardized fitted response. I tried the outcome correction as
+it stands and divided by its mean weight as in the limit with large
+folds. Here we assume we get to these score roots and the auxiliary fits
+are stable. We haven’t checked that the software converges.
 
   -------------------------------------------------------------------------------------
                    mass        truth       plugin          raw   normalized        bias
@@ -62,11 +68,12 @@ auxiliary fits. They do not establish convergence of the software.
   IDE                NA   -0.0739878   -0.0551095   -0.0718390   -0.0718946   0.0020932
   -------------------------------------------------------------------------------------
 
-Mass is the mean outcome weight. The plug-in column standardizes the
-fitted outcome over the true product law. Bias is normalized minus
-truth. We independently check the bias by averaging the weight error
-times the outcome residual. The direct contrast combines two separate
-normalized means.
+I called the average outcome weight Mass. For the plug-in I averaged the
+fitted outcome using the true product distribution. I subtracted the
+truth from the normalized answer for the bias. Another way I checked
+this was to multiply the error in the weight by the outcome residual and
+average. For the direct contrast remember to normalize each mean
+separately.
 
 ## Seeded targeting diagnostics
 
@@ -108,12 +115,11 @@ separate prediction zero and the second one. We check the labels against
 each row's prediction at observed Z. No labels were reversed in the
 chapter fit.
 
-We move records 10 and 11 to the beginning. Both have Z equal to one. We
-fit twice in this order using the same random state. The second run
-assigns the two predictions by Z value immediately before the label
-assignment. We check that every initial augmented row agrees between
-runs. The temporary traces are removed on return. The installed package
-stays unchanged.
+I put observations 10 and 11 first. Both have Z equal to one. I ran the
+fit twice this way starting from the same random state. The second time
+I put the two predictions in order by Z just before assigning the
+labels. I checked every initial augmented row for agreement. We remove
+the temporary traces on return. I didn’t change the installed package.
 
     original   moved   relabeled
   ---------- ------- -----------
@@ -125,7 +131,8 @@ stays unchanged.
   reordered     -0.109852   0.051409   0.063734   -0.210611   -0.009092
   relabeled     -0.068600   0.051409   0.022482   -0.169360    0.032160
 
-The first table counts reversed validation folds in the control and
-treated outcome fits, respectively. Compare the two reordered fits to
-isolate the labeling effect. Comparing the original and reordered runs
-also changes who enters each fold.
+Where in the first table did we get reversals? We count validation folds
+separately for the control and treated outcome regressions in that
+order. To see what the labels do compare the two fits after I changed
+the order. If you compare with the original fit you also change who goes
+into which fold.

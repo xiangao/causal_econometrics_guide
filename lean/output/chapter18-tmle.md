@@ -55,8 +55,8 @@ D_a=B_a-\bar B_a+
 \frac{1\{A=B=a\}}{g_a}(Y-Q_a).
 $$
 
-The three columns below give the empirical means of these terms, using
-the package coefficients.
+We plugged in the package coefficients and averaged each term over the
+sample to get the three columns below.
 
            base        first        last
   -------- ----------- ------------ ------------
@@ -129,13 +129,14 @@ absolute targeting residual average from our solver.
   draw111   1     3.5e-10   9.0e-07   2.9e-10   9.0e-10   6.6e-09   2.4e-09   2.4e-09   2.6e-10   2.9e-13
   ---------------------------------------------------------------------------------------------------------
 
-Of the 10,000 final cumulative probabilities predicted for the two
-regimens in the book sample, 47 were below 0.01. None applied to an
-adherent row. Raising the floor to 0.05 activated the package's
-positivity warning and changed the estimate to 1.545541. The package's
-IPTW option gave 1.553029 and its g-computation option gave 1.547883.
-The IPTW option compares two normalized means. Its result agrees here
-with the unrestricted uncapped comparison in the weighting report.
+Did we ever use the lower bound in the book example? We found 47 of the
+10,000 predicted final cumulative probabilities for the two regimens
+below 0.01. But in none of these cases did the person follow the regimen
+in question. We tried 0.05. Now we got the positivity warning and an
+estimate of 1.545541. We got 1.553029 with the IPTW option and 1.547883
+with g-computation. Notice the agreement with the unrestricted estimate
+before capping in the weighting report. With IPTW the package takes the
+difference between two normalized means.
 
 ### Population variance
 
@@ -167,12 +168,13 @@ those assumptions in this design.
 
 ### Repeated samples
 
-We drew 1,000 samples of 5,000 people using seeds 183001 through 184000.
-On the same rows we calculated the truth plus the average oracle
-influence, refitted the procedure with no floor, used the package's 0.01
-floor and then used 0.05. We used the independent solver after the
-comparisons above. In each case the interval adds and subtracts the
-97.5th standard normal percentile times the paired standard error.
+We used seeds 183001 through 184000 to get 1,000 samples of 5,000
+people. Take one sample. We know the truth so we can add the average
+oracle influence to it. On the same people we fit the model three times,
+once with no lower bound, once with the package default of 0.01 and once
+with 0.05. We used the independent solver after doing the comparisons
+above. To get each interval we went out the 97.5th percentile of the
+standard normal times the paired standard error on either side.
 
   ---------------------------------------------------------------------------------
                    mean        sd    meanSE   cover   anyBound   meanHits    rmsGap
@@ -186,15 +188,15 @@ comparisons above. In each case the interval adds and subtracts the
   higher        1.49769   0.04887   0.04728   0.937      1.000     12.112   0.01228
   ---------------------------------------------------------------------------------
 
-The last three columns give the fraction of samples with any affected
-targeting weight, the mean count affected and the root mean square
-difference from the oracle estimate. The default floor bound in 81
-samples. Coverage was 94.2% with and without that floor. At this
-coverage level the Monte Carlo standard error is about 0.7 percentage
-points. These experiments describe this sample size. They do not
-establish asymptotic validity under a fixed bound.
+How often did the bound change even one weight in the targeting step? We
+give this fraction, the mean number changed and the root mean square
+difference from the oracle estimate in the last three columns. With the
+default we found 81 such samples. We got 94.2% coverage whether we
+imposed this bound or left it off. The Monte Carlo standard error is
+about 0.7 percentage points here. We have only tried one sample size. We
+can’t tell what happens in the limit if we keep the same bound.
 
-The numerical checks use four workers and single-threaded BLAS. The
-original book contains the two package fits. The independent solver,
-variance benchmark, sensitivity runs and repeated samples are
-extensions.
+We used four workers with one BLAS thread each. You can find the two
+package fits in the R book. We added the independent solver, the
+variance calculation for comparison, the changes in the bound and the
+repeated samples here.

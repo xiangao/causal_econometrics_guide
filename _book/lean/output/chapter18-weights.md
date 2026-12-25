@@ -29,8 +29,8 @@ cell.
 
 ### Population calculation
 
-The weight distribution uses the chance that we actually observe each
-history. We solve
+To get the distribution of the weights we have to allow for how often we
+would see each history. We solve
 
 $$
 \sum_h E[e_h\,1\{q_h/e_h>c\}]=0.01.
@@ -72,13 +72,14 @@ joint probability of that history and a binding cap, capped mass and
 capped mean. We use `direct` for the unrestricted difference of cell
 means. It includes the pathway through $M$.
 
-The always-treated mean rises by 0.06578. The never-treated mean falls
-by 0.03173. The unrestricted contrast rises by 0.09750. Fitting the
-additive model by weighted least squares on the four means subtracts
-0.00279, leaving a population increase of 0.09471. Lean proves the
-direction for the unrestricted comparison at every finite positive
-cutoff. We evaluate the additive correction numerically at the
-population percentile.
+We get an increase of 0.06578 for always treating and a decrease of
+0.03173 for never treating. Taking the difference before rounding we get
+an increase of 0.09750 with no restrictions. Now run weighted least
+squares on the four means imposing additivity. We lose 0.00279 so we are
+left with an increase of 0.09471 in the population. How much of this do
+we know from the proof? In Lean we get the sign for the unrestricted
+comparison at any finite positive cutoff. We calculated the adjustment
+for additivity numerically at the population percentile.
 
 ### The book sample
 
@@ -113,12 +114,14 @@ not determine this contribution.
 
 ### Resampling the book sample
 
-We draw 999 paired resamples of 5,000 rows with replacement. In each we
-refit both denominator logits, recalculate both numerator probabilities
-through the history shares and recompute the type 7 sample quantile. For
-comparison we also keep the original weights and cutoff attached to the
-resampled rows. We use seeds 181001 through 181999. The last two rows
-give the paired change in the additive fit and the refitted cutoff.
+Suppose we drew the same person twice. Should we give that person the
+weight we got in the original sample? We did it both ways. We drew 5,000
+rows with replacement 999 times with seeds 181001 through 181999. First
+we ran both denominator logits again and got both numerator
+probabilities from the new history shares. We also calculated the type 7
+sample quantile again. Then on exactly the same rows we used the old
+weights and cutoff. We give the paired change in the additive fit and
+the new cutoff in the last two rows.
 
                  average        SD      2.5%     97.5%
   ------------ --------- --------- --------- ---------
@@ -129,18 +132,18 @@ give the paired change in the additive fit and the refitted cutoff.
   shift          0.09396   0.02798   0.04826   0.15315
   cut            3.39946   0.16143   3.10458   3.72272
 
-The refitted percentile interval for the capped fit excludes 1.5.
-Refitting propagates first-stage variation. It leaves the population
-change due to capping in place. These quantiles describe this resampling
-distribution. We have no theorem for bootstrap coverage.
+Even refitting we miss 1.5 with the percentile interval for the capped
+estimate. We have allowed for having to estimate the first stage but we
+are still changing the population quantity by capping. We have the
+quantiles for this bootstrap distribution. We haven’t proved coverage.
 
 ### Repeated samples
 
-We repeat the same data-generating process in 1,000 independent samples
-of 5,000 rows with seeds 182001 through 183000. We reestimate all
-weights and the cutoff each time. For the additive fits we also check
-intervals formed by adding and subtracting 1.96 times the fixed-weight
-survey standard error.
+This time we drew 1,000 independent samples from the same model with
+5,000 rows each, using seeds 182001 through 183000. We estimated the
+weights and the cutoff each time. For the additive models we also tried
+going out 1.96 survey standard errors on either side treating the
+weights as fixed.
 
               target   average        SD      MCSE
   -------- --------- --------- --------- ---------
@@ -160,10 +163,9 @@ standard error of any reported coverage fraction is at most 0.016.
 Capping reduces sampling variation while increasing the root mean
 squared error for the causal contrast in this design.
 
-We used four workers and single-threaded BLAS. The original R book
-contains the sample fits. The population calculation, variance shares,
-paired bootstrap and repeated samples are additional checks. The
-pathwise Lean limit assumes convergence of the fitted coefficients and
-the required empirical averages. It leaves the behavior of the numerical
-logistic solver and the sampling distribution of the fitted contrast
-open.
+We used four workers with one BLAS thread each. We took the sample fits
+from the R book and added the population calculation, variance shares,
+paired bootstrap and repeated samples. In Lean we assume the fitted
+coefficients and the empirical averages we need converge along the path.
+We still need to know how the numerical logit solver behaves and what
+distribution we get for the fitted difference over samples.

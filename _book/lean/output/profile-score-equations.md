@@ -1,8 +1,8 @@
-We check the equations used in the Chapter 4 and Chapter 6 proofs. Each
-profile is a distinct combination of the covariates in either
-regression. We count profiles observed in both treatment arms. This
-describes sample support. The proofs assume positive population mass in
-each arm at every profile.
+Take the covariates from both regressions in a given example in Chapter
+4 or 6. How often do we see exactly the same combination in both arms?
+We count such profiles and check the equations in the proofs. We can
+only see who is in our sample. In the proofs we assume positive
+probability for both arms at every profile.
 
     baseline <- c("sex", "race", "age", "school", "smokeintensity",
                   "smokeyrs", "exercise", "active", "wt71")
@@ -112,18 +112,19 @@ We measure weight change in kilograms and birthweight in grams.
     stopifnot(round(quit["estimate"], 3) == 3.293, round(quit["se"], 4) == .4981,
               round(bw["estimate"], 3) == -233.774, round(bw["se"]) == 23)
 
-These calculations check the two realized fits. They cannot establish
-correct specification or the behavior of the numerical solver as sample
-size grows.
+Even if we get both fits right numerically here, how would we know we
+specified the models correctly or how well the solver will do on larger
+samples?
 
 ## A separated sample
 
-We construct 100 rows with a feature equal to −1 in the 50 controls and
-+1 in the 50 treated rows. We set the outcome to zero. Zero outcome
-coefficients solve the outcome equations. At any finite logistic slope
-and zero intercept, the mean slope score is strictly negative. The
-intercept score vanishes by symmetry. We increase the slope until the
-largest absolute mean score falls below 0.1.
+Suppose we give the 50 controls a value of −1 for the regressor and the
+50 treated a +1. That gives us 100 observations. We put in zero for
+everybody’s outcome so we can solve the outcome equations with zero
+coefficients. Set the logit intercept to zero. By symmetry the intercept
+score vanishes. For any finite slope we still get a strictly negative
+mean score for the slope. We keep increasing the slope until both mean
+scores are below 0.1 in absolute value.
 
     x <- rep(c(-1, 1), each=50)
     a <- as.numeric(x > 0)
@@ -145,7 +146,6 @@ largest absolute mean score falls below 0.1.
 
     stopifnot(all(scores[, "slope"] < 0), identical(which(pass)[1], 4L))
 
-Slope 3 passes the tolerance check. The sample illustrates existence of
-an approximate fit under separation. The deterministic treatment rule in
-this construction would violate population overlap if used to generate
-every sample.
+We only had to go up to 3. So we can get close enough even with
+separation in this sample. Of course if we always assigned treatment
+this way we wouldn’t have overlap in the population.

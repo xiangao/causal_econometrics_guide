@@ -152,11 +152,12 @@ print(rbind(never=zero$caps,always=one$caps))
 
 ## The estimate and the mean score
 
-For each policy, the estimate averages the validation predictions in the
-first column. The score adds two validation residuals, multiplied by the
-first and cumulative density ratios. The fluctuations were fitted using
-the training residuals. We check the four training equations for each
-policy and measure the discrepancy between the two calculations.
+Take one policy. Average the validation predictions in column one and we
+have the estimate. To get the score we add the two validation residuals
+weighted by the first and the cumulative density ratios respectively.
+Why would the two calculations differ? We used the training residuals to
+fit the fluctuations. We check all four training equations and calculate
+the difference for each policy.
 
 ``` r
 diagnostic <- function(x) {
@@ -206,11 +207,12 @@ b_V-(b+w^\top r)
 \end{aligned}
 $$
 
-The first term compares predictions from the two folds. The second
-measures the imbalance in the regression errors under the oracle
-weights. The third captures the effect of the weight errors on the true
-innovations. The fourth contains products of errors. The last term uses
-the training residuals.
+We can see where the difference comes from by reading the terms in
+order. First we have the difference in predictions across folds. Even
+with the oracle weights we can have an imbalance in the regression
+errors. This gives us the second term. Third we use the errors in the
+weights on the true innovations. Then we have products of errors and
+finally a term involving the training residuals.
 
 ``` r
 decomposeArm <- function(x,a) {
@@ -253,11 +255,12 @@ print(round(c(oracle_mean=mean(oracle),fitted_mean=estimate,
 
 ## Oracle variance
 
-The first prediction difference is one. The centered score is the sum of
-the signed intermediate innovation and the weighted final error. The
-final error has mean zero given the full history. We evaluate the
-chapter's moment-generating function and check it by numerical
-integration over the baseline covariate and normal shock.
+We get one for the first prediction difference. Centering the score
+leaves us the intermediate innovation with its sign and the weighted
+final error. Given the entire history the latter error averages zero. To
+check the moment-generating function we used in the chapter we evaluate
+it and also integrate numerically over the baseline covariate and the
+normal shock.
 
 ``` r
 eval(chunk("policy-oracle-uncertainty"))
@@ -279,10 +282,11 @@ print(round(c(variance=v,oracle_se=oracle_se,sample_se=sd(oracle)/sqrt(N),
 
 ## Repeated samples
 
-We regenerate all five variables for 12,000 independent samples. In each
-sample we use the true assignment probabilities and both true outcome
-regressions. We check the sampling variance and the interval based on
-the sample standard deviation of the paired oracle scores.
+Suppose we knew both outcome regressions and the assignment
+probabilities. We generate all five variables again in each of 12,000
+independent samples. We use the true functions throughout. We check the
+sampling variance and see how often we cover one using the sample
+standard deviation of the paired oracle scores.
 
 ``` r
 block <- function(j) {
@@ -371,12 +375,13 @@ with(fits,{
     ##      mc_se    gap_rms
     ##   0.008463   0.177809
 
-We covered one in 573 of 600 fitted intervals, or 95.5%. The Monte Carlo
-standard error was 0.85 percentage points. The sampling standard
-deviation was 0.03464 and the mean reported standard error was 0.03493.
-The root mean square gap between the fitted contrast and the mean
-validation score difference was 0.178 reported standard errors. All
-replications finished without warnings.
+What if we have to estimate the functions? We covered one in 573 of the
+600 samples, or 95.5%, with a Monte Carlo standard error of 0.85
+percentage points. On average we reported a standard error of 0.03493.
+We got 0.03464 for the standard deviation over samples. Taking the
+difference between the fitted contrast and the mean difference in
+validation scores in units of the reported standard error, we got 0.178
+for its root mean square. We got no warnings in any replication.
 
 For the chapter's sample the largest training residual mean in absolute
 value was below $7\times10^{-11}$ across periods, folds and policies.
@@ -384,11 +389,11 @@ The fitted estimate was 0.992054. Averaging the paired validation scores
 gives 0.986496. The standard error from those scores was 0.034657, close
 to the population oracle benchmark of 0.034571.
 
-The classifier denominator floor did not bind in the original example.
-The subsequent 99.9th percentile trim affected three of 3,000 ratio
-entries per policy. The floor alone bounds each ratio by 1,000 for all
-sample sizes. Under the Gaussian design this prevents one of the
-sufficient conditions for approximation by the untrimmed oracle from
-holding exactly in the limit. The fitted simulations describe
-performance at the chapter's sample size. They cannot establish the
-limiting law.
+Did we ever use the lower bound on the classifier denominator in the
+original example? We didn’t. We did trim three of the 3,000 ratios for
+each policy at the 99.9th percentile afterwards. Now think of increasing
+the sample size. Even before trimming we can never get a ratio above
+1,000. With our Gaussian design one of the sufficient conditions for
+using the untrimmed oracle as an approximation then fails in the limit.
+We can see how we do at the sample size in the chapter. We still need a
+separate argument for the limiting distribution.

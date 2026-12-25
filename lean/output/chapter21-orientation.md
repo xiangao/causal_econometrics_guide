@@ -27,23 +27,26 @@ entries with the directions established by `seededOrientationClass` in
        3    8 TRUE
        7    8 TRUE
 
-X1--X3 and X2--X4 remain unoriented. X3 → X8 follows from X3 → X7 → X8.
-These are population results. The fitted independence tests use a sample
-of 2,000 observations and can make different decisions.
+We still can’t tell which way to go for X1–X3 or X2–X4. For X3 and X8 we
+can. Follow X3 → X7 → X8 and we see we need X3 → X8. We used the
+population here. When we do the independence tests with our 2,000
+observations we may get different answers.
 
 ## Exhaustive comparison on five vertices
 
-For each of ten unordered pairs, choose no edge or one of the two
-arrows. We compute transitive closure in R and remove every graph in
-which a vertex can reach itself by a nonempty directed path. We group
-the remaining graphs by ten adjacency bits and thirty collider bits. A
-collider bit requires two arrows into the middle vertex and no edge
-between the outer vertices.
+How many graphs do we have to try? For each of ten pairs we can put in
+an arrow either way or leave it out. We used transitive closure in R to
+see if we could start anywhere and get back to the same vertex following
+one or more arrows. We threw those graphs out. To group what was left we
+used ten bits for the adjacencies and thirty for the colliders. We only
+count a collider if both arrows point to the middle and the two ends
+aren’t adjacent.
 
-Within a group, we count each directed edge. It is forced precisely when
-its count is the group size. We compare the resulting matrix with the
-Lean output on one representative per group. The wrapper passes only the
-shared information to the propagation rules.
+Take one group and count how often we get a given arrow. If and only if
+we get it as many times as we have graphs we have to have that arrow. We
+took one graph per group and checked the Lean answer against the
+resulting matrix. The wrapper gives the propagation rules just what all
+the graphs in the group have in common.
 
   check                              count
   -------------------------------- -------
@@ -84,8 +87,8 @@ witness.
   3        15        118            4         4
   4        11          5            0         0
 
-Of the full 1,792 comparisons, 385 are eligible on the oracle path.
-Level two removes no edges. Level three removes four. This is why a
-stopping rule based solely on zero deletions can give the wrong
-skeleton. The count of eligible comparisons is separate from the
-realized calls of the fitted sample search.
+Suppose we stopped as soon as we didn’t drop any edges. We’d stop at
+level two. But we drop four edges at level three so we would have the
+wrong skeleton. We could make 385 of the 1,792 comparisons along the
+oracle path. This is a different count from how many tests we actually
+ran on the sample.

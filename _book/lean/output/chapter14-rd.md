@@ -78,10 +78,10 @@ contrasts.
     ## conventional -0.001515297  0.0001482397 -0.0007308672 1.085505e-06        1
     ## corrected    -0.002109488 -0.0003211356 -0.0012479304 2.529367e-06        1
 
-We check the rank of a separate line on each side with common
-calendar-quarter indicators. We use one row per supported score. The
-jump is estimable when removing its column reduces rank. Extra
-repetitions of the same scores cannot remove a linear dependence.
+Would a thousand people with the same score help with rank? I need just
+one. Fit a line on each side with common calendar-quarter dummies. Drop
+the jump column. If rank falls we can estimate the jump. Repeating rows
+won’t remove a linear dependence.
 
     ##      per_side columns rank without_jump
     ## [1,]        2       7    4            4
@@ -130,8 +130,9 @@ gives the Monte Carlo standard error of coverage.
     ##  3rd Qu.:0.3907   3rd Qu.:0.6206
     ##  Max.   :0.5123   Max.   :0.7829
 
-The expected nearest-neighbor variance includes the squared differences
-in means within the neighbor sets. We compare it to the mean of the
-squared corrected standard errors. The known-scale row has exact 95%
-coverage in repeated samples under this design. The other rows are
+In working out the expected nearest-neighbor variance I have to include
+the squared differences in means among the neighbors. I compare the
+answer with the average I get by squaring each corrected standard error
+first. Only for the row where I know the scale am I claiming exact 95%
+coverage over repetitions of this design. For the other rows I give
 numerical checks.

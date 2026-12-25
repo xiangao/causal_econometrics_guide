@@ -61,9 +61,9 @@ separate seed for each block of 100 samples.
   Rejection, varying variance            0.2595   0.0069
   Rejection, varying variance HC0        0.0470   0.0033
 
-The empirical standard deviation of the common treatment estimate was
-0.02201. The mean 2SLS and augmented standard errors were 0.02211 and
-0.02086. The difference in coverage was 1.55 percentage points.
+We got 0.02201 for the standard deviation of the common estimate.
+Compare that with 0.02211 on average for 2SLS and 0.02086 for the
+augmented regression. Coverage differed by 1.55 percentage points.
 
 For the second null, a useful diagnostic comes from replacing the
 regression moments in $nd_i$ by their population values. This gives

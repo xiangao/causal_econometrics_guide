@@ -1,9 +1,10 @@
-We check the score and dual inequalities across the chapter’s
-sensitivity grid with the default fits. At sensitivity 1.5 we also
-compare two logistic stopping rules. We use the original NHEFS sample
-and replay the chapter’s 1,000 resamples with the same six random
-streams. Each logistic fit supplies four quantile regressions per level,
-one per arm and outcome sign. All averages use the full sample size.
+Are the default fits close enough? We checked the score and dual
+inequalities along the sensitivity grid in the chapter. At 1.5 we tried
+two rules for stopping the logit. We used NHEFS and the same six streams
+to get back the 1,000 resamples in the book. For each logit fit we have
+to run four quantile regressions at a given level, one for each
+combination of arm and sign. We divide by the full sample size
+throughout when we take averages.
 
     d <- causaldata::nhefs_complete
     X <- model.matrix(~ sex + age + race + education + smokeintensity +
@@ -88,12 +89,12 @@ one per arm and outcome sign. All averages use the full sample size.
     ## norm    7.755139e+01 7.755139e+01
     ## scaled  5.761535e-06 9.334134e-11
 
-The dual variable has the sign of the derivative with respect to the
-fitted quantile. We solve for the values at the tied rows and project
-onto their permitted intervals before checking column balance. We record
-the absolute gap, which also bounds the one-sided gap. The reported norm
-uses the fitted coefficients. The proof uses a fixed population
-minimizer.
+We took the sign of the derivative with respect to the fitted quantile
+for the sign of the dual variable. We solved for the values at the ties
+and projected back into the allowed intervals before checking column
+balance. We took the absolute gap since this bounds the one-sided gap
+too. Here we used the coefficients we got for the norm. In the proof we
+use a fixed population minimizer.
 
     e <- new.env()
     cache <- Sys.glob(file.path("~/projects/books/causal_econometrics_guide",
@@ -124,10 +125,9 @@ minimizer.
     ## lower 0.177521075379 0.177521075399
     ## upper 6.665841383193 6.665841383193
 
-At each level we compare the score, column and absolute gap errors with
-the tolerance 1/n. We check the quantile regressions even at sensitivity
-one, where the proof omits that check. The replay statistic uses all
-eleven levels. The endpoint change and percentile comparison use
-sensitivity 1.5. We compare the numerical fits at one sample size. The
-comparison cannot establish the rate of decay of the errors or verify
-the population assumptions.
+We checked against 1/n for the score, columns and absolute gap each
+time. Even at sensitivity one we checked the quantile regressions though
+we didn’t need to in the proof. We used all eleven levels for the replay
+statistic and just 1.5 for the change in endpoints and the percentile
+comparison. With only one sample size we can’t say how fast the errors
+go to zero or verify the assumptions on the population.

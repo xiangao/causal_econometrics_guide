@@ -73,11 +73,12 @@ workers and check convergence and rank. We rerun chunks `med3` through
 caches, and check independent design-matrix fits against the original
 estimates to within $10^{-9}$.
 
-We target the controlled effect at zero. G-computation fits the outcome
-regression. IPW fits treatment and mediator models. AIPW uses all three.
-We then replace the fitted outcome regression with the sample outcome
-mean, the fitted mediator probability with the sample fraction at zero,
-or both. The treatment model remains correctly specified throughout.
+Let’s hold the mediator at zero. For g-computation we need the outcome
+regression, for IPW the treatment and mediator regressions and for AIPW
+all three. We tried using just the sample mean for the outcome
+regression and just the fraction at zero for the mediator probability.
+We did this one at a time and then together. We kept the treatment
+specification right throughout.
 
                         limit   seed1234      mean        SD      MCSE
   ----------------- --------- ---------- --------- --------- ---------
@@ -115,7 +116,7 @@ error 0.000129.
   mean       0.219250   -0.007629   0.211622
   SD         0.015582    0.002516   0.015311
 
-The mediator path offsets part of the direct effect. Its sign follows
-from the generating equations. Treatment raises the mediator
-probability, and switching the mediator from zero to one lowers the
-outcome probability for every covariate pair.
+Why do we lose some of the direct effect when we let the mediator
+change? Treatment raises the chance of getting one for the mediator.
+Going from zero to one lowers the probability of the outcome for any
+pair of covariates in our model.

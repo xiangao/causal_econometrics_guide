@@ -1,7 +1,8 @@
-We check the five-year gain in restricted mean survival time (RMST). We
-separate the effect of capping treatment weights from variation across
-samples. We then check the treatment of withdrawals at tied times and at
-the administrative cutoff.
+How many years do we gain in the first five years? We check the
+difference in restricted mean survival time (RMST). I’d like to know how
+much capping the treatment weights matters even if we had the whole
+population. We also check whom we count when somebody withdraws at a
+failure time or at the administrative cutoff.
 
 We draw 1,500 independent people. Standardized age
 $X=(\mathrm{age}-60)/10$ is standard normal. Sex $B$ is an independent
@@ -45,11 +46,11 @@ numerical stability. It gives no certified error bound.
   uncapped         0.403328       0.294959   -0.108369       4.070264       4.341189   0.270925   0.128504
   --------------------------------------------------------------------------------------------------------
 
-Risk and RMST refer to five years. The last column is the survival
-difference at 12 years. The model puts both risk factors more often in
-the treated group. Capping reduces the contribution of treated people
-with low treatment probability. The five-year population gain falls by
-0.002018 years relative to full weighting.
+Read the risk and RMST at five years. For the last column I took the
+difference in survival at 12 years. We made both risk factors more
+common among the treated. When I cap I count treated people who had
+little chance of treatment less than I did with full weighting. I lose
+0.002018 years of the five-year gain in the population.
 
 ## What did the book sample show?
 
@@ -74,12 +75,12 @@ normalizes the contributions separately.
 
 ## How large is the change across samples?
 
-We drew 1,000 independent samples from the unrounded generator, using
-seeds 191001 through 192000 and four workers. Each sample refits the
-logistic model and recomputes the pooled percentile. We compare the
-five-year gains on the same people. The paired row subtracts the
-uncapped gain from the capped gain within each sample. The last column
-gives the Monte Carlo standard error of the mean.
+I used four workers and seeds 191001 through 192000 to draw 1,000
+independent samples without rounding. I ran the logit again and
+calculated the pooled percentile again in each sample. I got the
+five-year gain on the same people both ways. For the paired row I
+subtracted the uncapped gain from the capped gain before averaging. I
+give the Monte Carlo standard error of the average in the last column.
 
                   target        mean         sd       mcse
   ---------- ----------- ----------- ---------- ----------
@@ -107,9 +108,8 @@ updates gives the last column.
        2      5        1         0       0.64   0.64   0.657143
        3      4        0         4       0.64   0.64   0.657143
 
-The CSV tie through year five is between two control subjects. The
-original withdrawal precedes the event. Rounding produces the shared
-time.
+I went back to the one tie in the CSV through year five. Both were
+controls. Before I rounded, the person who withdrew left first.
 
      row       exact   recorded   event
   ------ ----------- ---------- -------

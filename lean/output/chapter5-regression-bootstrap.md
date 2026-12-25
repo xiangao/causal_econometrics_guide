@@ -1,16 +1,17 @@
-We check when a regression with fewer coefficients than profiles
-recovers the profile bounds. We also check how refitting the propensity
-changes the derivative of each endpoint. We use the odds bound 1.5
-throughout.
+Suppose we have three profiles. Can we get the same bounds fitting just
+an intercept and a slope? Also what do we miss in differentiating the
+endpoints if we forget we have to fit the propensity again? We set the
+odds bound at 1.5 throughout.
 
 ## Three profiles
 
-Each value of X in {−1, 0, 1} has probability one third. The log odds of
-treatment are X times log 2. The outcome is 2X plus the treatment
-indicator plus an independent error. The error takes values −1, 0 and 1
-with probabilities one quarter, one half and one quarter. At quantile
-level 0.6 the error quantile is zero for either outcome sign. The
-intercept and slope therefore represent both regressions exactly.
+Give X the values −1, 0 and 1 with probability one third each. Multiply
+X by log 2 for the log odds of treatment. To twice X add the treatment
+dummy and an independent error of −1, 0 or 1 with probabilities one
+quarter, one half and one quarter respectively to get the outcome.
+Notice the 0.6 quantile of the error. We get zero even if we change the
+sign. So we really only need the intercept and slope in both
+regressions.
 
     L <- 1.5
     tau <- L/(1+L)
@@ -22,17 +23,16 @@ intercept and slope therefore represent both regressions exactly.
     p <- ifelse(a==1,e,1-e)*ifelse(d$error==0,.5,.25)/3
     stopifnot(abs(sum(p)-1)<1e-12,qr(X)$rank==2)
 
-We fit the logit to the weighted rows. We use the quasibinomial family
-for fractional frequencies. It uses the same logistic score as the
-binomial fit. We set the convergence tolerance to 1e-13 for the
-derivative check. For each signed arm we fit the chapter’s weighted
-linear quantile regression. We compute the residual numerator and
-separately evaluate the minimized loss formula. The arm denominator is
-recomputed at every fit. We return the derivative with the propensity
-held fixed and the additional term from differentiating the logistic
-score. A row of the latter score is the covariate vector times the
-treatment residual. We solve the information equations in all row
-directions together.
+We used a quasibinomial logit on the weighted rows since we have
+fractional frequencies. We get the same score as with the binomial. To
+check the derivative we tightened the convergence tolerance to 1e-13. We
+fitted the weighted linear quantile regression in the book for each sign
+and arm. We calculated the numerator from the residuals and tried the
+minimized loss formula separately. We calculated the denominator again
+each time. First we differentiated keeping the propensity fixed. Then we
+added what we got from differentiating the logit score. In each row this
+score is just the treatment residual times the regressors. We could
+solve the information equations for all the rows together.
 
     evaluate <- function(X,a,y,p,G=X,check=FALSE,derivative=TRUE) {
       p <- p/sum(p)
@@ -118,11 +118,11 @@ directions together.
     stopifnot(max(abs(pop$value-profile))<1e-10,
               omit[1]<profile[1],omit[2]>profile[2])
 
-We fix a study of 1,800 participants whose counts equal their population
-expectations. Each of the 1,000 resamples draws 1,800 participants
-independently with replacement. We compare the refitted endpoints with
-their first-order expansions. This is a comparison of estimators on the
-same refits.
+We made up a study of 1,800 people with exactly as many in each cell as
+we would expect in the population. We drew 1,800 people independently
+with replacement 1,000 times. In each resample we compared the endpoints
+after refitting with what we got from the first order expansion on that
+very same refit.
 
     set.seed(51822)
     n <- 1800
@@ -140,21 +140,22 @@ same refits.
     ## lower 1.512844    3.568294  0.07675632
     ## upper 1.535169    3.449019  0.07564602
 
-The shared regressions and the separate profile fits recover the same
-bounds. Removing the slope from the quantile regression widens the
-interval on both sides. Including the propensity response in the linear
-approximation reduces the root mean squared error from 3.57 to 0.077 for
-the lower endpoint and from 3.45 to 0.076 for the upper endpoint. The
-errors are on the square-root sample-size scale.
+We got the same bounds fitting one regression across profiles as we did
+taking them separately. But when we left out the slope in the quantile
+regression we got a wider interval at both ends. For the linear
+approximation we got quite a change just by allowing for the propensity
+fit. Multiplying by the square root of sample size we got a drop in root
+mean squared error from 3.57 to 0.077 for the lower endpoint and from
+3.45 to 0.076 for the upper.
 
 ## Derivative check
 
-We perturb the row frequencies in twelve fixed directions that preserve
-total mass. We compare the derivatives with centered differences that
-refit the propensity and all four quantile regressions at each
-perturbation. For NHEFS we use the chapter’s covariate list and observed
-row frequencies. The sample checks cannot establish population rank or
-quantile conditions.
+We tried changing the frequencies in twelve fixed ways keeping their sum
+the same. We went a little each way to get centered differences and
+checked against the derivatives. Each time we fitted the logit and all
+four quantile regressions again. For NHEFS we used the covariates in the
+chapter and the observed frequencies. Of course we can’t check rank or
+the quantile conditions in the population this way.
 
     directions <- function(X,a,y,p,fit,step) {
       set.seed(51823)
@@ -198,9 +199,9 @@ quantile conditions.
 
     stopifnot(max(diffs[,"full"])<1e-6)
 
-In the NHEFS fit, the two inverse-weight denominators divided by sample
-size are 0.99560 and 0.99976. Both enter the derivative. Across twelve
-directions and two step sizes, the largest absolute discrepancy is below
-3e-9 with propensity refitting and 0.33234 when the derivative holds the
-fitted probabilities fixed. These checks concern local changes to the
-observed row frequencies.
+Look how close the inverse weight denominators per observation are to
+one in NHEFS. We got 0.99560 and 0.99976. We still have to differentiate
+both. Trying twelve directions and two step sizes we get a maximum
+absolute difference below 3e-9 if we allow for refitting the propensity
+and 0.33234 if we keep the fitted probabilities fixed in the derivative.
+We only varied the observed frequencies a little here.

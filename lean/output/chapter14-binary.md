@@ -57,7 +57,7 @@ effect is $-1/8$. At $t=1$ it is $3/8$. We verify that the ATE increases
 by $(1-c)t$ relative to the lower endpoint for every value of $t$ in the
 grid. Lean proves attainability for every real $t$ in $[0,1]$.
 
-The R checks use [iv_binary.R](../code/iv_binary.R). The Lean proofs are
-in [BinaryIVLaw.lean](../oracle-clt/ProfileInference/BinaryIVLaw.lean)
-and
+We used [iv_binary.R](../code/iv_binary.R) to check the numbers. For the
+proofs see
+[BinaryIVLaw.lean](../oracle-clt/ProfileInference/BinaryIVLaw.lean) and
 [BinaryIVPairing.lean](../oracle-clt/ProfileInference/BinaryIVPairing.lean).

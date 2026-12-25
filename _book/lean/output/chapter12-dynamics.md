@@ -65,10 +65,12 @@ and leaves the minimizers unchanged.
 
 ## Persistence and selection
 
-The chapter's three increments are given. For the second calculation,
-the initial increment is one and subsequent innovations are zero. We
-exchange outcome and increment persistence. We also check the
-repeated-root formula, including a zero root.
+Suppose I told you the total effect at each date. Could you tell me how
+much persistence I put in the outcome and how much in the increments?
+First we use the three increments given in the book. Then we start the
+increment at one and set all the subsequent innovations to zero. We
+interchange the two persistence coefficients. We also try the formula
+for equal roots, even when both are zero.
 
 ``` r
 x <- matrix(c(1,.6,.2),1)
@@ -108,9 +110,10 @@ print(cbind(tails[,1:4],ratio=tails[,4]/tails[,3]))
     ## first   1 1.1 0.91 0.455   0.5
     ## second  1 1.1 0.91 0.546   0.6
 
-The two structural paths differ. The totals coincide as long as we keep
-applying both recursions. A known outcome lag or observations beyond a
-known cutoff on increments can distinguish the two roots.
+I get two different structural paths and exactly the same totals for as
+long as I keep both recursions going. Knowing the outcome lag would
+settle the question. So would seeing what happens after the increments
+stop if we knew when they stopped.
 
 When selection treats the unit with baseline $1$ and leaves the unit
 with baseline $-1$ untreated, let the untreated follow-up be $r$ times
@@ -137,16 +140,16 @@ print(t(vapply(c(-.5,0,.5,1), function(corr) {
 
 ## Paired feedback paths
 
-We check how the simulators propagate effects when the covariate
-responds to past outcomes. We use 600 units over eight dates, with 200
-units in each of three cohorts adopting at 3, at 5 or never. Baseline
-outcomes and covariates are independent standard normals. The intercept
-and initial increment are jointly normal with means zero and one,
-standard deviations 0.5 and correlation 0.4. The increment follows an
-AR(1) with coefficient 0.7 through horizon two. Later increments are
-zero. The simulator draws independent Gaussian innovations for the
-outcome, covariate and increment with standard deviations 1, 0.4 and
-0.3. The remaining equations are
+Now let yesterday’s outcome affect today’s covariate. What do we get
+when we run the two simulators? We follow 600 units for eight dates. We
+have 200 adopting at 3, 200 at 5 and 200 never adopting. I drew the
+starting outcome and covariate independently from the standard normal. I
+drew the intercept and initial increment together from a bivariate
+normal with means zero and one, both standard deviations 0.5 and
+correlation 0.4. I used an AR(1) with coefficient 0.7 for the increment
+through horizon two and put in zeros afterwards. I used independent
+normal innovations with standard deviations 1 for the outcome, 0.4 for
+the covariate and 0.3 for the increment. The other equations are
 
 $$
 X_t=0.2+0.3Y_{t-1}+0.5X_{t-1}+\eta_t,\qquad
@@ -183,10 +186,11 @@ check this by removing both lag coefficients as in
 `vignettes/illustrative.Rmd`. The covariate still varies with the
 innovation.
 
-For every unit we reconstruct the increments from the random draws. We
-compare the direct difference with the filtered increments and the
-remaining difference with the filtered covariate change times the
-outcome slope. We also check the second-order recursion in
+I saved the draws so I could calculate each unit’s increments again and
+run them through the filter. This should give me the direct difference.
+What is left over should be the slope in the outcome equation times the
+filtered change in the covariate. We also try the second order recursion
+from
 [EventFeedback.lean](../oracle-clt/ProfileInference/EventFeedback.lean).
 
 ``` r
@@ -227,17 +231,21 @@ print(round(ratios,5))
     ##   direct      raw adjusted
     ##  0.52193  0.69519  0.52193
 
-At the first date outside the window, the direct ratio recovers the
-fitted outcome lag. The raw total ratio also includes the
-contemporaneous covariate response. We subtract the slope times the mean
-change in the covariate from the numerator to recover the same lag. This
-identity needs a nonzero denominator and a known cutoff.
+Take the first date after we stop the increments. If we use just the
+direct effects in the ratio we get the fitted lag coefficient on the
+outcome. Try it with the totals. We have picked up the response through
+the covariate in the current period too. Subtract the mean change in the
+covariate times its slope from the numerator and we get back the same
+lag coefficient. We have to know when the increments stop and we can’t
+have zero in the denominator.
 
-Finally we pass the R sample and fitted structural parameters to Julia.
-We compare the feedback regression and its residual standard deviation
-using the same data. Julia draws its own 250 paired paths. We check each
-recursion against its own innovations. We do not compare random numbers
-across languages or refit the structural model in Julia.
+To see if I get the same answer in Julia I sent over the R data and the
+fitted structural parameters. I used the same data for the feedback
+regression and its residual standard deviation. For the 250 pairs of
+paths I let Julia do its own drawing. I checked each recursion against
+the innovations actually used in it. I didn’t try to match the random
+numbers across languages or estimate the structural parameters a second
+time in Julia.
 
 ``` r
 port_check(s,fit,fb,jp)
@@ -245,7 +253,8 @@ port_check(s,fit,fb,jp)
 
     ## Julia maximum errors, feedback fit / X path / Y path = 6.66e-16 / 7.22e-16 / 1.51e-15
 
-These checks concern the estimator calls, path arithmetic and window
-convention. They do not establish structural identification, consistency
-of the Gaussian working likelihood or optimality of empirical Bayes
-prediction.
+What have we checked? We called the estimators and checked how we
+calculated the paths and where we ended the window. We still have the
+questions of structural identification, consistency with the Gaussian
+working likelihood and whether we can do better than the empirical Bayes
+predictor.

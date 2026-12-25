@@ -166,7 +166,8 @@ resampled fits.
     ##          D          r
     ## 0.05528637 0.03896757
 
-The two algorithms use different numerical tolerances. Maximum
-discrepancies include both stages. The proofs cover the conditional
-criterion, its score and its identifying variation. Numerical agreement
-is a check on the implementations.
+We wouldn’t expect exact agreement since the two algorithms use
+different tolerances. We took the maximum over both stages. We checked
+the implementations this way. In the proofs we derived the conditional
+criterion and score and showed which variation we need for
+identification.

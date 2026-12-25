@@ -460,10 +460,11 @@ stopifnot(!is.na(begin), !is.na(end), begin &lt; end)
 generate &lt;- parse(text = chapter[begin:end])
 learners &lt;- c(&quot;SL.earth&quot;, &quot;SL.gam&quot;, &quot;SL.glmnet&quot;, &quot;SL.glm.interaction&quot;,
               &quot;SL.mean&quot;, &quot;SL.ranger&quot;, &quot;SL.xgboost&quot;)</code></pre>
-<p>We compute the population target by averaging the conditional risk
-difference over both binary covariates and every possible rounded value
-of the continuous covariates. Each endpoint of a rounded uniform
-variable has half the probability of an interior value.</p>
+<p>We know the risk difference given the covariates. Whom do we average
+over? We can actually try all the rounded values of the continuous
+variables together with both binary variables. Just remember that we get
+an endpoint of a rounded uniform half as often as we get an interior
+point.</p>
 <pre class="r"><code>w3_grid &lt;- (0:4000) / 1000
 w4_grid &lt;- (0:5000) / 1000
 p3 &lt;- c(0.5, rep(1, 3999), 0.5) / 4000
@@ -508,11 +509,12 @@ results &lt;- if (file.exists(archive)) {
 }
 stopifnot(identical(results$rep, 1:100), all(is.finite(as.matrix(results))),
           all(results$se &gt; 0), all(results$oracle_se &gt; 0))</code></pre>
-<p>Each fitted interval uses the standard error from the TMLE package.
-The oracle interval uses the sample standard deviation of the true
-scores divided by the square root of the sample size. The 95% Monte
-Carlo intervals for coverage use exact binomial limits. Monte Carlo
-standard errors for differences use the pairing across datasets.</p>
+<p>For the fitted intervals we took the standard errors straight from
+TMLE. For the oracle we took the sample standard deviation of the true
+scores and divided by the square root of the sample size. We used exact
+binomial limits for the 95% Monte Carlo intervals for coverage. For a
+difference we took advantage of having tried both procedures on the same
+datasets in calculating its Monte Carlo standard error.</p>
 <pre class="r"><code>fitted_hit &lt;- with(results, lower &lt;= truth &amp; truth &lt;= upper)
 oracle_hit &lt;- with(results, abs(oracle-truth) &lt;= qnorm(.975)*oracle_se)
 summary_row &lt;- function(hit, estimate, se) {
@@ -580,10 +582,9 @@ fitted-minus-oracle coverage difference was -5 percentage points, with a
 Monte Carlo standard error of 2.2 percentage points.</p>
 <div id="how-much-did-the-center-and-width-change" class="section level2">
 <h2>How much did the center and width change?</h2>
-<p>We compare interval centers and widths within each dataset. The two
-mixed intervals below use the known simulation regressions for one
-component, so we can examine the effect of changing the other component
-while holding the data fixed.</p>
+<p>How much comes from moving the center and how much from changing the
+width? We tried the two mixed intervals below on the same data putting
+in the true regressions for one part at a time.</p>
 <pre class="r"><code>shift &lt;- results$estimate - results$oracle
 hits &lt;- function(center, se) sum(abs(center - truth) &lt;= qnorm(.975) * se)
 comparison &lt;- data.frame(

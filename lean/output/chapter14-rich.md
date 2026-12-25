@@ -27,11 +27,12 @@ minus comparison by the reported standard error.
   Degree 7         0.49657   0.06950      0.57664   -1.15208
   Forest PLIV      0.51005   0.07188      0.58046   -0.97964
 
-All four point estimates and the three standard errors match the book
-cache. The three adjusted estimates lie about 1.0 to 1.2 reported
-standard errors below their comparison values. These distances describe
-this draw. They do not establish coverage. RESET gives 117.022 on 2 and
-7,996 degrees of freedom. It tests added powers of the regressor.
+I got back all four estimates and all three standard errors from the
+book cache. How far off were we? For the three adjusted estimates we
+were about 1.0 to 1.2 reported standard errors too low relative to the
+comparison values. Of course this is just one draw so it tells us little
+about coverage. For RESET I got 117.022 on 2 and 7,996 degrees of
+freedom. Here we test the extra powers of the regressor.
 
 ### What can a projection error do?
 
@@ -59,11 +60,11 @@ The linear projection permits a slope above one.
 
 ### What do the fitted forests imply on fresh observations?
 
-We use the original five folds and 500 trees of maximum depth five. We
-retain the three fitted models per fold. We reproduce every held-out
-prediction and reconstruct the pooled coefficient and its standard
-error. We then hold the fitted functions fixed and integrate over fresh
-draws from the same population.
+I kept the original five folds and all three fits in each fold with 500
+trees of maximum depth five. I can then get back every prediction for
+the observations I left out and calculate the pooled coefficient and its
+standard error again. What if I took another sample from this population
+and didn’t fit the functions again? We integrate over these new draws.
 
 Write $v=p(1-p)$ and let $m,l,r$ estimate the conditional means of
 $Z,Y,W$. For each fold the two corrections to $E[vc\tau]$ and $E[vc]$
@@ -90,10 +91,10 @@ fresh observations.
     1600     3043    0.0003088   0.0008455   0.0519664
     1600     2968    0.0005711   0.0005696   0.0542005
 
-Pooling moments before dividing gives 0.57655 with the fitted functions,
-versus 0.58046 with the true means. The observed estimate is 0.51005.
-The fresh-draw calculation describes these particular fits. It does not
-estimate a probability limit.
+I get 0.57655 with these fits if I average the moments before I divide.
+I get 0.58046 if I know the means. In the original sample I got 0.51005.
+I have kept the particular fits I got so I wouldn’t interpret the
+calculation on new data as estimating a probability limit.
 
 ### How sensitive is Equation 8?
 
@@ -123,9 +124,10 @@ the upper limit.
     0.020       139      50.0000   0.43986    0.35902
     0.050       461      20.0000   0.44307    0.67665
 
-These bounds are sensitivity choices. The true probability ranges from
-about 0.063 to 0.964, so the last choice would truncate part of the true
-curve as well. This exercise gives no rule for choosing a bound.
+How much should I trim? I tried these bounds to see how much difference
+it makes. In fact the true probability goes from about 0.063 to 0.964 so
+with the last choice I’d even trim some of the true values. This doesn’t
+tell me how to pick the bound.
 
 We used `DoubleML` 1.0.2, `ranger` 0.18.0 and `ivreg` 0.6.8. The
 [reproduction code](../code/iv_rich.R) uses five workers for fold

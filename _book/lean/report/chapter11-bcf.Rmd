@@ -32,7 +32,7 @@ stopifnot(identical(Y,gen$Y),identical(X,gen$X),identical(D,gen$D),
           identical(piHat,stored$piHat))
 ```
 
-The chapter saves only the effects. We rerun the same chain with tree output enabled. Our [helper](../code/bcf_trace.R) builds bcf 2.0.2 in a separate library and records the previous precision multiplier, the sum of squares used in its update, the number of prognostic leaves and the new multiplier. The trace adds no draws. We use a separate process to capture the sampler output.
+We need the trees too. Since we saved only the effects in the chapter we run the same chain again and ask for the trees. Our [helper](../code/bcf_trace.R) builds bcf 2.0.2 in a separate library. To follow the precision update we record the old multiplier, the sum of squares used to update it, the number of prognostic leaves and the new multiplier. We make no extra draws to do this. We collect the sampler output in a separate process.
 
 ```{r fit}
 source("../code/bcf_trace.R")
@@ -145,7 +145,7 @@ The rerun agreed with the two million cached effects within $2.3\times10^{-13}$.
 
 ## A score split with exact treatment fractions
 
-We give the two strata equal size. They contain two and four treated subjects out of six, respectively. The score itself separates the strata. The outcome signal is constant within each stratum and the treatment effect is zero. The prognostic forest has one coefficient per stratum and the moderator forest has one common coefficient. We use independent standard normal priors and unit noise variance. We hold the design fixed and integrate over noise by using the true conditional mean.
+Here is a case where we can work out the answer without drawing anything. Say we treat two of six people in one stratum and four of six in the other. We can tell the strata apart by the score alone. Let the outcome signal be constant within a stratum and give everybody a treatment effect of zero. We have one prognostic coefficient for each stratum and one moderator coefficient for everybody. We give the coefficients independent standard normal priors and set the noise variance to one. To average over the noise we just use the true conditional mean, keeping the design fixed.
 
 ```{r example}
 d <- c(1,1,0,0,0,0,1,1,1,1,0,0)
@@ -161,13 +161,13 @@ print(check)
 stopifnot(max(abs(check-c(2/29,8/83,0)))<1e-14)
 ```
 
-The centered design removes this shift because the treatment residual sums to zero within each leaf. With more trees we need balance in each intersection of a prognostic and moderator leaf for protection of every moderator coefficient against the entire prognostic span. Adding the score as a predictor imposes no such restriction.
+Add up the treatment residuals in either leaf. We get zero. This is why we get rid of the shift by centering. Now add trees. If we want every moderator coefficient to be unaffected by any linear combination of the prognostic columns, we need balance wherever a prognostic leaf intersects a moderator leaf. We can put the score in as a predictor and still have imbalance there.
 
 ## The prognostic precision multiplier
 
 We check the hierarchy with $\delta\sim\operatorname{Gamma}(1/2,1/2)$ and independent prognostic leaf parameters $u_j\mid\delta\sim N(0,v/\delta)$, where $v=2^2/200$ in standardized outcome units. Conditional on the $k$ leaves and $S=\sum_j u_j^2/v$, the shape is $(1+k)/2$ and the rate is $(1+S)/2$. The [package source](https://raw.githubusercontent.com/cran/bcf/2.0.2/src/bcf_clean_overpar.cpp) divides by the current variance, which produces the rate $(1+\delta_{\rm old} S)/2$. We compared the recorded sum to $\delta_{\rm old}S$ using the serialized leaves. The largest discrepancy was below $10^{-12}$. The ratio of the two precision draws with a common unit-rate Gamma variate is `(1+S)/(1+old*S)`. Its middle 95% across the 1,000 states was 0.823 to 1.195.
 
-We rerun the chapter's 200 burn-in and 1,000 retained iterations for three paired seeds. The second temporary build changes only the variance used in that denominator. We compare the mean effect, its standard deviation, the mean precision multiplier, and the root mean square difference between paired fitted effect surfaces. Each independent process runs a single chain with one worker.
+We changed just the variance in the denominator in a second temporary build. For each of three seeds we run both versions with the chapter’s 200 burn-in iterations and 1,000 saved iterations. We compare the mean and standard deviation of the effect and the average precision multiplier. We also take the root mean square difference between the two fitted effect surfaces for the same seed. We run one chain per independent process with one worker.
 
 ```{r chains}
 source("../code/bcf_chains.R")
@@ -185,4 +185,4 @@ stopifnot(max(abs(z[[1]]$ate-rowMeans(f$tau)))<1e-8,
           max(abs(z[[1]]$delta-tr$delta[201:1200]))<1e-8)
 ```
 
-The paired changes in mean effect were all below 0.005 in absolute value. The base-variance chains gave very different mean multipliers, from 0.47 to 6.35. The short chains do not establish convergence or the size of any change at stationarity. The comparison checks one transition. It gives no assurance about other transitions in the sampler.
+We get a change of less than 0.005 in absolute value in the mean effect whichever pair we look at. We wouldn’t have guessed this looking at the average multipliers with the base variance. They range from 0.47 to 6.35. We wouldn’t conclude from these short chains that we have convergence or that we know how big the change would be at stationarity. Also we have only checked one transition. This leaves open the question of what happens in the other transitions.

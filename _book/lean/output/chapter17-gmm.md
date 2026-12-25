@@ -30,11 +30,12 @@ Then $Y=\exp(b(a)+aD+C)$ and $E[\exp(C)\mid Z]=1$. The same observed
 distribution supports every slope. We check 201 slopes on $[-10,10]$.
 Lean proves the result for every real slope.
 
-For the timing example, let the earlier normalized outcome be zero or
-two with equal probabilities and the later outcome be one. The earlier
-instrument is one. The current instrument equals half the earlier
-outcome. For the book's separate quasi-difference example, the earlier
-multiplier equals one or two. We report both failures.
+For the timing example we toss a fair coin. On heads we get zero for the
+earlier normalized outcome and on tails we get two. We always get one
+for the later outcome. We use one as the earlier instrument and half the
+earlier outcome as the current instrument. For the separate example in
+the book on quasi-differencing we let the earlier multiplier be one or
+two. Here is what goes wrong in each case.
 
     ##    excluded  weak_error      lagged     current    weighted
     ##  3.7500e-01  7.7716e-16  0.0000e+00 -5.0000e-01 -5.0000e-01
@@ -69,11 +70,11 @@ unique finite sample root and the frequency of the whole real line.
   Identified       0.9525    1.0000    1.000          0.0000
   Unidentified     0.9470    0.0025    0.503          0.8715
 
-The Monte Carlo standard error near 95% coverage is about 0.005.
-Coverage alone says little about precision. The true moment has nonzero
-variance in both designs. Lean proves pointwise asymptotic coverage
-under independent, identically distributed unit scores with finite
-positive variance.
+Even with 95% coverage we could have a very wide interval. Around 95% we
+get a Monte Carlo standard error of about 0.005 on the coverage itself.
+In both designs we have positive variance for the moment at the truth.
+In Lean we get pointwise coverage in the limit if the unit scores are
+iid with finite positive variance.
 
 ### The book's panel
 
@@ -104,10 +105,11 @@ M_i\exp(0.4X_{is})(\exp(0.8)-1)
 [\Phi(\eta_{is})-\Phi(\eta_{is}+0.2)].
 $$
 
-It is strictly negative. The later shock is independent of earlier
-treatment. The earlier shock enters its own selection rule. We average
-the two sample differences and the conditional prediction over 2,000
-pairs. We also integrate directly at 100 evenly spaced pair indices
+We get a strictly negative number. Why should it matter which shock we
+use? The later one is independent of earlier treatment. We used the
+earlier shock itself to select treatment. We averaged both sample
+differences and the conditional prediction over 2,000 pairs. We also
+picked 100 equally spaced pair indices and did the integral directly
 using the difference of two normal densities.
 
     ##             ratio             quasi       conditional integration_error

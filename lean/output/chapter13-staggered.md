@@ -6,13 +6,15 @@ log retail employment. A cohort is defined by its first opening year.
 
 ## Within-cell information
 
-The balanced panel follows 1,288 counties from 1977 to 1999. We verify
-that no county has a store before its first opening and that all
-subsequent counts are positive. The 395 never-treated counties give a
-common comparison. Nine years precede the first cohort. Under these
-conditions the [rank
-criterion](../oracle-clt/ProfileInference/StaggeredRank.lean) applies to
-both specifications.
+Suppose we want two coefficients on the number of stores. Do we have
+enough variation? First I checked when each county had a positive count.
+We have a balanced panel of 1,288 counties from 1977 to 1999. Nobody has
+a store before the first opening and we always have at least one
+afterwards. We can use the same 395 never treated counties for
+comparison throughout. We have nine years before anybody gets a store.
+So we can use the [rank
+criterion](../oracle-clt/ProfileInference/StaggeredRank.lean) for both
+regressions.
 
 In a through-origin model a single positive count identifies the slope
 once we have accounted for the fixed effects. With $w$ and $w^2$ we need
@@ -27,11 +29,11 @@ without trends.
       1997   1998         26        1
       1998   1998         23        1
 
-All other cells have at least two distinct positive counts. The
-quadratic design has rank 207 out of 210 under both specifications. In
-each of the three cells above, only the sum of the two coefficients is
-identified. A change from one store to two is an extrapolation even in
-the single-slope specification.
+In each of these three cells I can estimate the sum of the coefficients.
+How would I tell them apart? Everywhere else we have at least two
+different positive counts. I get rank 207 out of 210 for the quadratic
+in either case. Even if I put in just one slope I have to extrapolate to
+go from one store to two in those three cells.
 
 ## Independent regression and covariance calculation
 
@@ -73,22 +75,23 @@ contributions and check it against the quadratic form using $V$.
   : Maximum absolute differences or deviations from the stated
   identities.
 
-The first four rows compare all slopes, every entry in their covariance
-matrix, all 15 averages and their standard errors with the book. The
-remaining rows check the variance and design identities. These checks
-concern this panel. The [two-county
-example](../oracle-clt/ProfileInference/StaggeredSaturated.lean) shows
-why the covariance calculation alone cannot establish interval coverage.
+In the first four rows I checked against the book. I did this for each
+slope, every element of the covariance matrix and each of the 15
+averages and its standard error. In the other rows I checked the
+variance and design identities on this panel. Could I then claim
+coverage? Recall the [two-county
+example](../oracle-clt/ProfileInference/StaggeredSaturated.lean). Even
+getting the covariance right won’t tell us that.
 
 ## Effects by exposure
 
-We count county-years directly for each exposure and for the overall
-estimate. The weights sum to one in each row. The overall row gives
-equal weight to each of the 7,880 treated county-years. We compute the
-last column by applying the baseline regression to the cohort trends
-fitted in the second regression. The [projection
-identity](../oracle-clt/ProfileInference/StaggeredTrend.lean) predicts
-the difference between the first two estimates in every cell.
+What goes in the overall average? I gave each of the 7,880 treated
+county-years the same weight. I counted county-years again for each
+exposure. Check that the weights on each row add to one. For the last
+column I took the cohort trends I fitted the second time and ran the
+first regression on them. By the [projection
+identity](../oracle-clt/ProfileInference/StaggeredTrend.lean) I should
+get the difference in the two estimates for every cell.
 
   -----------------------------------------------------------------------------
   Exposure     County-years     Baseline (SE)       Trends (SE) Projected trend
@@ -124,18 +127,18 @@ the difference between the first two estimates in every cell.
   overall              7880 0.03860 (0.00505) 0.01564 (0.00455)         0.02296
   -----------------------------------------------------------------------------
 
-The maximum absolute error in the decomposition across the 105 cells is
-1.80e-14. The projected trend accounts for about 0.023 log points
-overall. It has the opposite sign at exposure 13, which includes only
-the 1986 cohort. The decomposition does not tell us which counterfactual
-trend is correct.
+I get the decomposition to within 1.80e-14 in all 105 cells. Overall we
+can account for about 0.023 log points by projecting the trend. Look at
+exposure 13. We get the opposite sign. By then all we have left is the
+1986 cohort. Of course we still don’t know which trend we would have
+seen without Walmart.
 
 ## One store and the observed store counts
 
-For a scalar dose, limited selection implies that the mean gain at the
-observed counts in a cohort-year is the cohort slope times the mean
-count. We compare the slope for one store with that fitted mean gain for
-the 118 counties in the 1990 cohort. Both use the same log scale.
+Say I want the mean gain for the 118 counties that first got a store in
+1990. Do I just read off the coefficient for one store? With one dose
+variable and limited selection I have to multiply the cohort slope by
+the mean count for that cohort and year. We give both answers in logs.
 
   -------------------------------------------------------------------------
     Year Mean count One store Mean gain One store, trends Mean gain, trends
@@ -161,11 +164,13 @@ the 118 counties in the 1990 cohort. Both use the same log scale.
     1999      1.746   0.02662   0.04648           0.01068           0.01865
   -------------------------------------------------------------------------
 
-Equation 13 averages the slopes in the one-store columns over eligible
-cohorts. Multiplying by the corresponding mean store counts before
-aggregation changes the estimand. Both interpretations depend on the
-linear response and limited selection. The trend specification also
-extrapolates the cohort-specific untreated trend.
+Suppose I multiplied each slope by the mean number of stores in its
+cohort and period and then took the average. I would be answering a
+different question. In Equation 13 we just average the slopes in the
+one-store columns over the cohorts we can use. We need linearity and
+limited selection for both interpretations. When we fit a separate trend
+for each cohort we also have to extrapolate that trend for the untreated
+outcome.
 
 We used R 4.6.2, `data.table` 1.18.4 and `fixest` 0.14.2. The [R
 source](../code/dose_staggered.R) keeps the chapter fits separate from

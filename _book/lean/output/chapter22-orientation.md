@@ -22,15 +22,16 @@ retain every completion matching the table. Theorems `searchComplete`
 and `oraclePAG` prove that this procedure returns the full class and the
 correct endpoint classification for a realizable table.
 
-In R we start with three choices per edge, a directed edge in either
-direction or a bidirected edge. We calculate directed reachability and
-exclude any graph with an arrowhead at an ancestor of the other
-endpoint. For every nonadjacent pair we enumerate simple paths. A path
-is open if every internal noncollider is unconditioned and each collider
-is an ancestor of a conditioning variable, allowing the collider itself.
-We compare every legal conditioning set with the oracle. Adjacent pairs
-have a direct path. Agreement with the table also ensures maximality,
-since each nonedge has a separator.
+We put an arrow on each edge. We could point it either way or put an
+arrowhead at both ends. Now suppose we can follow arrows from one end to
+the other. We can’t have an arrowhead at the end we started from. We
+used directed reachability in R to rule those graphs out. For a pair
+with no edge we tried every simple path. To keep a path open we have to
+leave the internal noncolliders out of the conditioning set and include
+each collider or one of its descendants. We checked against the oracle
+for every conditioning set we could use. For adjacent pairs we already
+have a direct path. If we match the table we also have maximality since
+we can separate every pair without an edge.
 
                orientations   ancestral   equivalent   circles   heads   tails
   ---------- -------------- ----------- ------------ --------- ------- -------
@@ -62,10 +63,11 @@ converting its output to an R matrix.
   X7      1    0    1    1    0    1
   X8      1    0    1    1    1    0
 
-For each pair the forward count is the number of compatible graphs with
-an arrow from the first variable to the second. Reverse counts arrows in
-the opposite direction. Each graph is counted once. We impose no
-probability distribution on the graphs.
+Suppose the first variable is X2 and the second X4. We count how many of
+the compatible graphs have an arrow from X2 to X4 for the forward count
+and how many have the opposite arrow for the reverse count. We do this
+for each pair, counting each graph once. We haven’t assigned
+probabilities to the graphs.
 
   pair          forward   reverse   bidirected
   ----------- --------- --------- ------------
@@ -76,9 +78,9 @@ probability distribution on the graphs.
 
 ## Additional temporal information
 
-Suppose we know that X2 comes before X4. We exclude paths from X4 to X2.
-For adjacent endpoints this amounts to requiring an arrowhead at X4. We
-retain 196 graphs. The matrix of marks they share is
+Say we know X2 came first. We can’t get from X4 to X2 following arrows.
+Since they are adjacent we just have to put an arrowhead at X4. We have
+196 graphs left. Here are the marks they have in common.
 
          X1   X2   X4   X5   X7   X8
   ---- ---- ---- ---- ---- ---- ----
@@ -89,20 +91,20 @@ retain 196 graphs. The matrix of marks they share is
   X7      1    0    3    1    0    1
   X8      1    0    3    1    1    0
 
-Each of X5, X7 and X8 is separated from X2 given X4. If one of their
-edges had an arrowhead at X4, conditioning on X4 would open a two-edge
-collider path. All three edges must therefore have tails at X4. The mark
-at X2 on the X2--X4 edge remains unresolved.
+Could we have an arrowhead at X4 on the edge to X5? Conditioning on X4
+would open up the two-edge path between X2 and X5. Yet X4 separates
+them. The same goes for X7 and X8. So we have to put tails at X4 on all
+three edges. We still can’t tell what to put at X2 on X2–X4.
 
-Now return to the full class and impose only that X7 comes before X8.
-The 532 remaining graphs have the following orientations.
+Let’s put all the graphs back in and just require X7 to come before X8.
+We get 532 graphs with the following orientations.
 
   pair          forward   reverse   bidirected
   ----------- --------- --------- ------------
   X7 and X8         190         0          342
 
-The time restriction leaves both a directed and a bidirected edge
-possible. Even a directed edge in the projection can coexist with hidden
-confounding, as it does for this pair in the generating DAG. The
-calculation concerns exact tests. For the sample of 2,000 observations
-see the [separate comparison](chapter22-projection.md).
+We could still put an arrowhead at both ends or just one. Even if we
+knew the edge in the projection was directed we couldn’t rule out a
+hidden confounder. In fact we put one in for this pair in the original
+DAG. We assumed exact tests here. We give a [separate
+comparison](chapter22-projection.md) for 2,000 observations.

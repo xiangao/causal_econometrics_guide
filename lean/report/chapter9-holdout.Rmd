@@ -5,13 +5,13 @@ output:
     variant: markdown+tex_math_dollars
 ---
 
-We check the intervals for two trained policy trees and for groups defined by a trained ranking. We keep the rules, cutoffs and nuisance fits fixed when we draw evaluation subjects. The targets refer to those particular fits. Comparing learning procedures across training samples would require a different experiment.
+Suppose we used the same two policy trees on new people. How often would we cover the gains and the effects for the groups we got by ranking people? We keep the rules, cutoffs and nuisance fits fixed and want the answers for these particular fits. To compare how we learn the rules from different training samples we’d have to change the experiment.
 
 The chapter draws 5,000 independent subjects. Five independent uniform covariates lie in $[0,1]$. Given the covariates, treatment is Bernoulli with probability $p=\operatorname{logit}^{-1}(-0.3+1.5X_2)$. The outcome is $0.5X_2 + D(1+2X_1)+\varepsilon$ with independent standard normal noise. Treatment costs two outcome units.
 
 ## The original split
 
-We verify the cached data, reproduce the split and check the action scores. The forest used all 5,000 rows. Subtracting the two gains keeps the covariance on each subject.
+We checked the saved data and action scores and reproduced the split. Remember we used all 5,000 observations in fitting the forest. We took the difference in gains for each person so we kept the covariance.
 
 ```{r cached, message=FALSE}
 library(policytree)
@@ -79,7 +79,7 @@ print(round(stats(old_rows)[,1:2],6))
 
 ## Learn on 2,500 rows
 
-We retain the chapter's split and refit its 2,000-tree causal forest on the learning rows. We train the policy trees on the forest's out-of-bag action scores. We also freeze the four internal quintile cutoffs of its out-of-bag effect predictions. We extend the outer bins to infinity so every new subject receives a group.
+This time we kept the split but fitted the 2,000 trees in the causal forest on just the learning sample. We used the out-of-bag action scores to train the policy trees. We took the four internal quintile cutoffs of the out-of-bag effect predictions and kept them fixed. What if a new prediction fell outside the range we had? We let the two outside groups go all the way to infinity in either direction.
 
 ```{r learn, message=FALSE}
 set.seed(16)
@@ -168,7 +168,7 @@ print(round(cbind(target,stats(rows)),6))
 
 Let $B_i$ indicate membership in one of the five bins. We divide by the observed count in that bin. Its estimated influence row is $B_i(S_i-\hat\theta)/\bar B$. For two disjoint bins the cross product is zero for every subject. The single Bessel correction uses the full evaluation size $N$.
 
-We estimate each population bin mean under the frozen forest with 100,000 additional profiles, using the true conditional effects. We report the Monte Carlo uncertainty in that benchmark separately. The cutoffs come from the training sample, so the population shares need not be one fifth.
+We drew 100,000 more profiles and used the true conditional effects to estimate the population average in each group for this forest. We give the Monte Carlo uncertainty for this calculation separately. Since we got the cutoffs on the training sample we needn’t have a fifth of the population in each group.
 
 ```{r ranking}
 group_stats <- function(group,y) {
@@ -234,7 +234,7 @@ print(round(cbind(target,bias,shifted=target+bias,MC_bias=colMeans(change)),6))
 
 ## Conditional coverage
 
-We keep the two policies and both arm regressions fixed. We draw 5,000 new evaluation samples of 2,500 independent subjects from the chapter law. We use the generating propensity and the constant working propensity on the same observations. We compare each 95% interval with the exact population gain. We also check what happens if we ignore pairing when comparing policies.
+Keeping both policies and both arm regressions as they were, we drew 2,500 new people independently as in the chapter. We did this 5,000 times. We use the generating propensity and the constant working propensity on the same observations. We compare each 95% interval with the exact population gain. We also check what happens if we ignore pairing when comparing policies.
 
 ```{r coverage}
 one <- function() {
@@ -268,7 +268,7 @@ stopifnot(all(abs(rowMeans(err))<5*apply(err,1,sd)/sqrt(ncol(err))),
           max(abs(apply(err,1,sd)/rowMeans(se)-1))<.06)
 ```
 
-The paired interval covered the population difference in `r sprintf("%.2f%%",100*rates[3])` of samples. Ignoring the covariance gave `r sprintf("%.2f%%",100*mean(abs(err[3,])<=1.96*unpaired))` coverage. Treatment recommendations often coincide, and the score difference is exactly zero on those rows. These rates concern the known propensity and the two fixed policies. The original full-sample forest scores remain outside this check.
+Why did we get `r sprintf("%.2f%%",100*mean(abs(err[3,])<=1.96*unpaired))` coverage ignoring the covariance and `r sprintf("%.2f%%",100*rates[3])` using the paired difference? Often we recommend the same treatment either way and then we get exactly zero for the difference in scores. Here we knew the propensity and kept both policies fixed. We haven’t checked the original scores from fitting the forest to the whole sample.
 
 With the wrong propensity, we compare coverage of the intended and shifted targets. The last column uses the fixed score mean. A nonzero integrated bias persists when we add evaluation subjects.
 
@@ -282,4 +282,4 @@ print(round(data.frame(row.names=colnames(rows),bias,empirical=rowMeans(wrong[,1
 stopifnot(all(abs(rowMeans(center))<5*apply(center,1,sd)/sqrt(ncol(center))))
 ```
 
-With the incorrect propensity, the two individual gains have biases near 0.06 in the same direction. Coverage of the depth-one gain fell from `r sprintf("%.2f%%",100*rates[1])` to `r sprintf("%.2f%%",100*mean(abs(wrong[1,1,])<=w[1,]))`. The biases nearly cancel when we subtract the two gains. The resulting bias of `r sprintf("%.6f",bias[3])` is small relative to the sampling variation at 2,500 subjects. Its effect on coverage grows as we increase the evaluation sample with these same fitted functions.
+With the wrong propensity we get a bias of about 0.06 in the same direction for both gains. For the tree of depth one alone we went from `r sprintf("%.2f%%",100*rates[1])` coverage to `r sprintf("%.2f%%",100*mean(abs(wrong[1,1,])<=w[1,]))`. Yet when we subtract we get a bias of only `r sprintf("%.6f",bias[3])`. With 2,500 people this is small compared with the sampling error. Keep the very same fits and use more people for evaluation and it will matter more for coverage.

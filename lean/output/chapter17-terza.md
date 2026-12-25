@@ -54,11 +54,11 @@ their adjustment.
   Count, true       0.694246   0.712951   0.258381   0.246187
   Count, fitted     0.689223   0.705107   0.259429   0.249516
 
-At the true index the approximation increases the treatment slope by
-0.00796 on conditional means. With realized counts and a fitted index
-the increase is 0.01588. Even with the correct index and exact offset
-the coefficient on the realized panel is 0.69425. The difference from
-0.8 in this draw cannot be attributed entirely to the approximation.
+We put in 0.8 and got back 0.69425 even using the exact offset and the
+true index on this panel. So we can’t blame the whole difference on the
+approximation. Keeping the true index and using conditional means we get
+an increase in the treatment slope of 0.00796 from approximating. With
+the actual counts and the index we fitted we get an increase of 0.01588.
 
 At $r=0.2$ the log remainder at a common index is bounded by 0.02.
 Changing the index can add up to $0.2|\hat\eta-\eta|$ observation by
@@ -132,18 +132,20 @@ log likelihood difference. The entries are absolute discrepancies.
 
 ### Sampling variation
 
-We repeat the book's 499 unit draws with seeds 1001 through 1499. Each
-copied unit gets a new identifier. We refit the probit, solve the exact
-profile score and refit the book's generalized residual regression. We
-report standard deviations across the paired draws. The last column uses
-the difference within each draw.
+We used seeds 1001 through 1499 to get the same 499 bootstrap samples of
+units as in the book. If we drew somebody twice we gave the two copies
+different IDs. Each time we fitted the probit again, solved the exact
+profile score and ran the generalized residual regression in the book
+again. We report the standard deviations over these paired draws. In the
+last column we took the difference first.
 
                Exact     Linear   Difference
   ------- ---------- ---------- ------------
   alpha     0.058574   0.055287     0.009134
   rho       0.040905   0.038968     0.006362
 
-We checked the full interval only for the original count fit at the
-estimated index. The other exact fits use score roots. These comparisons
-describe one simulated panel and its resamples. They establish neither
-sampling coverage nor a general ranking of the two estimators.
+When we say exact, how much did we check? Only for the original counts
+at the estimated index did we check the whole interval. Elsewhere we
+used roots of the score. With just one simulated panel and its resamples
+we can’t say how often we cover or which estimator generally does
+better.

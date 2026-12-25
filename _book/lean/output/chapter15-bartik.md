@@ -51,12 +51,13 @@ denominators, score means and score standard deviations.
 
 ### Which shock regression reproduces the regional fit?
 
-We residualize treatment and outcome on the regional controls, then
-compute each industry's mean using its shares as weights. We use the sum
-of those shares as the industry's regression weight. The weighted column
-omits a shock intercept. The next two columns add an intercept with and
-without weights. The last column gives HC0 for the weighted fit with an
-intercept.
+To go from regions to industries first take the controls out of
+treatment and outcome. For a given industry use its shares to average
+the residuals. What weight should we give this industry in the
+regression? Just add up the shares we used to take the average. We left
+the intercept out of the shock regression in the weighted column. Then
+we put it in and tried it with and without weights. In the last column
+we give HC0 with weights and an intercept.
 
 In rows three and four we rebuild the instrument using only the first
 ten industries and keep the original $X,Y$. Row four adds the included
@@ -119,11 +120,12 @@ truth.
 
 ### How often do the intervals cover 0.5?
 
-We use 50,000 paired draws across four workers. Before simulating, we
-compare the compressed calculations with direct regional and weighted
-shock-level IV fits and an independent regression of shocks on the null
-loading. We check both standard errors and the Student statistic on the
-observed and five fresh draws for each design.
+We split the 50,000 pairs of draws among four workers. First we wanted
+to make sure we got the same answer taking shortcuts. We ran IV directly
+by region and by shock with weights and separately regressed the shocks
+on the loading under the null. We checked both standard errors and the
+Student statistic on the original draw and five new ones for each
+design.
 
 The first column uses the book's default regional IID standard error.
 The second uses the shock-level HC0 standard error with an

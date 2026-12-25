@@ -152,7 +152,7 @@ common <- coef(lm(net_tfa ~ p401 + inc + age, pension))[["p401"]]
 stopifnot(abs(sum(contributions) - (common - coef(lm_ra)[["p401"]])) < 1e-7)
 ```
 
-Of the \$2,055 difference, \$1,876 comes from the change in weighting on income and \$179 from age. Both lower the fitted contrast. Some participants have negative residuals and therefore negative weights in this regression average.
+We get \$1,876 less from income and \$179 less from age. Adding the two we get the \$2,055 difference. Notice that we even give some participants negative weights since their participation residuals are negative.
 
 ## IPW
 
@@ -203,9 +203,9 @@ ${\rm E}[\frac{\pi(X)}{1-\pi(X)}(1-W)Y] = P(W=1)\, {\rm E}[Y(0)|W=1]$).
 
 ### IPW Intuition
 
-Suppose an income group accounts for 20% of the population. If households in this group participate less often, they account for less than 20% of the participants. Weighting each household by the inverse of the true probability of its participation status gives us 20% in both groups in the population. This holds for any subgroup defined by the measured covariates. For a causal interpretation we also need consistency, overlap and conditional exchangeability.
+Say one out of every five households has an income below a certain amount. If participation is less common for these households, they make up less than 20% of the participants. With the true inverse probability weights their share is again 20% in each group in the population. This works for any subset defined by the covariates. To interpret the difference causally we assume consistency, overlap and conditional exchangeability.
 
-In the 401(k) data we estimate a logit of participation on age and income. To check balance, we divide the weighted sum of incomes by the sum of the weights separately for participants and nonparticipants.
+Let’s try this on the 401(k) data. We run a logit of participation on income and age. In each group we divide the weighted sum of incomes by the sum of the weights.
 
 ```{r ipw-balance}
 participation <- glm(p401 ~ inc + age, data = pension, family = binomial())
@@ -221,7 +221,7 @@ balance <- data.frame(
 kable(balance, digits = 0, caption = "Mean income in dollars before and after weighting.")
 ```
 
-The difference in mean income changes sign and decreases in absolute value from about \$16,477 to about \$1,063. With estimated probabilities we still need to check balance in the sample.
+We started with a difference of about \$16,477 in favor of the participants. Now the nonparticipants have about \$1,063 more in mean income. We have to check balance since we estimated the probabilities.
 
 The same logistic fit also gives *overlap weights*. A participant receives weight $1-\hat p_i$ and a nonparticipant receives $\hat p_i$. For each regressor $x_i$, the fitted score equation is $\sum_i (W_i-\hat p_i)x_i=0$. Expanding it gives
 
@@ -246,7 +246,7 @@ These weights change the target population. At a profile with true participation
 
 ## Doubly Robust Estimators
 
-We can model both outcome and treatment assignment, and use both models to estimate the treatment effect. The estimator is called doubly robust because it is consistent if *either* the outcome regression *or* the propensity/treatment model is correctly specified -- we only need one of the two to be right, not both.
+We ran a regression for net financial assets allowing all the coefficients to differ between participants and nonparticipants. Then we ran a logit for participation. Can we use both regressions in estimating the effect? In the following two methods we get consistency under the usual assumptions if we specify *either* the outcome regression *or* the propensity score correctly. This is what we mean by doubly robust.
 
 ### AIPW
 

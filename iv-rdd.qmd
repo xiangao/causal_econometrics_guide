@@ -556,7 +556,7 @@ summary(m)
 
 The 12-quarter specification gives a veteran-status coefficient at the cutoff of 0.1702 (robust SE 0.0459). It uses 56,901 observations and adjusts for birthplace and calendar quarter of birth. The separate first-stage F statistics are 316 and 1,861. Assessing joint instrument strength also requires checking that the instruments separately identify veteran status and its interaction with the running variable. The Wu–Hausman test rejects their joint exogeneity ($p=0.001$). The interaction coefficient is −0.00285 (SE 0.00264).
 
-We can test whether the veteran-status coefficient and its interaction with the running variable are both zero. Under this joint null, the Anderson–Rubin test uses the reduced-form regression of home ownership on the two excluded instruments, with the same controls and fixed effects.
+Suppose veteran status has no effect on home ownership at the cutoff and the interaction of veteran status with the running variable also has a zero coefficient. How do we test these two restrictions? We regress home ownership on both excluded instruments keeping all the controls and fixed effects. Testing the two instrument coefficients jointly gives us the Anderson–Rubin test of this null hypothesis.
 
 ```{r}
 rf <- fixest::feols(
@@ -598,9 +598,7 @@ m$Estimate
 5.76. The robust 95% interval runs from $-4.78$ to 17.80. For an effect on a
 probability, that says nothing.
 
-The reason is the first stage. A fuzzy RD divides the jump in the outcome by
-the jump in treatment at the cutoff. Here we estimate the second jump directly,
-with the same covariates and bandwidth.
+How did we get such a large estimate? We divided the change in the probability of home ownership at the cutoff by the change in the probability of being a veteran. Let’s run the same regression with veteran status as the dependent variable, keeping the bandwidth and covariates the same.
 
 ```{r rdd7, warning=FALSE, cache=TRUE, message=FALSE, echo=TRUE}
 # first stage: the jump in veteran status at the cutoff
@@ -612,14 +610,9 @@ vet %>% filter(abs(qob_minus_kw) < 4) %>%
   group_by(qob_minus_kw) %>% summarise(vet_share = mean(vet_wwko))
 ```
 
-Look just at the men born at −2.5 and +2.5 quarters. The fraction who served fell from 0.56 to 0.29. Suppose it had come down smoothly all the way. We would have had no first stage at all. With a bandwidth of 2.6 quarters we have very few points on which to judge how much of a break there was in that downward trend. We get −0.010 by the conventional calculation. Its standard error is 0.021, over twice the magnitude of the number we divide by. That explains the instability of the fuzzy RD estimate.
+We get −0.010 with a standard error of 0.021 by the conventional calculation. Yet the proportion of veterans went down from 0.56 at −2.5 quarters to 0.29 at +2.5 quarters. How can this be? Draw a straight line joining the two points. We would have the whole decrease and no jump at zero. With a bandwidth of 2.6 quarters we have very few points to see how much of the decrease occurred at zero. Notice that the standard error is more than twice the absolute value of our denominator.
 
-It is worth going back to the 2SLS regression. There we used 12 quarters on
-each side. Try drawing a straight line through three years of data on the
-left and another through three years on the right. How would we fit the
-rapid fall just around zero? Much of it would have to go into the difference
-between the two intercepts. That gave us the strong first stage on which our
-estimate of 0.17 depends. The local fit tells us too little to dispute it.
+Why did we have such a strong first stage in the 2SLS regression? We used 12 quarters on each side of the cutoff. If we fit a straight line on each side using three years of data we attribute much of the rapid decline around zero to the difference in intercepts. Our estimate of 0.17 depends on this specification. We have too little information close to zero to rule it out.
 
 ### A discrete running variable
 
@@ -676,6 +669,6 @@ linear specification over 12 quarters.
 
 ## Summary
 
-With a randomly assigned binary instrument that affects take-up, exclusion and no defiers, the Wald ratio gives us the average effect for compliers. If we have random assignment only within covariate groups, we can get a weighted average of the group LATEs by including enough controls to reproduce the instrument propensity as a linear combination. We saw how RESET can detect some departures from this specification. In RD we appeal to continuity as the running variable crosses the cutoff. In a fuzzy RD we do IV there.
+Whose average treatment effect do we get with IV? Suppose we randomly assign a binary instrument and it makes a difference in who takes the treatment. If we have exclusion and no defiers, we get the average effect for the compliers by taking the Wald ratio. Now suppose we randomized within groups. We get a weighted average of the group LATEs if we can write the probability of assignment as a linear combination of the controls. We used RESET to check for some departures from this assumption. In RD we use continuity at the cutoff. With incomplete compliance we do IV at the cutoff.
 
 In the simulation, OLS gives 1.3589, and 2SLS gives 0.9724 against a true 1. With a nonlinear instrument propensity, the population LATE is 0.604 and the linear 2SLS target is 0.555. The Senate incumbency effect is 7.4 percentage points. In the Korean War example, 2SLS gives 0.1702 (0.0459). The local `rdrobust` estimate, 2.37 (4.97), is uninformative, because the estimated local jump in veteran status is small relative to its standard error. The 2SLS first stage comes from linear fits over 12 quarters.

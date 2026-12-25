@@ -593,7 +593,7 @@ F-statistic: 462.9 on 5 and 9909 DF,  p-value: &lt; 2.2e-16</code></pre>
 <span><span class="fu"><a href="https://rdrr.io/r/base/stopifnot.html">stopifnot</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/MathFun.html">abs</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/sum.html">sum</a></span><span class="op">(</span><span class="va">contributions</span><span class="op">)</span> <span class="op">-</span> <span class="op">(</span><span class="va">common</span> <span class="op">-</span> <span class="fu"><a href="https://rdrr.io/r/stats/coef.html">coef</a></span><span class="op">(</span><span class="va">lm_ra</span><span class="op">)</span><span class="op">[[</span><span class="st">"p401"</span><span class="op">]</span><span class="op">]</span><span class="op">)</span><span class="op">)</span> <span class="op">&lt;</span> <span class="fl">1e-7</span><span class="op">)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
-<p>Of the $2,055 difference, $1,876 comes from the change in weighting on income and $179 from age. Both lower the fitted contrast. Some participants have negative residuals and therefore negative weights in this regression average.</p>
+<p>We get $1,876 less from income and $179 less from age. Adding the two we get the $2,055 difference. Notice that we even give some participants negative weights since their participation residuals are negative.</p>
 </section></section><section id="ipw" class="level2" data-number="6.5"><h2 data-number="6.5" class="anchored" data-anchor-id="ipw">
 <span class="header-section-number">6.5</span> IPW</h2>
 <p>Under unconfoundedness and overlap,</p>
@@ -628,8 +628,8 @@ E[Y(w)] &amp;= E[E[Y|W=w,X]] \\
 <p>For the ATT, control units are weighted by the odds <span class="math inline">\(\hat\pi(X_i)/(1-\hat\pi(X_i))\)</span> rather than <span class="math inline">\(1/(1-\hat\pi(X_i))\)</span>: this reweights the controls to the covariate distribution of the treated (one can check <span class="math inline">\({\rm E}[\frac{\pi(X)}{1-\pi(X)}(1-W)Y] = P(W=1)\, {\rm E}[Y(0)|W=1]\)</span>).</p>
 <section id="ipw-intuition" class="level3" data-number="6.5.1"><h3 data-number="6.5.1" class="anchored" data-anchor-id="ipw-intuition">
 <span class="header-section-number">6.5.1</span> IPW Intuition</h3>
-<p>Suppose an income group accounts for 20% of the population. If households in this group participate less often, they account for less than 20% of the participants. Weighting each household by the inverse of the true probability of its participation status gives us 20% in both groups in the population. This holds for any subgroup defined by the measured covariates. For a causal interpretation we also need consistency, overlap and conditional exchangeability.</p>
-<p>In the 401(k) data we estimate a logit of participation on age and income. To check balance, we divide the weighted sum of incomes by the sum of the weights separately for participants and nonparticipants.</p>
+<p>Say one out of every five households has an income below a certain amount. If participation is less common for these households, they make up less than 20% of the participants. With the true inverse probability weights their share is again 20% in each group in the population. This works for any subset defined by the covariates. To interpret the difference causally we assume consistency, overlap and conditional exchangeability.</p>
+<p>Let’s try this on the 401(k) data. We run a logit of participation on income and age. In each group we divide the weighted sum of incomes by the sum of the weights.</p>
 <div class="cell">
 <details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="va">participation</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/glm.html">glm</a></span><span class="op">(</span><span class="va">p401</span> <span class="op">~</span> <span class="va">inc</span> <span class="op">+</span> <span class="va">age</span>, data <span class="op">=</span> <span class="va">pension</span>, family <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/family.html">binomial</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">prob</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/fitted.values.html">fitted</a></span><span class="op">(</span><span class="va">participation</span><span class="op">)</span></span>
@@ -665,7 +665,7 @@ E[Y(w)] &amp;= E[E[Y|W=w,X]] \\
 </table>
 </div>
 </div>
-<p>The difference in mean income changes sign and decreases in absolute value from about $16,477 to about $1,063. With estimated probabilities we still need to check balance in the sample.</p>
+<p>We started with a difference of about $16,477 in favor of the participants. Now the nonparticipants have about $1,063 more in mean income. We have to check balance since we estimated the probabilities.</p>
 <p>The same logistic fit also gives <em>overlap weights</em>. A participant receives weight <span class="math inline">\(1-\hat p_i\)</span> and a nonparticipant receives <span class="math inline">\(\hat p_i\)</span>. For each regressor <span class="math inline">\(x_i\)</span>, the fitted score equation is <span class="math inline">\(\sum_i (W_i-\hat p_i)x_i=0\)</span>. Expanding it gives</p>
 <p><span class="math display">\[
 \sum_i W_i(1-\hat p_i)x_i = \sum_i (1-W_i)\hat p_i x_i.
@@ -706,7 +706,7 @@ E[Y(w)] &amp;= E[E[Y|W=w,X]] \\
 <p>These weights change the target population. At a profile with true participation probability <span class="math inline">\(p\)</span>, the expected weight contributed by participants is <span class="math inline">\(p(1-p)\)</span>, and nonparticipants contribute the same amount. Profiles near <span class="math inline">\(p=1/2\)</span> receive the most weight. An outcome contrast using these weights targets the average effect in that overlap population under the same causal assumptions and a correctly specified propensity.</p>
 </section></section><section id="doubly-robust-estimators" class="level2" data-number="6.6"><h2 data-number="6.6" class="anchored" data-anchor-id="doubly-robust-estimators">
 <span class="header-section-number">6.6</span> Doubly Robust Estimators</h2>
-<p>We can model both outcome and treatment assignment, and use both models to estimate the treatment effect. The estimator is called doubly robust because it is consistent if <em>either</em> the outcome regression <em>or</em> the propensity/treatment model is correctly specified – we only need one of the two to be right, not both.</p>
+<p>We ran a regression for net financial assets allowing all the coefficients to differ between participants and nonparticipants. Then we ran a logit for participation. Can we use both regressions in estimating the effect? In the following two methods we get consistency under the usual assumptions if we specify <em>either</em> the outcome regression <em>or</em> the propensity score correctly. This is what we mean by doubly robust.</p>
 <section id="aipw" class="level3" data-number="6.6.1"><h3 data-number="6.6.1" class="anchored" data-anchor-id="aipw">
 <span class="header-section-number">6.6.1</span> AIPW</h3>
 <p><span id="eq-estimation-11"><span class="math display">\[ \psi_1^{AIPW} = E[\frac{W(Y-\mu_1(X))}{\pi(X)} + \mu_1(X)]  \tag{6.11}\]</span></span></p>
@@ -1455,7 +1455,7 @@ Słoczyński, Tymon. 2022. <span>“Interpreting <span>OLS</span> Estimands When
 <span id="cb13-154"><a href="#cb13-154" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="fu">abs</span>(<span class="fu">sum</span>(contributions) <span class="sc">-</span> (common <span class="sc">-</span> <span class="fu">coef</span>(lm_ra)[[<span class="st">"p401"</span>]])) <span class="sc">&lt;</span> <span class="fl">1e-7</span>)</span>
 <span id="cb13-155"><a href="#cb13-155" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb13-156"><a href="#cb13-156" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb13-157"><a href="#cb13-157" aria-hidden="true" tabindex="-1"></a>Of the \$2,055 difference, \$1,876 comes from the change in weighting on income and \$179 from age. Both lower the fitted contrast. Some participants have negative residuals and therefore negative weights in this regression average.</span>
+<span id="cb13-157"><a href="#cb13-157" aria-hidden="true" tabindex="-1"></a>We get \$1,876 less from income and \$179 less from age. Adding the two we get the \$2,055 difference. Notice that we even give some participants negative weights since their participation residuals are negative.</span>
 <span id="cb13-158"><a href="#cb13-158" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb13-159"><a href="#cb13-159" aria-hidden="true" tabindex="-1"></a><span class="fu">## IPW</span></span>
 <span id="cb13-160"><a href="#cb13-160" aria-hidden="true" tabindex="-1"></a></span>
@@ -1506,9 +1506,9 @@ Słoczyński, Tymon. 2022. <span>“Interpreting <span>OLS</span> Estimands When
 <span id="cb13-205"><a href="#cb13-205" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb13-206"><a href="#cb13-206" aria-hidden="true" tabindex="-1"></a><span class="fu">### IPW Intuition</span></span>
 <span id="cb13-207"><a href="#cb13-207" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb13-208"><a href="#cb13-208" aria-hidden="true" tabindex="-1"></a>Suppose an income group accounts for 20% of the population. If households in this group participate less often, they account for less than 20% of the participants. Weighting each household by the inverse of the true probability of its participation status gives us 20% in both groups in the population. This holds for any subgroup defined by the measured covariates. For a causal interpretation we also need consistency, overlap and conditional exchangeability.</span>
+<span id="cb13-208"><a href="#cb13-208" aria-hidden="true" tabindex="-1"></a>Say one out of every five households has an income below a certain amount. If participation is less common for these households, they make up less than 20% of the participants. With the true inverse probability weights their share is again 20% in each group in the population. This works for any subset defined by the covariates. To interpret the difference causally we assume consistency, overlap and conditional exchangeability.</span>
 <span id="cb13-209"><a href="#cb13-209" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb13-210"><a href="#cb13-210" aria-hidden="true" tabindex="-1"></a>In the 401(k) data we estimate a logit of participation on age and income. To check balance, we divide the weighted sum of incomes by the sum of the weights separately for participants and nonparticipants.</span>
+<span id="cb13-210"><a href="#cb13-210" aria-hidden="true" tabindex="-1"></a>Let’s try this on the 401(k) data. We run a logit of participation on income and age. In each group we divide the weighted sum of incomes by the sum of the weights.</span>
 <span id="cb13-211"><a href="#cb13-211" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb13-212"><a href="#cb13-212" aria-hidden="true" tabindex="-1"></a><span class="in">```{r ipw-balance}</span></span>
 <span id="cb13-213"><a href="#cb13-213" aria-hidden="true" tabindex="-1"></a>participation <span class="ot">&lt;-</span> <span class="fu">glm</span>(p401 <span class="sc">~</span> inc <span class="sc">+</span> age, <span class="at">data =</span> pension, <span class="at">family =</span> <span class="fu">binomial</span>())</span>
@@ -1524,7 +1524,7 @@ Słoczyński, Tymon. 2022. <span>“Interpreting <span>OLS</span> Estimands When
 <span id="cb13-223"><a href="#cb13-223" aria-hidden="true" tabindex="-1"></a><span class="fu">kable</span>(balance, <span class="at">digits =</span> <span class="dv">0</span>, <span class="at">caption =</span> <span class="st">"Mean income in dollars before and after weighting."</span>)</span>
 <span id="cb13-224"><a href="#cb13-224" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb13-225"><a href="#cb13-225" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb13-226"><a href="#cb13-226" aria-hidden="true" tabindex="-1"></a>The difference in mean income changes sign and decreases in absolute value from about \$16,477 to about \$1,063. With estimated probabilities we still need to check balance in the sample.</span>
+<span id="cb13-226"><a href="#cb13-226" aria-hidden="true" tabindex="-1"></a>We started with a difference of about \$16,477 in favor of the participants. Now the nonparticipants have about \$1,063 more in mean income. We have to check balance since we estimated the probabilities.</span>
 <span id="cb13-227"><a href="#cb13-227" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb13-228"><a href="#cb13-228" aria-hidden="true" tabindex="-1"></a>The same logistic fit also gives *overlap weights*. A participant receives weight $1-\hat p_i$ and a nonparticipant receives $\hat p_i$. For each regressor $x_i$, the fitted score equation is $\sum_i (W_i-\hat p_i)x_i=0$. Expanding it gives</span>
 <span id="cb13-229"><a href="#cb13-229" aria-hidden="true" tabindex="-1"></a></span>
@@ -1549,7 +1549,7 @@ Słoczyński, Tymon. 2022. <span>“Interpreting <span>OLS</span> Estimands When
 <span id="cb13-248"><a href="#cb13-248" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb13-249"><a href="#cb13-249" aria-hidden="true" tabindex="-1"></a><span class="fu">## Doubly Robust Estimators</span></span>
 <span id="cb13-250"><a href="#cb13-250" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb13-251"><a href="#cb13-251" aria-hidden="true" tabindex="-1"></a>We can model both outcome and treatment assignment, and use both models to estimate the treatment effect. The estimator is called doubly robust because it is consistent if *either* the outcome regression *or* the propensity/treatment model is correctly specified -- we only need one of the two to be right, not both.</span>
+<span id="cb13-251"><a href="#cb13-251" aria-hidden="true" tabindex="-1"></a>We ran a regression for net financial assets allowing all the coefficients to differ between participants and nonparticipants. Then we ran a logit for participation. Can we use both regressions in estimating the effect? In the following two methods we get consistency under the usual assumptions if we specify *either* the outcome regression *or* the propensity score correctly. This is what we mean by doubly robust.</span>
 <span id="cb13-252"><a href="#cb13-252" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb13-253"><a href="#cb13-253" aria-hidden="true" tabindex="-1"></a><span class="fu">### AIPW</span></span>
 <span id="cb13-254"><a href="#cb13-254" aria-hidden="true" tabindex="-1"></a></span>
